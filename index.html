@@ -181,6 +181,18 @@ header{border-bottom:1px solid #23282f!important;box-shadow:0 8px 24px rgba(0,0,
 #enterpriseGate .et-role-control select{width:165px;max-width:100%;padding:9px!important;margin:0}
 #enterpriseGate .et-save-role{white-space:nowrap}
 @media(max-width:720px){#enterpriseGate .et-employee-actions{margin-left:0;justify-content:flex-start;width:100%}#enterpriseGate .et-role-control{flex:1 1 180px}#enterpriseGate .et-role-control select{width:100%}}
+#enterpriseGate .et-employee-row{align-items:flex-start!important;display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:16px 0}
+#enterpriseGate .et-employee-info{min-width:0}
+#enterpriseGate .et-user-projects{margin-top:10px;display:grid;gap:6px}
+#enterpriseGate .et-project-chip{display:flex;align-items:center;gap:8px;justify-content:space-between;background:#111719;border:1px solid #354346;border-radius:6px;padding:6px 9px;min-width:0}
+#enterpriseGate .et-project-chip>span{min-width:0;overflow-wrap:anywhere}
+#enterpriseGate .et-project-chip small{display:block;color:#a9babb;font-size:10px}
+#enterpriseGate .et-project-chip .et-btn{font-size:11px;padding:5px 8px;flex:none;min-height:30px}
+#enterpriseGate .et-user-grant{display:flex;align-items:center;gap:7px;margin-top:8px;flex-wrap:wrap}
+#enterpriseGate .et-user-grant select{flex:1 1 175px;width:auto;padding:9px!important}
+#enterpriseGate .et-user-grant button{white-space:nowrap;font-size:12px}
+#enterpriseGate .et-user-access-title{font-size:11px;font-weight:700;color:#b8cecb;text-transform:uppercase;letter-spacing:.6px}
+@media(max-width:850px){#enterpriseGate .et-employee-row{grid-template-columns:minmax(0,1fr)}#enterpriseGate .et-employee-actions{margin-left:0;justify-content:flex-start;width:100%}}
 </style><style id="tt-export-dialog-css">
 #ttKmzExportBackdrop{position:fixed;inset:0;z-index:9900;background:rgba(0,0,0,.76);display:none;align-items:center;justify-content:center;padding:16px}
 #ttKmzExportBackdrop.open{display:flex}
@@ -3791,7 +3803,7 @@ window.terraTracePythonGIS={
     <h2>Cloud projects</h2><div class="et-toolbar"><select id="etProjectsSelect" style="flex:1;min-width:220px"><option>Select cloud project</option></select><button class="et-btn primary" id="etLoadProject">Open Project</button><button class="et-btn primary" id="etSaveProject">Sync Changes</button></div>
     <div id="etSelected" class="et-muted">No Enterprise project open on the map.</div><div id="etProjectsBody"></div>
     <div id="etAdminSection" hidden><h2>Company workspaces</h2><button class="et-btn primary" id="etNewCompany">+ Add Company</button><div id="etCompanyBody"></div></div>
-    <div id="etUsersSection" hidden><h2>Employees & Roles</h2><button class="et-btn primary" id="etManageUsers">+ Create Employee</button><div class="et-muted">Change a role using the dropdown beside an employee, then select Save Role. Updated users must sign back in. Field and Viewer roles require project assignments. User creation issues an initial password; share it privately.</div><div id="etUsersBody"></div></div>
+    <div id="etUsersSection" hidden><h2>Employees & Roles</h2><button class="et-btn primary" id="etManageUsers">+ Create Employee</button><div class="et-muted">Manage each employee’s role and project access here. Select a project and click Grant Access; use Remove beside an accessible project to revoke it. Only company-owned or already shared projects are eligible. Role changes require the employee to sign back in.</div><div id="etUsersBody"></div></div>
     <div id="etAccessSection" hidden><h2>Field project assignments</h2><div class="et-muted">Select a project above, then grant/revoke access to employees belonging to the same company. Managers see company projects; field and viewer roles see only assigned projects.</div><div class="et-toolbar"><button class="et-btn primary" id="etGrant">Grant Project Access</button><button class="et-btn" id="etRevoke">Revoke Project Access</button></div></div>
    </div>
    <div id="etMessage" class="et-muted"></div>
@@ -3875,15 +3887,46 @@ async function deleteEnterpriseRecord(kind,id){
  if(kind==='company'&&selected?.company_id===id){selected=null;selectedRev=null;$('etSelected').textContent='Previous company was deleted. Open another project before syncing.';}
  await refreshAll();drawerState();output('Deleted '+label+': '+name);
 }
-async function refreshUsers(){const r=await api('/v1/users');users=r.users;renderUsers();}
+async function refreshUsers(){const session=token;const r=await api('/v1/users');if(session!==token)return;users=r.users;renderUsers();}
+let etAccessPending=false;
+function renderUserAccess(u,previous){
+ if(!Array.isArray(u.project_access))return '<div class="et-muted">Project access unavailable. Deploy the updated Enterprise Worker and refresh.</div>';
+ if(!u.active)return '<div class="et-muted">Account disabled — no current project access.</div>';
+ const editable=u.role!=='super_admin'&&u.id!==me?.id;
+ const granted=u.project_access.filter(p=>p.has_access),available=u.project_access.filter(p=>!p.has_access);
+ const list=granted.map(p=>`<div class="et-project-chip"><span>${safe(p.name)}<small>${safe(p.company_name||p.company_id)} · ${p.access==='shared'?'Shared company':p.access==='global'?'Global administrator':p.assignment_required?'Assigned':'Role access'} · ${p.permission==='viewer'?'View only':'Editor'}</small></span>${editable?`<button type="button" class="et-btn" data-et-access-remove="${safe(p.id)}" data-et-access-user="${safe(u.id)}">Remove</button>`:''}</div>`).join('');
+ const selected=available.some(p=>p.id===previous)?previous:'';
+ const options=available.map(p=>`<option value="${safe(p.id)}" ${p.id===selected?'selected':''}>${safe(p.name)}${p.access==='shared'?' · Shared':''}${p.hidden?' · Hidden':''}</option>`).join('');
+ return `<div class="et-user-projects"><div class="et-user-access-title">Project access (${granted.length})</div>${list||'<span class="et-muted">No accessible projects.</span>'}${editable?`<div class="et-user-grant"><select aria-label="Project to grant to ${safe(u.name)}" data-et-access-select="${safe(u.id)}" ${available.length?'':'disabled'}><option value="">${available.length?'Select project…':'No additional projects available'}</option>${options}</select><button type="button" class="et-btn primary" data-et-access-grant="${safe(u.id)}" ${selected?'':'disabled'}>Grant Access</button></div>`:'<span class="et-muted">'+(u.role==='super_admin'?'Global access cannot be restricted here.':'Your own project access is read-only here.')+'</span>'}</div>`;
+}
+function updateAccessButtons(){
+ for(const b of $('etUsersBody').querySelectorAll('[data-et-access-grant],[data-et-access-remove]')){
+  const sel=b.closest('.et-user-grant')?.querySelector('select');
+  b.disabled=etAccessPending||!!(b.dataset.etAccessGrant&&!sel?.value);
+ }
+}
+async function changeEmployeeProjectAccess(id,projectId,grant){
+ if(etAccessPending)return;
+ const u=users.find(x=>x.id===id),p=u?.project_access?.find(x=>x.id===projectId);
+ if(!u||!p||!u.active||u.id===me?.id||u.role==='super_admin')throw Error('Employee or project is no longer available. Refresh and try again.');
+ if(!grant&&!confirm(`Remove ${u.name}’s access to ${p.name}? They will no longer be able to open or sync this project.`))return;
+ etAccessPending=true;updateAccessButtons();
+ try{
+  await api(`/v1/users/${encodeURIComponent(id)}/project-access`,'PUT',{project_id:projectId,grant});
+  try{await refreshUsers();}catch(e){throw Error('Access was saved, but the employee list could not be refreshed: '+e.message);}
+  window.dispatchEvent(new Event('tt-enterprise-access-changed'));
+  output(`${grant?'Granted':'Removed'} ${p.name} access ${grant?'to':'from'} ${u.name}.`);
+ }finally{etAccessPending=false;updateAccessButtons();}
+}
 const etRoleLabels={company_admin:'Company Admin',management:'Management',field:'Field',viewer:'Viewer',super_admin:'Super Admin'};
 function renderUsers(){
+ const choices=new Map(Array.from($('etUsersBody').querySelectorAll('[data-et-access-select]'),el=>[el.dataset.etAccessSelect,el.value]));
  $('etUsersBody').innerHTML=users.map(u=>{
   const editable=u.role!=='super_admin'&&u.id!==me?.id;
   const roleEditor=editable?`<label class="et-role-control"><span>Employee Role</span><select aria-label="Role for ${safe(u.name)}" data-et-role="${safe(u.id)}">${['company_admin','management','field','viewer'].map(r=>`<option value="${r}" ${u.role===r?'selected':''}>${etRoleLabels[r]}</option>`).join('')}</select></label><button class="et-btn primary et-save-role" data-et-save-role="${safe(u.id)}">Save Role</button>`:`<span class="et-muted">${u.id===me?.id?'Your account':'Protected role'}</span>`;
-  return `<div class="et-entry et-employee-row"><div class="et-employee-info"><b>${safe(u.name)}</b><div class="et-muted">${safe(u.email)} · ${safe(u.company_id||'Global')} · ${safe(etRoleLabels[u.role]||u.role)} · ${u.active?'Active':'Disabled'}</div></div><div class="et-toolbar et-employee-actions">${roleEditor}${u.role==='super_admin'?'':`<button class="et-btn" data-et-disable="${safe(u.id)}" data-active="${u.active}">${u.active?'Disable':'Enable'}</button>${me?.role==='super_admin'?`<button class="et-btn et-delete" data-et-delete-user="${safe(u.id)}">Delete User</button>`:''}`}</div></div>`;
+  return `<div class="et-entry et-employee-row"><div class="et-employee-info"><b>${safe(u.name)}</b><div class="et-muted">${safe(u.email)} · ${safe(u.company_id||'Global')} · ${safe(etRoleLabels[u.role]||u.role)} · ${u.active?'Active':'Disabled'}</div>${renderUserAccess(u,choices.get(u.id))}</div><div class="et-toolbar et-employee-actions">${roleEditor}${u.role==='super_admin'?'':`<button class="et-btn" data-et-disable="${safe(u.id)}" data-active="${u.active}">${u.active?'Disable':'Enable'}</button>${me?.role==='super_admin'?`<button class="et-btn et-delete" data-et-delete-user="${safe(u.id)}">Delete User</button>`:''}`}</div></div>`;
  }).join('')||'<div class="et-muted">No users</div>';
- $('etUsersCount').textContent=String(users.length);
+ $('etUsersCount').textContent=String(users.length);updateAccessButtons();
 }
 async function changeUserRole(id){
  const employee=users.find(u=>u.id===id);
@@ -4084,7 +4127,7 @@ function openSuperAdmin(){
  openGate();
  $('etAdminSection').hidden=false;
  $('etUsersSection').hidden=false;
- $('etAccessSection').hidden=false;
+ $('etAccessSection').hidden=true;
  output('Super Admin controls: companies, users, company projects and assignments.');
 }
 function wrap(f){return async()=>{try{await f();}catch(e){output(e.message,true);alert(e.message);}};}
@@ -4092,10 +4135,11 @@ function install(){
  $('etLoginButton').onclick=wrap(login);$('etPassword').addEventListener('keydown',e=>{if(e.key==='Enter')wrap(login)();});
  $('etLogout').onclick=doLogout;$('etChangePassword').onclick=wrap(changePassword);$('etFloating').onclick=openGate;$('etClose').onclick=closeGate;
  $('etRefresh').onclick=wrap(refreshAll);$('etNewCompany').onclick=wrap(newCompany);$('etManageUsers').onclick=wrap(newUser);$('etNewProject').onclick=wrap(newProject);$('etLoadProject').onclick=wrap(async()=>{const id=$('etProjectsSelect').value;if(!id)throw Error('Select a project');await openProject(id)});$('etSaveProject').onclick=wrap(saveProject);$('etGrant').onclick=wrap(setAccess);$('etRevoke').onclick=wrap(removeAccess);
- $('etAdminTab').onclick=()=>{$('etAdminSection').hidden=!$('etAdminSection').hidden;};$('etUserTab').onclick=()=>{$('etUsersSection').hidden=!$('etUsersSection').hidden;};$('etAssignTab').onclick=()=>{$('etAccessSection').hidden=!$('etAccessSection').hidden;};
+ $('etAdminTab').onclick=()=>{$('etAdminSection').hidden=!$('etAdminSection').hidden;};$('etUserTab').onclick=()=>{$('etUsersSection').hidden=!$('etUsersSection').hidden;};$('etAssignTab').onclick=()=>{if(['super_admin','company_admin'].includes(me?.role)){$('etUsersSection').hidden=false;$('etAccessSection').hidden=true;$('etUsersSection').scrollIntoView({block:'start',behavior:'smooth'});}else{$('etAccessSection').hidden=!$('etAccessSection').hidden;}};
  $('etProjectsBody').addEventListener('click',e=>{const del=e.target.closest('[data-et-delete-project]');if(del){wrap(()=>deleteEnterpriseRecord('project',del.dataset.etDeleteProject))();return;}const id=e.target.closest('[data-et-open]')?.dataset.etOpen;if(id)wrap(()=>openProject(id))();});
  $('etCompanyBody').addEventListener('click',e=>{const del=e.target.closest('[data-et-delete-company]');if(del){wrap(()=>deleteEnterpriseRecord('company',del.dataset.etDeleteCompany))();return;}const b=e.target.closest('[data-et-status]');if(b)wrap(async()=>{await api(`/v1/companies/${encodeURIComponent(b.dataset.etStatus)}`,'PUT',{status:b.dataset.current==='active'?'suspended':'active'});await refreshAll();})();});
- $('etUsersBody').addEventListener('click',e=>{const role=e.target.closest('[data-et-save-role]');if(role){wrap(()=>changeUserRole(role.dataset.etSaveRole))();return;}const del=e.target.closest('[data-et-delete-user]');if(del){wrap(()=>deleteEnterpriseRecord('user',del.dataset.etDeleteUser))();return;}const b=e.target.closest('[data-et-disable]');if(b)wrap(async()=>{await api(`/v1/users/${encodeURIComponent(b.dataset.etDisable)}`,'PUT',{active:b.dataset.active!=='true'});await refreshUsers();})();});
+ $('etUsersBody').addEventListener('change',e=>{if(e.target.matches('[data-et-access-select]'))updateAccessButtons();});
+ $('etUsersBody').addEventListener('click',e=>{const grant=e.target.closest('[data-et-access-grant]');if(grant){const p=grant.closest('.et-user-grant').querySelector('select').value;if(p)wrap(()=>changeEmployeeProjectAccess(grant.dataset.etAccessGrant,p,true))();return;}const remove=e.target.closest('[data-et-access-remove]');if(remove){wrap(()=>changeEmployeeProjectAccess(remove.dataset.etAccessUser,remove.dataset.etAccessRemove,false))();return;}const role=e.target.closest('[data-et-save-role]');if(role){wrap(()=>changeUserRole(role.dataset.etSaveRole))();return;}const del=e.target.closest('[data-et-delete-user]');if(del){wrap(()=>deleteEnterpriseRecord('user',del.dataset.etDeleteUser))();return;}const b=e.target.closest('[data-et-disable]');if(b)wrap(async()=>{await api(`/v1/users/${encodeURIComponent(b.dataset.etDisable)}`,'PUT',{active:!['true','1'].includes(b.dataset.active)});await refreshUsers();})();});
  // Initial Super Admin setup is intentionally absent from the public login interface.
  $('etDrawerProjectSelect').onchange=()=>syncProjectSelect($('etDrawerProjectSelect').value);
  $('etProjectsSelect').onchange=()=>syncProjectSelect($('etProjectsSelect').value);
@@ -5147,14 +5191,14 @@ async function loadSeats(){if(!admin()||!seatProject){seatRecords=[];drawSeats()
  catch(e){say('ttSeatStatus',e.message,true);}
 }
 function drawSeats(){
- $('ttSeatList').innerHTML=seatRecords.length?seatRecords.map(s=>`<label class="tt-new-seat"><input type="checkbox" data-seat="${esc(s.id)}" ${s.hidden?'':'checked'} ${s.id===user()?.id?'disabled':''}><span><b>${esc(s.name)}</b><small>${esc(s.email)} · ${esc(s.role)}${!s.assigned?' · Not yet assigned':''}</small></span></label>`).join(''):'<p class="tt-new-muted">No seats in this company.</p>';
+ $('ttSeatList').innerHTML=seatRecords.length?seatRecords.map(s=>`<label class="tt-new-seat"><input type="checkbox" data-seat="${esc(s.id)}" ${s.hidden||!s.assigned?'':'checked'} ${s.id===user()?.id?'disabled':''}><span><b>${esc(s.name)}</b><small>${esc(s.email)} · ${esc(s.role)}${!s.assigned?' · Not yet assigned':''}</small></span></label>`).join(''):'<p class="tt-new-muted">No seats in this company.</p>';
 }
 async function seatChange(el){const s=seatRecords.find(x=>x.id===el.dataset.seat);if(!s)return;const visible=el.checked;el.disabled=true;
  try{
   // Existing owned field/viewer projects require an assignment as well as visibility.
   if(visible&&!s.assigned&&project(seatProject)?.access==='master')await api(`/v1/projects/${encodeURIComponent(seatProject)}/access`,'PUT',{user_id:s.id});
   await api(`/v1/projects/${encodeURIComponent(seatProject)}/seats/${encodeURIComponent(s.id)}`,'PUT',{hidden:!visible});
-  say('ttSeatStatus',`${s.name} ${visible?'can now see':'can no longer access'} this project.`);await loadSeats();
+  say('ttSeatStatus',`${s.name} ${visible?'can now see':'can no longer access'} this project.`);await loadSeats();window.ttEnterpriseReloadProjects?.();
  }catch(e){el.checked=!visible;say('ttSeatStatus',e.message,true);}finally{el.disabled=false;}
 }
 function fmt(t){if(!t)return '';const d=new Date(t.replace(' ','T')+(t.includes('Z')?'':'Z'));return Number.isFinite(d.getTime())?d.toLocaleString():t;}
@@ -5247,6 +5291,7 @@ function init(){if($('ttCompanySection'))return;
  $('ttDocFolderFilter').onchange=()=>{docFolder=$('ttDocFolderFilter').value;drawDocs();};$('ttDocSearch').oninput=()=>{docSearch=$('ttDocSearch').value;drawDocs();};$('ttDocRefresh').onclick=loadDocs;
  $('ttDocumentList').onclick=async e=>{const b=e.target.closest('button');if(!b)return;try{if(b.dataset.docDownload)await fileAction(b.dataset.docDownload,'download');if(b.dataset.docPreview)await fileAction(b.dataset.docPreview,'preview');if(b.dataset.docDelete)await fileAction(b.dataset.docDelete,'delete');}catch(err){say('ttDocStatus',err.message,true);}};
  window.addEventListener('tt-enterprise-login',()=>refreshAll());window.addEventListener('tt-enterprise-logout',()=>{projects=[];events=[];invitations=[];unread=0;eventLatest=0;lastIdentity='';clearUI();});
+ window.addEventListener('tt-enterprise-access-changed',()=>{loadSeats();});
  window.addEventListener('tt-enterprise-project-open',()=>{const id=pid();if(id&&projects.some(p=>p.id===id)){shareProject=projects.find(p=>p.id===id&&p.access==='master')?.id||shareProject;seatProject=docProject=id;updateSelections();loadSeats();loadDocs();}});
  setInterval(()=>{if(authed()&&!document.hidden)loadEvents();},12000);
  // Refresh seat/project selectors regularly so newly shared or restricted projects

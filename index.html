@@ -538,6 +538,7 @@ function openTractNoteEditor(key,onSaved){
      const notes=tractNotesForKey(key);
      notes.push({id:'n_'+Date.now()+'_'+Math.random().toString(36).slice(2,9),text:content,author:author.value.trim()||'Team member',createdAt:new Date().toISOString()});
      saveTractNotesBothPlaces(key,notes);
+     ownershipRefresh();
      locallyAdded=true;
      persist();
    }
@@ -2575,7 +2576,19 @@ function ownershipRefresh(){
   const fields=[row.owner,ownershipFormatStation(row.entry),ownershipFormatStation(row.exit),row.length.toFixed(2),row.rods.toFixed(2)];
   for(const value of fields){const td=document.createElement('td');td.textContent=value;td.style.cssText='padding:7px 8px;border-bottom:1px solid #263d4d;white-space:nowrap';tr.append(td)}
   OWNERSHIP_FIELDS.forEach(field=>{const td=document.createElement('td');td.style.cssText='text-align:center;border-bottom:1px solid #263d4d;padding:5px';const input=document.createElement('input');input.type='checkbox';input.checked=!!f[field];input.setAttribute('aria-label',OWNERSHIP_LABELS[OWNERSHIP_FIELDS.indexOf(field)]+' for '+row.parcel);input.onchange=()=>{remember();state.ownershipTracts[row.key]={...ownershipFlags(row.key),[field]:input.checked};ownershipApplyColors();render();persist();ownershipRefresh()};td.append(input);tr.append(td)});
-  tr.style.borderLeft='5px solid '+ownershipColor(f);if(active){tr.style.color='#fff';tr.style.fontWeight='600';}frag.append(tr)});
+   const docs=document.createElement('td');docs.style.cssText='padding:7px 8px;border-bottom:1px solid #263d4d;white-space:nowrap';
+   const files=document.createElement('button');files.type='button';files.className='tt-doc-btn tt-tract-file-btn';files.textContent='📎 Files';files.onclick=()=>window.ttOpenTractFiles?.(row.key);docs.append(files);tr.append(docs);
+   const noteCell=document.createElement('td');noteCell.className='tt-ownership-notes';noteCell.style.cssText='padding:7px 8px;border-bottom:1px solid #263d4d;vertical-align:top;min-width:260px;max-width:420px';
+   const notes=tractNotesForKey(row.key);
+   if(!notes.length){const empty=document.createElement('span');empty.textContent='No notes';empty.style.cssText='font-size:11px;opacity:.75';noteCell.append(empty);}
+   else {const list=document.createElement('div');list.style.cssText='max-height:180px;overflow:auto;min-width:240px;max-width:380px;white-space:normal;font-weight:400';
+    const sorted=[...notes].sort((a,b)=>(Date.parse(b.createdAt)||0)-(Date.parse(a.createdAt)||0));
+    for(const n of sorted){const entry=document.createElement('div');entry.style.cssText='background:#0b111ad9;border:1px solid #52616a;border-radius:5px;margin:0 0 5px;padding:7px;color:#edf4f8';
+     const body=document.createElement('div');body.textContent=n.text;body.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.4';entry.append(body);
+     const meta=document.createElement('div');const date=new Date(n.createdAt);meta.textContent=[n.author||'Team member',Number.isFinite(date.getTime())?date.toLocaleString():''].filter(Boolean).join(' · ');meta.style.cssText='color:#b4ceda;font-size:10px;margin-top:5px;overflow-wrap:anywhere';entry.append(meta);list.append(entry);}
+    noteCell.append(list);}
+   tr.append(noteCell);
+   tr.style.borderLeft='5px solid '+ownershipColor(f);if(active){tr.style.color='#fff';tr.style.fontWeight='600';}frag.append(tr)});
  host.append(frag);
 }
 let ttPrelimPicking=false;
@@ -2986,7 +2999,7 @@ function ownershipUI(){
  const overlay=document.createElement('div');overlay.id='ownershipOverlay';overlay.style.cssText='display:none;position:fixed;inset:0;background:#07101af8;z-index:1400;padding:16px;flex-direction:column;color:#e5f2f8';
  overlay.innerHTML='<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:12px"><b style="font-size:17px;color:#56d9ef">OWNERSHIP · LAND / SURVEY</b><span id="ownershipSummaryModal" style="color:#aec6d3;font-size:12px"></span><span style="flex:1"></span><button class="btn primary" id="ownershipExportModal">Export CSV</button><button class="btn" id="ownershipClose">Close</button></div><div style="overflow:auto;flex:1;border:1px solid #29485b;border-radius:8px"><table style="border-collapse:collapse;font-size:12px;width:100%"><thead id="ownershipHead" style="position:sticky;top:0;z-index:2;background:#1a2c3b"></thead><tbody id="ownershipRows"></tbody></table></div><div class="note" style="padding:8px 0">Colors and checkbox selections are saved in the project snapshot. Use MANUAL TEAM SYNC → Sync Project to publish them to your team.</div>';
  document.body.append(overlay);
- const tr=document.createElement('tr');OWNERSHIP_HEADERS.forEach(h=>{const th=document.createElement('th');th.textContent=h;th.style.cssText='padding:10px 8px;text-align:left;border-bottom:1px solid #46657a;white-space:nowrap';tr.append(th)});$('ownershipHead').append(tr);
+ const tr=document.createElement('tr');[...OWNERSHIP_HEADERS,'Documents','Notes'].forEach(h=>{const th=document.createElement('th');th.textContent=h;th.style.cssText='padding:10px 8px;text-align:left;border-bottom:1px solid #46657a;white-space:nowrap';tr.append(th)});$('ownershipHead').append(tr);
  $('ownershipPick').onclick=()=>{ownershipPicking=true;ownershipStartClick=null;setMode('gisPickLine');status('OWNERSHIP: Tap desired line near the 0+00 end, then parcel search starts automatically.');toggle(false)};
  $('ownershipOpen').onclick=()=>{ownershipRefresh();$('ownershipOverlay').style.display='flex';$('ownershipSummaryModal').textContent=state.projectName};
  $('ownershipLink').onclick=()=>{window.ttBeginEgnyteTractLink?.();};$('ownershipLinkGoogle').onclick=()=>{window.ttBeginGoogleTractLink?.();};$('ownershipClose').onclick=()=>$('ownershipOverlay').style.display='none';$('ownershipExport').onclick=ownershipCSV;$('ownershipExportModal').onclick=ownershipCSV;
@@ -3764,23 +3777,26 @@ async function api(path,method='GET',body=null,extra={}){
 async function login(){const email=$('etEmail').value.trim(),password=$('etPassword').value;
  $('etLoginButton').disabled=true;output('Signing in...');try{const r=await api('/v1/login','POST',{email,password});token=r.token;me=r.user;$('etPassword').value='';dashboard();window.dispatchEvent(new Event('tt-enterprise-login'));await refreshAll();output('Signed in. Company restrictions are enforced by the Enterprise Worker.');}catch(e){output(e.message,true)}finally{$('etLoginButton').disabled=false;}}
 async function refreshAll(){if(!me)return;const [a,b]=await Promise.all([api('/v1/projects'),['super_admin'].includes(me.role)?api('/v1/companies'):Promise.resolve({companies:[]})]);projects=a.projects;companies=b.companies;if(['company_admin'].includes(me.role))companies=[{id:me.company_id,name:me.company_id,status:'active'}];renderProjects();renderCompanies();if(['super_admin','company_admin'].includes(me.role))await refreshUsers();}
+function canDeleteProject(p){return !!(me&&p&&(me.role==='super_admin'||(me.role==='company_admin'&&!!me.company_id&&p.company_id===me.company_id&&p.access!=='shared')));}
 function renderProjects(){const sel=$('etProjectsSelect'),old=sel.value;sel.innerHTML='<option value="">Select cloud project</option>'+projects.map(p=>`<option value="${safe(p.id)}">${safe(p.name)} · ${safe(p.company_name||p.company_id)} · r${p.revision}</option>`).join('');const drawerSel=$('etDrawerProjectSelect');
  drawerSel.innerHTML=sel.innerHTML;
  const active=projects.some(x=>x.id===old)?old:(selected&&projects.some(x=>x.id===selected.id)?selected.id:'');
  syncProjectSelect(active);
- $('etProjectsBody').innerHTML=projects.length?projects.map(p=>`<div class="et-entry"><div><b>${safe(p.name)}</b><div class="et-muted">${safe(p.company_name||p.company_id)} · revision ${p.revision}</div></div><div class="et-toolbar"><button class="et-btn" data-et-open="${safe(p.id)}">Open on Map</button>${me?.role==='super_admin'?`<button class="et-btn et-delete" data-et-delete-project="${safe(p.id)}">Delete Project</button>`:''}</div></div>`).join(''):'<p class="et-muted">No projects assigned. A company administrator can create a project and assign field users.</p>';
+ $('etProjectsBody').innerHTML=projects.length?projects.map(p=>`<div class="et-entry"><div><b>${safe(p.name)}</b><div class="et-muted">${safe(p.company_name||p.company_id)} · revision ${p.revision}</div></div><div class="et-toolbar"><button class="et-btn" data-et-open="${safe(p.id)}">Open on Map</button>${canDeleteProject(p)?`<button class="et-btn et-delete" data-et-delete-project="${safe(p.id)}">Delete Project</button>`:''}</div></div>`).join(''):'<p class="et-muted">No projects assigned. A company administrator can create a project and assign field users.</p>';
  $('etProjectsCount').textContent=String(projects.length);
 }
 function renderCompanies(){$('etCompanyBody').innerHTML=companies.length?companies.map(c=>`<div class="et-entry"><div><b>${safe(c.name)}</b><div class="et-muted">${safe(c.id)} · ${safe(c.status)}</div></div>${me?.role==='super_admin'?`<button class="et-btn" data-et-status="${safe(c.id)}" data-current="${safe(c.status)}">${c.status==='active'?'Suspend':'Activate'}</button><button class="et-btn et-delete" data-et-delete-company="${safe(c.id)}">Delete Company</button>`:''}</div>`).join(''):'<div class="et-muted">No companies registered yet.</div>';
  $('etCompaniesCount').textContent=String(companies.length);
 }
 // These are real authenticated Worker DELETE requests, never browser-only removals.
-// The Worker must implement these routes with server-side super_admin role validation.
+// The Worker must enforce authenticated role and project ownership independently.
 async function deleteEnterpriseRecord(kind,id){
- if(!me||me.role!=='super_admin')throw Error('Only a Super Admin can delete records.');
+ if(!me||(kind!=='project'&&me.role!=='super_admin'))throw Error('Only a Super Admin can delete these records.');
+ if(kind==='project'&&!['super_admin','company_admin'].includes(me.role))throw Error('Only administrators can delete projects.');
  const collection={company:companies,project:projects,user:users}[kind];
  const item=collection?.find(x=>String(x.id)===String(id));
  if(!item)throw Error('Record not found; refresh the dashboard.');
+ if(kind==='project'&&!canDeleteProject(item))throw Error('Company administrators can only delete projects owned by their own company.');
  const name=kind==='user'?item.email:(item.name||item.id);
  const label={company:'company',project:'cloud project',user:'employee account'}[kind];
  const detail=kind==='company'?' This may affect its users, projects, access assignments, and stored data.':kind==='project'?' All associated cloud project data and assignments may be lost.':' Access for this employee will be removed.';
@@ -5199,8 +5215,7 @@ async function refresh(){const list=$('ttTractDocList');list.replaceChildren();t
 window.ttOpenTractFiles=async key=>{if(!project()||!request())return alert('Open a TerraTrace Enterprise cloud project first.');activeKey=String(key||'');if(!activeKey)return alert('No tract selected');$('ttTractDocTitle').textContent='TRACT DOCUMENTS · '+activeKey;modal.hidden=false;await refresh()};
 $('ttTractDocClose').onclick=()=>modal.hidden=true;modal.onclick=e=>{if(e.target===modal)modal.hidden=true};
 $('ttTractDocInput').onchange=async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;for(const file of files){if(file.size>15*1048576){say(file.name+' exceeds 15 MB');continue}try{say('Uploading '+file.name+'...');const res=await fetch(window.ttEnterpriseWorkerURL+endpoint(),{method:'POST',headers:{Authorization:'Bearer '+window.ttEnterpriseSessionToken?.(),'Content-Type':file.type||'application/octet-stream','X-File-Name':encodeURIComponent(file.name)},body:file});const body=await res.json().catch(()=>({}));if(!res.ok)throw Error(body.error||'Upload failed');}catch(err){say(file.name+': '+err.message);return}}await refresh()};
-// Ownership rows receive a per-tract button; map attribute popups use the same function.
-const observer=new MutationObserver(()=>{const host=$('ownershipRows');if(!host)return;const rows=window.ttOwnershipRows?.()||[];[...host.querySelectorAll('tr')].forEach((tr,i)=>{if(tr.querySelector('.tt-tract-file-btn')||!rows[i])return;const cell=document.createElement('td');const b=document.createElement('button');b.className='tt-doc-btn tt-tract-file-btn';b.textContent='📎 Files';b.onclick=()=>window.ttOpenTractFiles(rows[i].key);cell.append(b);tr.append(cell)})});const start=()=>{const host=$('ownershipRows');if(host)observer.observe(host,{childList:true});};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+// Ownership table renders document buttons directly in ownershipRefresh().
 })();
 </script>
 <script>document.addEventListener('click',e=>{const b=e.target.closest('.tt-open-tract-files');if(b)window.ttOpenTractFiles?.(b.dataset.tract)});</script><style>#ttEgnyteAdminSettings,#ttGoogleAdminSettings,.tt-provider-row{display:none!important}</style>

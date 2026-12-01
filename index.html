@@ -406,6 +406,14 @@ let ttPickImportedFeature=null,ttShowImportedAttributes=null,ttImportedTapSuppre
   return result;
  }
 
+// Shared tract-note lookup for map attributes and Ownership table.
+function tractNotesForKey(key){
+  const top=Array.isArray(state.tractNotes?.[key])?state.tractNotes[key]:[];
+  const embedded=Array.isArray(state.ownershipTracts?.[key]?.notes)?state.ownershipTracts[key].notes:[];
+  const seen=new Set();
+  return [...top,...embedded].filter(note=>{if(!note||!note.text)return false;const id=note.id||String(note.createdAt||'')+'|'+String(note.text);if(seen.has(id))return false;seen.add(id);return true;});
+}
+
 function setupPolygonHold(){
  const el=map.getContainer();let timer=null,origin=null,triggered=false,suppressTapUntil=0;
  const cancel=()=>{clearTimeout(timer);timer=null};
@@ -496,12 +504,6 @@ function setupPolygonHold(){
  function kmzAttributeRows(properties){
   return Object.entries(cleanKMZAttributes(properties)).filter(([k])=>k.toLowerCase()!=='name');
  }
- function tractNotesForKey(key){
-  const top=Array.isArray(state.tractNotes?.[key])?state.tractNotes[key]:[];
-  const embedded=Array.isArray(state.ownershipTracts?.[key]?.notes)?state.ownershipTracts[key].notes:[];
-  const seen=new Set();
-  return [...top,...embedded].filter(note=>{if(!note||!note.text)return false;const id=note.id||String(note.createdAt||'')+'|'+String(note.text);if(seen.has(id))return false;seen.add(id);return true;});
-}
 function saveTractNotesBothPlaces(key,notes){
   state.tractNotes=state.tractNotes&&typeof state.tractNotes==='object'&&!Array.isArray(state.tractNotes)?state.tractNotes:{};
   state.ownershipTracts=state.ownershipTracts&&typeof state.ownershipTracts==='object'&&!Array.isArray(state.ownershipTracts)?state.ownershipTracts:{};

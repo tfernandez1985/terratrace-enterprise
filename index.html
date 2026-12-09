@@ -3272,7 +3272,24 @@ const ttAlignment = (() => {
   }
   return result;
  }
- function collect(r,source,sets,k,row){
+ // Snapshot the rendered pipeline features before any optional corridor search.
+ // Leaflet includes invisible wide hit targets: never count those as map geometry.
+ function alignmentMapSnapshot(){
+  const referenceFeatures=new Set(state.reference.flatMap(g=>g.features||(g.type==='Feature'?[g]:[])));
+  const visible=new Map(),previews=[];
+  map.eachLayer(layer=>{
+   const f=layer.feature,o=layer.options||{};
+   if(!f?.geometry||!/(LineString|Polygon)$/.test(f.geometry.type))return;
+   if(!(o.stroke!==false&&Number(o.opacity??1)>.01&&Number(o.weight??1)>0)&&!(o.fill&&Number(o.fillOpacity??0)>.01))return;
+   if(referenceFeatures.has(f))visible.set(f,o.color||f.properties?._color);
+   else if(layer._ttAlignmentPreviewSource!==undefined){
+    visible.set(f,o.color||f.properties?._color);
+    previews.push({name:layer._ttAlignmentPreviewSource,features:[f],livePreview:true});
+   }
+  });
+  return {visible,previews};
+ }
+ function collect(r,source,sets,k,row,visiblePipelines){
   const items=[],seen=new Set(),selected=r.pts,extent=bounds(selected);
   const buffer=[extent[0]-6500,extent[1]-6500,extent[2]+6500,extent[3]+6500];
   const geoBox=bounds([[buffer[0],buffer[1]],[buffer[2],buffer[1]],[buffer[2],buffer[3]],[buffer[0],buffer[3]]].map(([x,y])=>toLL({e:x/k,n:y/k}).reverse()));
@@ -3347,9 +3364,13 @@ const ttAlignment = (() => {
    const operatorKey=Object.keys(p).find(key=>key.trim().toUpperCase()==='OPER_NM');
    const operator=String(operatorKey?p[operatorKey]??'':'').trim();
    const isPipeline=/(LineString|Polygon)$/.test(g.type)&&!set.parcels&&!/parcel|tract|landowner|ownership/i.test(cat)&&(/pipelines?|gas[ _-]*line|oil[ _-]*line|midstream|flowline/i.test(cat)||!!operatorKey);
+   // A source-library or cloud query may contain deleted/hidden pipelines.
+   // Only actual visible project features or explicitly rendered previews qualify.
+   if(set.livePreview&&!isPipeline)continue;
+   if(isPipeline&&(!(set.referenceIndex!==undefined||set.livePreview)||!visiblePipelines.has(f)))continue;
    const pipelineId=String(p.PIPELINE_ID??p.LINE_ID??p.LINEID??p.NPMS_ID??p.PIPE_ID??'').trim().toUpperCase();
    // The imported/project map uses _color; local/company preview overlays use gold.
-   const rawColor=set.previewColor||(p._color||'#d2a9ff');
+   const rawColor=(isPipeline?visiblePipelines.get(f):null)||set.previewColor||(p._color||'#d2a9ff');
    const pipelineColor=typeof rawColor==='string'&&/^(#[0-9a-f]{3,8}|[a-z]{1,24}|rgba?\([0-9., %]+\))$/i.test(rawColor)?rawColor:'#d2a9ff';
    const label=(isPipeline&&operator?operator:[cat,name].filter((v,i,arr)=>v&&arr.indexOf(v)===i).join(' · '))||'UNNAMED '+g.type.toUpperCase();
    const kind=[cat,p.CLASS,p.FCLASS,p.TYPE,p.DESCRIPTION,p.FEATURE_TYPE,name].filter(Boolean).join(' ').replace(/_/g,' ');
@@ -3596,7 +3617,7 @@ const ttAlignment = (() => {
    const project=state.projectName,crs=state.crs,identity=state.reference,eqs=structuredClone(state.stationEquations||[]);
    const hub=!!window.terraTracePythonGIS?.enabled?.(),company=!!document.querySelector('.ttSharedGIS:checked');
    const options='<label for="alignStart">Beginning station</label><input id="alignStart" value="'+formatStation(same?overlay.start:0,2)+'">'+(eqs.length?'<label><input id="alignEq" type="checkbox" style="width:auto" '+(same?'checked':'')+'> Apply project station equations ('+eqs.length+')</label>':'')+((hub||company)?'<label><input id="alignCloud" type="checkbox" style="width:auto" checked> Search selected GIS layers along this line'+(hub?' and include land parcels':'')+'</label>':'');
-   openModal('Preliminary alignment sheets','<p><b>'+esc(source.name||'Selected line')+'</b></p>'+options+'<label><input type="checkbox" id="alignAerial" checked> Include aerial imagery in plan view</label><p class="note">'+types.map((t,i)=>t.name+': '+groups[i].length).join(' · ')+'</p><p class="note">24 × 36 in · Up to 5,280 ft per sheet. Project geometry and checked GIS datasets supply ownership and crossings. Road crossings between tracts use the two facing tract edges for edge-of-road stations. Point features within 1 ft of the route also appear in the band. Pipeline crossing edges within 10 ft with matching operator and parallel geometry are combined at their midpoint (different pipeline IDs stay separate).</p><div class="note" role="status" id="alignProgress"></div>',async()=>{
+   openModal('Preliminary alignment sheets','<p><b>'+esc(source.name||'Selected line')+'</b></p>'+options+'<label><input type="checkbox" id="alignAerial" checked> Include aerial imagery in plan view</label><p class="note">'+types.map((t,i)=>t.name+': '+groups[i].length).join(' · ')+'</p><p class="note">24 × 36 in · Up to 5,280 ft per sheet. Pipeline crossings use only features currently displayed on the map when Generate is pressed. Deleted or hidden pipelines are not restored by GIS searches. Checked GIS datasets still supply ownership and other crossings. Road crossings between tracts use the two facing tract edges for edge-of-road stations. Point features within 1 ft of the route also appear in the band. Pipeline crossing edges within 10 ft with matching operator and parallel geometry are combined at their midpoint (different pipeline IDs stay separate).</p><div class="note" role="status" id="alignProgress"></div>',async()=>{
     const btn=$('modalOK'),progress=$('alignProgress');
     if(btn.disabled)return;
     const currentJob=++job;const valid=()=>allowed()&&currentJob===job&&chosen.id===window.ttEnterpriseCurrentProjectId?.()&&project===state.projectName&&crs===state.crs&&identity===state.reference&&progress.isConnected&&$('modalbg').classList.contains('show');
@@ -3607,7 +3628,9 @@ const ttAlignment = (() => {
      const start=parseStation($('alignStart').value),cloud=$('alignCloud')?.checked;
      const k=stationFeetFactor(),r=routeModel(pts.map(p=>xy(p,k)),start,$('alignEq')?.checked?eqs:[]);
      btn.disabled=true;progress.textContent='Reading route and project layers…';await new Promise(resolve=>setTimeout(resolve,0));
+     const mapSnapshot=alignmentMapSnapshot();
      const sets=state.reference.map((g,referenceIndex)=>({referenceIndex,name:g._sourceName||g.name||'',parcels:g._ownershipSearch,features:g.features||(g.type==='Feature'?[g]:[])}));
+     sets.push(...mapSnapshot.previews);
      for(const [selector,datasets] of [['.gisDataset:checked',state.gisLibrary],['.gisLocalDataset:checked',ttLocalGISLibrary]]){
       for(const cb of document.querySelectorAll(selector)){const d=datasets[Number(cb.value)];if(d)sets.push({name:d.name,features:d.geo?.features||[],...(selector==='.gisLocalDataset:checked'?{previewColor:'#ffcc73'}:{})});}
      }
@@ -3630,10 +3653,10 @@ const ttAlignment = (() => {
      if(!valid())return;
      phase='geometry';progress.textContent='Calculating stations, parcel limits and crossings…';await new Promise(resolve=>setTimeout(resolve,0));if(!valid())return;
      const row=groups.flatMap((g,type)=>g.map(o=>{const paths=o.paths.map(p=>p.map(q=>xy(q,k)));return {type,paths,box:bounds(paths.flat())};}));
-     const items=collect(r,source,sets,k,row),spans=analyze(r,items),pages=sheets(r);
+     const items=collect(r,source,sets,k,row,mapSnapshot.visible),spans=analyze(r,items),pages=sheets(r);
      phase='aerial';if(aerial){const cache=new Map();for(let i=0;i<pages.length;i++){if(!valid())return;const sh=pages[i],key=sh.a+':'+sh.b;const label='Sheet '+(i+1)+' of '+pages.length;progress.textContent=label+' · loading aerial imagery…';if(!cache.has(key)){try{cache.set(key,await aerialFor(sh,k,valid,msg=>{if(valid())progress.textContent=label+msg;}));}catch(e){if(!valid())return;throw Error('Aerial imagery unavailable on sheet '+(i+1)+' after tile retries. '+e.message+' Your selected lines are retained. Click Generate to retry, or uncheck Include aerial imagery to export without it.');}}sh.aerial=cache.get(key);}}
      if(!valid())return;
-     sourceNote+=(partial?' · PARTIAL GIS COVERAGE':'')+' · Mapped features only';
+     sourceNote+=(partial?' · PARTIAL GIS COVERAGE':'')+' · Pipelines: displayed map only';
      if(!spans.length)sourceNote+=' · No intersecting ownership data';
      const html=documentHtml(r,items,spans,k,source.name||'Selected alignment',sourceNote,pages,row);
      download((project.replace(/[^a-z0-9_-]/gi,'_')||'TerraTrace')+'_PRELIMINARY_ALIGNMENT_SHEETS.html',new Blob([html],{type:'text/html;charset=utf-8'}));
@@ -5372,7 +5395,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   if(!selected.length){group.clearLayers();return;}
   const map=window.ttMapForCompanyLayers,b=map.getBounds(),box=[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()];
   const polygon={type:'Polygon',coordinates:[[[box[0],box[1]],[box[2],box[1]],[box[2],box[3]],[box[0],box[3]],[box[0],box[1]]]]};
-  let features=[],truncated=false;
+  let features=[],truncated=false;const previewSources=new WeakMap();
   for(const d of selected){
    if(validBounds(d.bbox)&&!bboxOverlapsClient(d.bbox,box))continue;
    let cursor=null,pages=0;
@@ -5380,7 +5403,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const remaining=SHARED_PREVIEW_LIMIT-features.length;if(remaining<=0){truncated=true;break;}
     const r=await request(url(d.id,'search'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({geometry:polygon,limit:Math.min(300,remaining),...(cursor?{cursor}:{})})});
     const result=await r.json();if(seq!==previewSeq)return;
-    features.push(...(result.features||[]));cursor=result.next_cursor;
+    for(const f of result.features||[]){previewSources.set(f,d.category||d.name||'');features.push(f);}cursor=result.next_cursor;
     if(cursor&&++pages>=8){truncated=true;break;}
    }while(cursor);
    if(features.length>=SHARED_PREVIEW_LIMIT){truncated=true;break;}
@@ -5390,7 +5413,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   if(features.length)L.geoJSON({type:'FeatureCollection',features},{
    style:()=>({color:'#ffcc73',weight:1.5,fillColor:'#f6bd55',fillOpacity:0.13}),
    pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:4,color:'#ffcc73',fillOpacity:0.6}),
-   onEachFeature:(f,layer)=>{layer.on('click',e=>{if(window.ttPickAlignmentGIS?.(f,e))layer.closePopup();});const root=document.createElement('div');for(const [k,v] of Object.entries(f.properties||{}).slice(0,16)){const row=document.createElement('div');const key=document.createElement('b');key.textContent=String(k)+': ';row.append(key,document.createTextNode(String(v??'').slice(0,200)));root.append(row);}layer.bindPopup(root,{maxWidth:320});}
+   onEachFeature:(f,layer)=>{layer._ttAlignmentPreviewSource=previewSources.get(f)||'';layer.on('click',e=>{if(window.ttPickAlignmentGIS?.(f,e))layer.closePopup();});const root=document.createElement('div');for(const [k,v] of Object.entries(f.properties||{}).slice(0,16)){const row=document.createElement('div');const key=document.createElement('b');key.textContent=String(k)+': ';row.append(key,document.createTextNode(String(v??'').slice(0,200)));root.append(row);}layer.bindPopup(root,{maxWidth:320});}
   }).addTo(group);
   status('Company GIS: '+features.length.toLocaleString()+' parcel/feature(s) visible in this map view.'+(truncated?' Map preview capped; use corridor buffer search for the complete result.':''));
  }
@@ -5662,12 +5685,12 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    }catch(err){if(info)info.textContent='Preview positioning error for '+focus.d.name+': '+err.message;return;}
   }
   const view=map.getBounds(),bbox=[view.getWest(),view.getSouth(),view.getEast(),view.getNorth()];
-  const visible=[];let scanned=0,total=0,invalid=0,tooLarge=false;
+  const visible=[],previewSources=new WeakMap();let scanned=0,total=0,invalid=0,tooLarge=false;
   for(const {d} of selected){const features=d.geo?.features||[];total+=features.length;
    for(const f of features){if(scanned++>=MAX_SCAN){tooLarge=true;break;}
     if(visible.length>=MAX_VISIBLE){tooLarge=true;break;}
     if(!f?.geometry)continue;
-    try{const fb=Array.isArray(f.bbox)?f.bbox:turf.bbox(f);if(!fits(fb)){invalid++;continue;}if(intersects(fb,bbox))visible.push(f);}catch(e){invalid++;}
+    try{const fb=Array.isArray(f.bbox)?f.bbox:turf.bbox(f);if(!fits(fb)){invalid++;continue;}if(intersects(fb,bbox)){visible.push(f);previewSources.set(f,d.category||d.name||'');}}catch(e){invalid++;}
    }
    if(tooLarge)break;
   }
@@ -5675,7 +5698,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    L.geoJSON({type:'FeatureCollection',features:visible},{
     style:()=>({color:'#ffcc73',weight:1.5,fillColor:'#f6bd55',fillOpacity:0.13}),
     pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:4,color:'#ffcc73',fillOpacity:0.5}),
-    onEachFeature:(f,layer)=>{labelFeature(f,layer);layer.on('click',e=>{if(window.ttPickAlignmentGIS?.(f,e))layer.closePopup();});}
+    onEachFeature:(f,layer)=>{layer._ttAlignmentPreviewSource=previewSources.get(f)||'';labelFeature(f,layer);layer.on('click',e=>{if(window.ttPickAlignmentGIS?.(f,e))layer.closePopup();});}
    }).addTo(overlay);
   }
   if(info)info.textContent=visible.length.toLocaleString()+' personal GIS feature(s) visible in this map view.'+(tooLarge?' Preview limited for performance; corridor search still uses the complete imported dataset.':'')+(invalid?' '+invalid+' features had invalid coordinates; check the .prj file.':'')+(!visible.length?' Use Zoom on the dataset to locate its parcels.':'');

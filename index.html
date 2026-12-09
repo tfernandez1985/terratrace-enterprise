@@ -3600,20 +3600,43 @@ const ttAlignment = (() => {
  // inference, and no neck-down sampling. Use the supplied dimensions once per sheet.
  // Detect TEMP station intervals in each sheet's actual rotated plan. The
  // entered widths remain nominal; projected offsets identify the edge only.
+ // ATWS is shown in the plan only, never treated as ordinary TEMP.
+ const isAlignmentATWS=o=>o.type===2||/\b(?:a\s*t\s*w\s*s|additional\s+temp(?:orary)?\s+work\s*space|additional\s+temp(?:orary)?\s+work\s+easement|extra\s+work\s*space)\b/i.test([o.name,o.label,o.category].filter(Boolean).join(' ').replace(/[_-]+/g,' '));
  function sheetTempSide(r,sh,widths){
   if(sh.tempPlacement)return sh.tempPlacement;
   const {perm,temp}=widths.nominal,expected=perm/2+temp,eps=1e-6;
   if(!(temp>0))return sh.tempPlacement={side:null,coverage:0,runs:[]};
-  const selected=widths.row.filter(o=>o.type===1),explicit=selected.length>0;
-  const candidates=explicit?selected:(widths.items||[]).filter(o=>!o.parcel&&!o.owner&&!o.pipeline&&!o.road&&!o.point&&!o.area&&o.planOutline!==false&&o.paths);
+  const selected=widths.row.filter(o=>o.type===1&&!isAlignmentATWS(o)),explicit=selected.length>0;
+  const candidates=explicit?selected:(widths.items||[]).filter(o=>!isAlignmentATWS(o)&&!o.parcel&&!o.owner&&!o.pipeline&&!o.road&&!o.point&&!o.area&&o.planOutline!==false&&o.paths);
+  // A closed, unnamed line loop is not an ordinary parallel TEMP boundary.
+  // Explicitly picked ordinary TEMP polygons remain eligible, unless named ATWS.
+  const atwsEdges=widths.row.filter(isAlignmentATWS).flatMap(o=>(o.paths||[]).flatMap(p=>p.slice(1).map((b,i)=>({a:p[i],b,box:bounds([p[i],b])}))));
+  function duplicatesATWS(a,b){
+   const box=bounds([a,b]);
+   return atwsEdges.some(e=>{
+    if(!overlaps([box[0]-.05,box[1]-.05,box[2]+.05,box[3]+.05],e.box))return false;
+    const dx=e.b[0]-e.a[0],dy=e.b[1]-e.a[1],len2=dx*dx+dy*dy;if(len2<.0001)return false;
+    const on=p=>{const t=((p[0]-e.a[0])*dx+(p[1]-e.a[1])*dy)/len2;return t>=-.00001&&t<=1.00001&&dist(p,[e.a[0]+t*dx,e.a[1]+t*dy])<=.05;};
+    return on(a)&&on(b);
+   });
+  }
   const map=sh.f.map,reach=Math.max(150,expected*2+50),tolerance=Math.max(12,Math.min(35,temp*.55)),edges=[];
   const minOffset=explicit?.5:Math.max(.5,perm/2+Math.min(5,temp*.2),expected-tolerance);
   const maxOffset=explicit?reach:Math.min(reach,expected+tolerance);
   for(const o of candidates){
    if(!overlaps(o.box,sh.f.box))continue;
-   for(const path of o.paths||[]){const pts=path.map(map);for(let i=1;i<pts.length;i++){
-    const a=pts[i-1],b=pts[i],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);if(len>.01)edges.push({a,b,dx,dy,len,box:bounds([a,b])});
-   }}
+   for(const path of o.paths||[]){
+    if(path.length<2)continue;
+    const closed=path.length>=4&&dist(path[0],path.at(-1))<=.5;
+    // Small closed loops are ATWS-like boxes, even if picked as TEMP by mistake.
+    // Do not discard larger explicitly selected TEMP polygon limits.
+    const pb=bounds(path),smallLoop=closed&&Math.hypot(pb[2]-pb[0],pb[3]-pb[1])<=Math.max(200,4*expected);
+    if(closed&&(!explicit||smallLoop))continue;
+    const pts=path.map(map);for(let i=1;i<pts.length;i++){
+     if(!explicit&&duplicatesATWS(path[i-1],path[i]))continue;
+     const a=pts[i-1],b=pts[i],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);if(len>.01)edges.push({a,b,dx,dy,len,box:bounds([a,b])});
+    }
+   }
   }
   const runs=[],scores=[0,0],cost=[0,0];
   function append(a,b,side,error){
@@ -3665,6 +3688,16 @@ const ttAlignment = (() => {
     if(other&&Math.abs(other.error(d)-best.error(d))<eps)continue;
     append(a,b,best.side,best.error(d));
    }
+  }
+  if(!explicit){
+   // Unnamed, isolated short opposite-side runs can be fragments of ATWS boxes.
+   // A real sustained flip or explicitly picked TEMP is not subject to this filter.
+   const discard=new Set();
+   for(let i=1;i<runs.length-1;i++){
+    const a=runs[i-1],v=runs[i],b=runs[i+1];
+    if(v.b-v.a<100&&a.side===b.side&&v.side!==a.side&&a.b-a.a>=100&&b.b-b.a>=100&&v.a-a.b<=100&&b.a-v.b<=100)discard.add(v);
+   }
+   for(let i=runs.length-1;i>=0;i--)if(discard.has(runs[i])){const v=runs[i];scores[v.side]-=v.b-v.a;runs.splice(i,1);}
   }
   const covered=scores[0]+scores[1],coverage=(sh.b-sh.a)>0?covered/(sh.b-sh.a):0;
   if(!covered)return sh.tempPlacement={side:null,coverage,explicit,runs:[]};
@@ -4239,7 +4272,7 @@ const ttAlignment = (() => {
    const project=state.projectName,crs=state.crs,identity=state.reference,eqs=structuredClone(state.stationEquations||[]);
    const hub=!!window.terraTracePythonGIS?.enabled?.(),company=!!document.querySelector('.ttSharedGIS:checked');
    const options='<label for="alignStart">Beginning station</label><input id="alignStart" value="'+formatStation(same?overlay.start:0,2)+'">'+(eqs.length?'<label><input id="alignEq" type="checkbox" style="width:auto" '+(same?'checked':'')+'> Apply project station equations ('+eqs.length+')</label>':'')+((hub||company)?'<label><input id="alignCloud" type="checkbox" style="width:auto" checked> Search selected GIS layers along this line'+(hub?' and include land parcels':'')+'</label>':'');
-   openModal('Preliminary alignment sheets','<p><b>'+esc(source.name||'Selected line')+'</b></p>'+options+'<label for="alignAFE">AFE number (optional)</label><input id="alignAFE" maxlength="30" placeholder="Enter project AFE number">'+pipeMaterialEditor()+'<label for="alignPermWidth">Permanent ROW total width (ft)</label><input type="number" min="0.01" step="any" id="alignPermWidth" value="50"><label for="alignTempWidth">Additional temporary ROW width (one side, ft)</label><input type="number" min="0" step="any" id="alignTempWidth" value="25"><p class="note">One ROW detail per sheet at the midpoint. Dimensions are user-defined only, not measured from the map. Permanent width is total (50 ft = 25 ft each side); temporary width is additional on one side only (50 ft permanent + 25 ft temporary = 75 ft total ROW). The detail is not to scale and does not add or alter map geometry. The workspace band uses the entered widths and follows TEMP station intervals on each rotated plan view, including side changes within a sheet. If no TEMP boundary is picked, visible parallel design lines near the entered outer ROW offset are checked automatically. Unmatched limits are left unhatched and flagged for review. The single bubble uses the side at the sheet midpoint when verified.</p><label><input type="checkbox" id="alignAerial" checked> Include aerial imagery in plan view</label><p class="note">'+types.map((t,i)=>t.name+': '+groups[i].length).join(' · ')+'</p><p class="note">24 × 36 in template · Larger labels for 11 × 17 reduced prints · Print buttons for both sizes · Up to 5,280 ft per sheet. The plan view includes coordinate and line bearing/distance tables (grid feet and WGS84). Dense vertex or tract sections may be shortened to fit. Tracts are numbered in route order; displayed feet and rods are the crossed length on each sheet. All linework uses only features currently displayed on the map when Generate is pressed. Hidden or deleted lines and ROW boundaries are not restored by GIS searches. Checked GIS datasets still supply ownership and point features. Road crossings between tracts use the two facing tract edges for edge-of-road stations. Point features within 1 ft of the route also appear in the band. Pipeline crossing edges within 10 ft with matching operator and parallel geometry are combined at their midpoint (different pipeline IDs stay separate).</p><div class="note" role="status" id="alignProgress"></div>',async()=>{
+   openModal('Preliminary alignment sheets','<p><b>'+esc(source.name||'Selected line')+'</b></p>'+options+'<label for="alignAFE">AFE number (optional)</label><input id="alignAFE" maxlength="30" placeholder="Enter project AFE number">'+pipeMaterialEditor()+'<label for="alignPermWidth">Permanent ROW total width (ft)</label><input type="number" min="0.01" step="any" id="alignPermWidth" value="50"><label for="alignTempWidth">Additional temporary ROW width (one side, ft)</label><input type="number" min="0" step="any" id="alignTempWidth" value="25"><p class="note">One ROW detail per sheet at the midpoint. Dimensions are user-defined only, not measured from the map. Permanent width is total (50 ft = 25 ft each side); temporary width is additional on one side only (50 ft permanent + 25 ft temporary = 75 ft total ROW). The detail is not to scale and does not add or alter map geometry. The workspace band uses the entered widths and follows TEMP station intervals on each rotated plan view, including side changes within a sheet. ATWS boxes stay in the plan view only; short isolated automatic reversals under 100 ft may be omitted to avoid mistaking ATWS fragments for TEMP. If no TEMP boundary is picked, visible parallel design lines near the entered outer ROW offset are checked automatically. Unmatched limits are left unhatched and flagged for review. The single bubble uses the side at the sheet midpoint when verified.</p><label><input type="checkbox" id="alignAerial" checked> Include aerial imagery in plan view</label><p class="note">'+types.map((t,i)=>t.name+': '+groups[i].length).join(' · ')+'</p><p class="note">24 × 36 in template · Larger labels for 11 × 17 reduced prints · Print buttons for both sizes · Up to 5,280 ft per sheet. The plan view includes coordinate and line bearing/distance tables (grid feet and WGS84). Dense vertex or tract sections may be shortened to fit. Tracts are numbered in route order; displayed feet and rods are the crossed length on each sheet. All linework uses only features currently displayed on the map when Generate is pressed. Hidden or deleted lines and ROW boundaries are not restored by GIS searches. Checked GIS datasets still supply ownership and point features. Road crossings between tracts use the two facing tract edges for edge-of-road stations. Point features within 1 ft of the route also appear in the band. Pipeline crossing edges within 10 ft with matching operator and parallel geometry are combined at their midpoint (different pipeline IDs stay separate).</p><div class="note" role="status" id="alignProgress"></div>',async()=>{
     const btn=$('modalOK'),progress=$('alignProgress');
     if(btn.disabled)return;
     const currentJob=++job;const valid=()=>allowed()&&currentJob===job&&chosen.id===window.ttEnterpriseCurrentProjectId?.()&&project===state.projectName&&crs===state.crs&&identity===state.reference&&progress.isConnected&&$('modalbg').classList.contains('show');
@@ -4279,7 +4312,7 @@ const ttAlignment = (() => {
      }
      if(!valid())return;
      phase='geometry';progress.textContent='Calculating stations, parcel limits and crossings…';await new Promise(resolve=>setTimeout(resolve,0));if(!valid())return;
-     const row=groups.flatMap((g,type)=>g.filter(o=>pickedVisible(o.source,o.feature,mapSnapshot)&&(!o.feature?.geometry||!/Polygon$/.test(o.feature.geometry.type)||mapSnapshot.outlines.has(o.feature))).map(o=>{const paths=o.paths.map(p=>p.map(q=>xy(q,k)));return {type,paths,color:mapStroke(mapSnapshot.visible.get(o.feature)||mapSnapshot.cad.get(o.source?.type==='cad'?'cad:'+o.source.index:o.source?.type)||o.feature?.properties?._color||o.color,types[type].color),box:bounds(paths.flat())};}));
+     const row=groups.flatMap((g,type)=>g.filter(o=>pickedVisible(o.source,o.feature,mapSnapshot)&&(!o.feature?.geometry||!/Polygon$/.test(o.feature.geometry.type)||mapSnapshot.outlines.has(o.feature))).map(o=>{const paths=o.paths.map(p=>p.map(q=>xy(q,k)));return {type,paths,name:[o.name,o.feature?.properties?.name,o.feature?.properties?.Name,o.feature?.properties?._kmzLayer,o.feature?.properties?._layer].filter(Boolean).join(' · '),color:mapStroke(mapSnapshot.visible.get(o.feature)||mapSnapshot.cad.get(o.source?.type==='cad'?'cad:'+o.source.index:o.source?.type)||o.feature?.properties?._color||o.color,types[type].color),box:bounds(paths.flat())};}));
      const items=collect(r,source,sets,k,row,mapSnapshot),spans=analyze(r,items),tractGroups=groupAlignmentTracts(spans);
      const roadStations=r.events.filter(e=>e.item?.road||/^EDGE OF ROAD/i.test(e.label)).map(e=>e.d);
      const materialResult=pipeIntervals(r,pipeCandidates(r,source,groups,k,mapSnapshot,pipeSchedule),pipeSchedule,roadStations);

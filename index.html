@@ -3982,12 +3982,29 @@ const ttAlignment = (() => {
    return canvas.toDataURL('image/jpeg',.96);
   }finally{img.width=0;img.height=0;}
  }
+ function draw811TitleBlock(){
+  const x=5870,y=2555,w=930,h=720;
+  const book='M '+(x+85)+' '+(y+235)+' Q '+(x+140)+' '+(y+205)+' '+(x+195)+' '+(y+235)+' L '+(x+195)+' '+(y+328)+' Q '+(x+140)+' '+(y+302)+' '+(x+85)+' '+(y+328)+' Z M '+(x+195)+' '+(y+235)+' Q '+(x+250)+' '+(y+205)+' '+(x+305)+' '+(y+235)+' L '+(x+305)+' '+(y+328)+' Q '+(x+250)+' '+(y+302)+' '+(x+195)+' '+(y+328)+' Z';
+  return '<g>'+
+   '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="white"/>'+
+   '<text x="'+(x+165)+'" y="'+(y+170)+'" font-size="126" font-weight="900" text-anchor="middle" fill="#c3cf19" stroke="#000" stroke-width="24" paint-order="stroke">811</text>'+
+   '<path d="'+book+'" fill="#3f8f31" stroke="#000" stroke-width="18" stroke-linejoin="round"/>'+
+   '<path d="M '+(x+194)+' '+(y+214)+' L '+(x+194)+' '+(y+315)+'" stroke="#ffffff" stroke-width="10"/>'+
+   '<text x="'+(x+392)+'" y="'+(y+120)+'" font-size="42" fill="#111">Know what's</text>'+
+   '<text x="'+(x+392)+'" y="'+(y+202)+'" font-size="68" fill="#111">Below.</text>'+
+   '<text x="'+(x+392)+'" y="'+(y+292)+'" font-size="58" fill="#111">Call before you dig.</text>'+
+  '</g>';
+ }
  function documentHtml(r,items,spans,k,routeName,sourceNote,pages,row,widths,tractGroups){
   const marks=(x,y,size,opacity=1)=>txt(x,y,'PRELIMINARY',size,mid+' fill="'+red+'" fill-opacity="'+opacity+'" font-weight="900" letter-spacing="6"');
   const body=pages.map((sh,i)=>{
    const {a,b}=sh,project=state.projectName;
-   const title=fitted(6340,4320,project,54,850,mid+' font-weight="bold"')+fitted(6340,4372,routeName,48,835,mid)+txt(6148,4424,r.station(a),48,mid)+txt(6505,4424,r.station(b),48,mid)+marks(6340,4490,34)+txt(6298,4567,i+1,48,mid)+txt(6550,4567,pages.length,48,mid);
-   const scale=fitted(6340,3669,'FULL SIZE: 1″ = 200′',40,850,mid)+txt(6018,3316,'200′',38,mid)+txt(6418,3316,'200′',38,mid)+txt(6618,3316,'400′',38,mid);
+   const projectUpper=String(project||'').toUpperCase();
+   const title='<rect x="5915" y="4292" width="850" height="88" fill="white"/>'+
+    fitted(6340,4340,projectUpper,58,850,mid+' font-weight="bold"')+
+    '<rect x="5915" y="4360" width="850" height="34" fill="white"/>'+
+    txt(6148,4424,r.station(a),48,mid)+fitted(6515,4424,'TO '+r.station(b),46,255,mid)+marks(6340,4490,34)+txt(6298,4567,i+1,48,mid)+txt(6550,4567,pages.length,48,mid);
+   const scale=fitted(6340,3669,'FULL SIZE: 1″ = 200′',40,850,mid)+txt(6018,3316,'200′',38,mid)+txt(6418,3316,'200′',38,mid)+txt(6618,3316,'400′',38,mid)+draw811TitleBlock();
    const footer=fitted(238,4528,sourceNote,42,sh.batches>1?4100:5400,'fill="#45545b"')+txt(5680,4528,sh.batches>1?'STATIONING BAND '+sh.batch+' OF '+sh.batches:'',42,'text-anchor="end"');
    return '<section><svg xmlns="http://www.w3.org/2000/svg" viewBox="-190 -100 7200 4800" role="img" aria-label="Alignment sheet '+(i+1)+'"><use href="#picktonBorder"/>'+ownershipBand(sh,tractGroups)+drawWorkspaceBand(r,sh,widths)+drawBand(r,sh)+drawPlan(r,sh,items,spans,k,row,widths)+scale+title+footer+marks(3010,3270,84,.42)+marks(3010,4170,182,.36)+'</svg></section>';
   }).join('');

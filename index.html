@@ -3284,8 +3284,14 @@ const ttAlignment = (() => {
  // Snapshot the rendered map linework before any optional corridor search.
  // Leaflet includes invisible wide hit targets: never count those as map geometry.
  function alignmentMapSnapshot(){
-  const referenceFeatures=new Set(state.reference.flatMap(g=>g.features||(g.type==='Feature'?[g]:[])));
-  const renderedRefs=new Set(),visible=new Map(),previews=[],cad=new Map();
+  const referenceFeatures=new Set(),allowedRefs=new Set();
+  for(const g of state.reference)for(const f of g.features||(g.type==='Feature'?[g]:[])){
+   referenceFeatures.add(f);
+   if(g._visible===false||f.properties?._kmzHidden===true)continue;
+   if(g._terraGISSearch&&!g._ownershipSearch&&state.gisHiddenCategories?.includes(f.properties?._category||'Other GIS'))continue;
+   allowedRefs.add(f);
+  }
+  const renderedRefs=new Set(),visible=new Map(),outlines=new Set(),previews=[],cad=new Map();
   const rememberRef=layer=>{if(!map.hasLayer(layer))return;renderedRefs.add(layer);layer.eachLayer?.(rememberRef);};
   rememberRef(refLayer);
   const visibleStroke=layer=>{const o=layer.options||{};return o.stroke!==false&&Number(o.opacity??1)>.01&&Number(o.weight??1)>0;};
@@ -3295,14 +3301,14 @@ const ttAlignment = (() => {
    if(!f?.geometry||!/(LineString|Polygon)$/.test(f.geometry.type))return;
    if(!stroke&&!(o.fill&&Number(o.fillOpacity??0)>.01&&/Polygon$/.test(f.geometry.type)))return;
    if(referenceFeatures.has(f)){
-    if(renderedRefs.has(layer))visible.set(f,o.color||f.properties?._color);
+    if(allowedRefs.has(f)&&renderedRefs.has(layer)){visible.set(f,o.color||f.properties?._color);if(stroke)outlines.add(f);}
    }else if(layer._ttAlignmentPreviewSource!==undefined){
     if(!visible.has(f))previews.push({name:layer._ttAlignmentPreviewSource,features:[f],livePreview:true});
-    visible.set(f,o.color||f.properties?._color);
+    visible.set(f,o.color||f.properties?._color);if(stroke)outlines.add(f);
    }
   });
   originalLayer.eachLayer(layer=>{if(map.hasLayer(layer)&&visibleStroke(layer))cad.set('original',layer.options.color);});
-  return {visible,previews,cad};
+  return {visible,outlines,previews,cad};
  }
  function pickedVisible(source,feature,snapshot){
   if(feature)return snapshot.visible.has(feature);
@@ -3310,6 +3316,25 @@ const ttAlignment = (() => {
   if(source.type==='reference')return snapshot.visible.has(pickedFeature(source));
   const key=source.type==='cad'?'cad:'+source.index:source.type;
   return snapshot.cad.has(key);
+ }
+ // Ownership data may be queried for station calculations, but never draw a
+ // polygon outline unless its actual stroke is present on the rendered map.
+ function alignmentParcelKind(set,f,visibleOnMap){
+  const p=f.properties||{},g=f.geometry;
+  if(!/Polygon$/.test(g?.type||''))return false;
+  const norm=v=>String(v??'').toLowerCase().replace(/[_-]+/g,' ').trim();
+  const categories=[p._category,p._gisCategory,p._kmzLayer,p._layer,set.name].map(norm).filter(Boolean);
+  const design=[p.name,p.Name,p.NAME,p._kmzLayer,p._layer,p._category,p._gisCategory,set.name].map(norm).join(' ');
+  const isDesign=/\b(?:center\s*line|centre\s*line|cl|row|right\s+of\s+way|easements?|atws|workspace|work\s+space|permanent\s+(?:row|easement)|temporary\s+(?:row|easement)|corridor|alignment)\b/i.test(design);
+  // Dedicated ownership results have explicit provenance. Names containing
+  // "tract" or an OWNER field alone do not make a design polygon a parcel.
+  if(set.parcels===true||p._ownershipParcel===true)return true;
+  if(isDesign)return false;
+  const parcelCategory=categories.some(v=>/^(?:land\s+parcels?|parcels?|landowners?|ownership(?:\s+land\s+parcels)?|property\s+parcels?|tracts?)$/.test(v));
+  if(parcelCategory)return true;
+  if(!visibleOnMap)return false;
+  const keys=Object.keys(p).filter(key=>p[key]!=null&&String(p[key]).trim());
+  return keys.some(key=>/^(owner(?:_?name|_?nm)?|land_?owner|prop_owner)$/i.test(key))&&keys.some(key=>/^(parcel_?id|prop_?id|geo_?id|account_?id|tract_?(?:no|number))$/i.test(key));
  }
  function collect(r,source,sets,k,row,snapshot){
   const visiblePipelines=snapshot.visible;
@@ -3414,11 +3439,16 @@ const ttAlignment = (() => {
     continue;
    }
    if(!/Polygon$/.test(g.type))continue;
-   const parcel=set.parcels||p._ownershipParcel||/parcel|tract|landowner|ownership/i.test(cat)||Object.keys(p).some(key=>/^(owner(_?name|_?nm)?|land_?owner|prop_owner|parcel_?id)$/i.test(key));
-   if(!parcel&&!visibleOnMap)continue;
+   const parcel=alignmentParcelKind(set,f,visibleOnMap);
+   // Hidden imported polygons (including old ROW corridors with owner fields)
+   // never enter the plan. Only genuine parcel data may feed the ownership band.
+   if(!visibleOnMap&&!parcel)continue;
+   if(!visibleOnMap&&set.referenceIndex!==undefined&&!set.parcels&&!p._ownershipParcel)continue;
+   if(alignmentName&&!parcel)continue;
+   const planOutline=visibleOnMap&&snapshot.outlines.has(f);
    const owner=parcel?ownershipDetails(f).owner:'';
    for(const poly of g.type==='Polygon'?[g.coordinates]:g.coordinates){
-    add(poly.map(ring=>ring.map(project)),true,parcel?owner:'',label,{...meta,road:!parcel&&road,parcelKey:parcel?String(p._ownershipKey||ownershipKey(f)):'',tract:p.TRACT_NO||p.TRACT_NUMBER||p.TRACT||p.PROP_ID||p.PARCEL_ID||p.parcel_id||'',parcel});
+    add(poly.map(ring=>ring.map(project)),true,parcel?owner:'',label,{...meta,planOutline,road:!parcel&&road,parcelKey:parcel?String(p._ownershipKey||ownershipKey(f)):'',tract:p.TRACT_NO||p.TRACT_NUMBER||p.TRACT||p.PROP_ID||p.PARCEL_ID||p.parcel_id||'',parcel});
    }
   }
   const cad=p=>p.e!=null?xy(p,k):project([p.lon,p.lat]);
@@ -3440,6 +3470,7 @@ const ttAlignment = (() => {
   const subject=new Set(ranges.map(s=>s.item));
   const occupied=[[5450,1390,5840,1810],[158,2780,1520,2995]];
   for(const item of local){
+   if(item.planOutline===false)continue;
    if(item.point){const [x,y]=proj(item.point);plan.push('<circle cx="'+x+'" cy="'+y+'" r="7" fill="#334d60"/>');continue;}
    const d=item.paths.map(pts=>path(pts.map(proj))+(item.area?'Z':'')).join('');
    if(item.parcel||item.owner){
@@ -3697,11 +3728,11 @@ const ttAlignment = (() => {
      }
      if(!valid())return;
      phase='geometry';progress.textContent='Calculating stations, parcel limits and crossings…';await new Promise(resolve=>setTimeout(resolve,0));if(!valid())return;
-     const row=groups.flatMap((g,type)=>g.filter(o=>pickedVisible(o.source,o.feature,mapSnapshot)).map(o=>{const paths=o.paths.map(p=>p.map(q=>xy(q,k)));return {type,paths,color:mapStroke(mapSnapshot.visible.get(o.feature)||mapSnapshot.cad.get(o.source?.type==='cad'?'cad:'+o.source.index:o.source?.type)||o.feature?.properties?._color||o.color,types[type].color),box:bounds(paths.flat())};}));
+     const row=groups.flatMap((g,type)=>g.filter(o=>pickedVisible(o.source,o.feature,mapSnapshot)&&(!o.feature?.geometry||!/Polygon$/.test(o.feature.geometry.type)||mapSnapshot.outlines.has(o.feature))).map(o=>{const paths=o.paths.map(p=>p.map(q=>xy(q,k)));return {type,paths,color:mapStroke(mapSnapshot.visible.get(o.feature)||mapSnapshot.cad.get(o.source?.type==='cad'?'cad:'+o.source.index:o.source?.type)||o.feature?.properties?._color||o.color,types[type].color),box:bounds(paths.flat())};}));
      const items=collect(r,source,sets,k,row,mapSnapshot),spans=analyze(r,items),pages=sheets(r);
      phase='aerial';if(aerial){const cache=new Map();for(let i=0;i<pages.length;i++){if(!valid())return;const sh=pages[i],key=sh.a+':'+sh.b;const label='Sheet '+(i+1)+' of '+pages.length;progress.textContent=label+' · loading aerial imagery…';if(!cache.has(key)){try{cache.set(key,await aerialFor(sh,k,valid,msg=>{if(valid())progress.textContent=label+msg;}));}catch(e){if(!valid())return;throw Error('Aerial imagery unavailable on sheet '+(i+1)+' after tile retries. '+e.message+' Your selected lines are retained. Click Generate to retry, or uncheck Include aerial imagery to export without it.');}}sh.aerial=cache.get(key);}}
      if(!valid())return;
-     sourceNote+=(partial?' · PARTIAL GIS COVERAGE':'')+' · Linework: displayed map only';
+     sourceNote+=(partial?' · PARTIAL GIS COVERAGE':'')+' · Linework and polygon outlines: displayed map only';
      if(!spans.length)sourceNote+=' · No intersecting ownership data';
      const html=documentHtml(r,items,spans,k,source.name||'Selected alignment',sourceNote,pages,row);
      download((project.replace(/[^a-z0-9_-]/gi,'_')||'TerraTrace')+'_PRELIMINARY_ALIGNMENT_SHEETS.html',new Blob([html],{type:'text/html;charset=utf-8'}));

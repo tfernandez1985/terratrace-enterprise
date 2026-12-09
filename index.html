@@ -3548,8 +3548,8 @@ const ttAlignment = (() => {
    lineRows.push([name+(partial?'*':''),surveyBearing(r.pts[i-1],r.pts[i]),(r.chain[i]-r.chain[i-1]).toFixed(2)+'′']);
    lineLabels.push({name,d:(lo+hi)/2,length:hi-lo});
   }
-  const h=65, specs=[{title:'COORDINATES · GRID FT / WGS84',cols:['STATION','NORTHING','EASTING','LATITUDE','LONGITUDE'],widths:[330,410,410,480,510],rows:coordRows},{title:'LINE TABLE · GRID FT',cols:['LINE','BEARING','DISTANCE'],widths:[220,550,420],rows:lineRows,foot:lineRows.some(r=>r[0].endsWith('*'))?'* Full line extends beyond this sheet.':''}];
-  for(const t of specs){t.w=t.widths.reduce((a,b)=>a+b,0);t.h=h*(t.rows.length+2)+(t.foot?60:0);}
+  const h=56, specs=[{title:'COORDINATES · GRID FT / WGS84',cols:['STATION','NORTHING','EASTING','LATITUDE','LONGITUDE'],widths:[300,375,375,440,470],rows:coordRows},{title:'LINE TABLE · GRID FT',cols:['LINE','BEARING','DISTANCE'],widths:[200,495,380],rows:lineRows,foot:lineRows.some(r=>r[0].endsWith('*'))?'* Full line extends beyond this sheet.':''}];
+  for(const t of specs){t.w=t.widths.reduce((a,b)=>a+b,0);t.h=h*(t.rows.length+2)+(t.foot?50:0);}
   // Prefer clear areas of the plan, accounting for the CL, station labels,
   // arrow, and notice. Reserve tables before placing ownership text.
   const samples=[];for(let d=a;d<b;d+=20)samples.push(f.map(r.at(d)));samples.push(f.map(r.at(b)));
@@ -3566,13 +3566,13 @@ const ttAlignment = (() => {
    if(!best)continue;
    const {x,y,box}=best;occupied.push(box);
    let g='<g transform="translate('+x+' '+y+')"><rect width="'+t.w+'" height="'+t.h+'" fill="#fff" stroke="#18252c" stroke-width="3"/><rect width="'+t.w+'" height="'+(2*h)+'" fill="#c9dfe1"/>';
-   g+=fitted(t.w/2,46,t.title,48,t.w-20,mid+' font-weight="bold"');
+   g+=fitted(t.w/2,40,t.title,42,t.w-20,mid+' font-weight="bold"');
    const values=[t.cols,...t.rows];
    for(let i=0;i<values.length;i++){
     const top=h*(i+1);g+='<path d="M0 '+top+' H'+t.w+'" stroke="#18252c" stroke-width="2"/>';
-    let left=0;values[i].forEach((v,j)=>{if(j)g+='<path d="M'+left+' '+top+' v'+h+'" stroke="#18252c" stroke-width="1.6"/>';g+=fitted(left+t.widths[j]/2,top+46,v,i?50:46,t.widths[j]-14,mid+(i?'':' font-weight="bold"'));left+=t.widths[j];});
+    let left=0;values[i].forEach((v,j)=>{if(j)g+='<path d="M'+left+' '+top+' v'+h+'" stroke="#18252c" stroke-width="1.6"/>';g+=fitted(left+t.widths[j]/2,top+40,v,i?44:42,t.widths[j]-14,mid+(i?'':' font-weight="bold"'));left+=t.widths[j];});
    }
-   if(t.foot)g+=txt(12,t.h-10,t.foot,44);
+   if(t.foot)g+=txt(12,t.h-10,t.foot,38);
    g+='<rect width="'+t.w+'" height="'+t.h+'" fill="none" stroke="#18252c" stroke-width="3"/></g>';html+=g;
   }
   return {html,lineLabels};
@@ -3603,20 +3603,40 @@ const ttAlignment = (() => {
   const tw=[0,0];if(temp>0)tw[tempSide]=temp;
   return [{d,p:r.at(d),pw:[perm/2,perm/2],tw,tempSide,permTotal:perm,total:perm+temp,perm:[{color:colors[0]},{color:colors[0]}],temp:[{color:colors[1]},{color:colors[1]}]}];
  }
- function rowWidthBubble(r,sh,widths,occupied){
+ function rowWidthBubble(r,sh,widths,occupied,geometry=[]){
   const picks=rowDetailPicks(r,sh,widths);
   const ft=v=>Number(v.toFixed(2)).toString()+"′";
-  const ink='#bc126c',proj=sh.f.map,route=sh.f.pts.map(proj),radius=438;
-  const routeDistance=q=>route.slice(1).reduce((best,b,i)=>{const a=route[i],dx=b[0]-a[0],dy=b[1]-a[1],t=clamp(((q[0]-a[0])*dx+(q[1]-a[1])*dy)/(dx*dx+dy*dy||1),0,1);return Math.min(best,dist(q,[a[0]+t*dx,a[1]+t*dy]));},Infinity);
-  const overlapArea=(p,q)=>Math.max(0,Math.min(p[2],q[2])-Math.max(p[0],q[0]))*Math.max(0,Math.min(p[3],q[3])-Math.max(p[1],q[1]));
+  const ink='#bc126c',proj=sh.f.map,route=sh.f.pts.map(proj);
+  const pointSegment=(q,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],t=clamp(((q[0]-a[0])*dx+(q[1]-a[1])*dy)/(dx*dx+dy*dy||1),0,1);return dist(q,[a[0]+t*dx,a[1]+t*dy]);};
+  const edges=geometry.flatMap(points=>points.length===1?[[points[0],points[0]]]:points.slice(1).map((b,i)=>[points[i],b])).filter(([a,b])=>Math.max(a[0],b[0])>=145&&Math.min(a[0],b[0])<=5870&&Math.max(a[1],b[1])>=1365&&Math.min(a[1],b[1])<=3010);
+  const routeEdges=route.slice(1).map((b,i)=>[route[i],b]);
+  const clearBox=(x,y,r,box)=>Math.hypot(x-clamp(x,box[0],box[2]),y-clamp(y,box[1],box[3]))>r+14;
+  // A leader may cross the map, but must never cross another annotation.
+  function leaderClear(a,b,box){let lo=0,hi=1;for(let i=0;i<2;i++){const d=b[i]-a[i],min=box[i]-8,max=box[i+2]+8;if(Math.abs(d)<1e-8){if(a[i]<min||a[i]>max)return true;continue;}const t0=(min-a[i])/d,t1=(max-a[i])/d;lo=Math.max(lo,Math.min(t0,t1));hi=Math.min(hi,Math.max(t0,t1));if(lo>hi)return true;}return false;}
   let html='';
-  for(const [idx,s] of picks.entries()){
-   const anchor=proj(s.p);let best=null;
-   for(let x=157+radius+15;x<=5857-radius-15;x+=100)for(let y=1377+radius+15;y<=2997-radius-15;y+=75){const box=[x-radius,y-radius,x+radius,y+radius],blocked=occupied.reduce((n,o)=>n+overlapArea(box,o),0),rd=routeDistance([x,y]),score=blocked*100+Math.max(0,radius+85-rd)*100000+dist(anchor,[x,y]);if(!best||score<best.score)best={x,y,box,score,blocked,rd};}
+  for(const s of picks){
+   const anchor=proj(s.p);let best=null,fallback=null;
+   for(const radius of [410,380,350,320,290,260,230]){
+    let candidate=null;
+    for(let x=157+radius+18;x<=5857-radius-18;x+=45)for(let y=1377+radius+18;y<=2997-radius-18;y+=40){
+     if(!occupied.every(o=>clearBox(x,y,radius,o)))continue;
+     const q=[x,y],length=dist(q,anchor)||1,edge=[x+(anchor[0]-x)*radius/length,y+(anchor[1]-y)*radius/length];
+     if(routeEdges.some(([a,b])=>pointSegment(q,a,b)<radius+28))continue;
+     const clearLeader=occupied.every(o=>leaderClear(edge,anchor,o));
+     const hits=edges.filter(([a,b])=>Math.max(a[0],b[0])>=x-radius-12&&Math.min(a[0],b[0])<=x+radius+12&&Math.max(a[1],b[1])>=y-radius-12&&Math.min(a[1],b[1])<=y+radius+12&&pointSegment(q,a,b)<radius+12).length;
+     const score=dist(q,anchor)+hits*5000+(clearLeader?0:25000);
+     const next={x,y,radius,edge,score,clearLeader,hits};
+     if(!candidate||score<candidate.score)candidate=next;
+    }
+    if(candidate){if(!fallback||candidate.score+(410-radius)*10<fallback.score+(410-fallback.radius)*10)fallback=candidate;if(candidate.hits===0&&candidate.clearLeader){best=candidate;break;}}
+   }
+   best=best||fallback;
+   // Do not conceal annotations or the CL if no safe spot exists.
    if(!best)continue;
-   const {x,y,box}=best;occupied.push(box);const len=dist([x,y],anchor)||1,edge=[x+(anchor[0]-x)*radius/len,y+(anchor[1]-y)*radius/len];
-   html+=segment(edge,anchor,'stroke="'+ink+'" stroke-width="12"')+'<circle cx="'+anchor[0]+'" cy="'+anchor[1]+'" r="13" fill="'+ink+'" stroke="white" stroke-width="4"/>';
-   let g='<g transform="translate('+x+' '+y+') scale(1.2)"><circle r="365" fill="white" stroke="'+ink+'" stroke-width="7"/><circle r="353" fill="none" stroke="'+ink+'" stroke-width="2"/>';
+   const {x,y,radius,edge,clearLeader}=best;
+   occupied.push([x-radius,y-radius,x+radius,y+radius]);
+   if(clearLeader)html+=segment(edge,anchor,'stroke="'+ink+'" stroke-width="9"')+'<circle cx="'+anchor[0]+'" cy="'+anchor[1]+'" r="13" fill="'+ink+'" stroke="white" stroke-width="4"/>';
+   let g='<g transform="translate('+x+' '+y+') scale('+(radius/365)+')"><circle r="365" fill="white" stroke="'+ink+'" stroke-width="7"/><circle r="353" fill="none" stroke="'+ink+'" stroke-width="2"/>';
    const text=(y,v,size=29)=>fitted(0,y,v,size,Math.min(650,2*Math.sqrt(Math.max(0,345*345-y*y))-12),mid+' fill="'+ink+'" stroke="white" stroke-width="2.8" stroke-linejoin="round" paint-order="stroke" font-weight="bold"');
    g+=text(-293,'ROW DETAIL',43)+text(-248,'STA '+r.station(s.d),42);
    // Schematic: PERM / CL / PERM with TEMP on one outer side only.
@@ -3649,16 +3669,16 @@ const ttAlignment = (() => {
   return html;
  }
  function drawPlan(r,sh,items,spans,k,row,widths){
-  const {a,b,f}=sh,proj=f.map,plan=[],labels=[];
+  const {a,b,f}=sh,proj=f.map,plan=[],labels=[],geometry=[];
   if(sh.aerial)plan.push('<image x="157" y="1377" width="5700" height="1620" preserveAspectRatio="none" opacity="1" href="'+sh.aerial+'"/>');
   const local=items.filter(item=>overlaps(item.box,f.box));
   const ranges=spans.filter(s=>s.a<b&&s.b>a);
   const subject=new Set(ranges.map(s=>s.item));
-  const occupied=[[5400,1390,5857,1840],[158,2680,2410,2995],[3700,2940,5840,2995]];
+  const occupied=[[5400,1390,5857,1840],[158,2680,2410,2995],[3650,2940,5840,2995]];
   for(const item of local){
    if(item.planOutline===false)continue;
-   if(item.point){const [x,y]=proj(item.point);plan.push('<circle cx="'+x+'" cy="'+y+'" r="7" fill="#334d60"/>');continue;}
-   const d=item.paths.map(pts=>path(pts.map(proj))+(item.area?'Z':'')).join('');
+   if(item.point){geometry.push([proj(item.point)]);const [x,y]=proj(item.point);plan.push('<circle cx="'+x+'" cy="'+y+'" r="7" fill="#334d60"/>');continue;}
+   const d=item.paths.map(pts=>path(pts.map(proj))+(item.area?'Z':'')).join('');for(const pts of item.paths)geometry.push(pts.map(proj));
    if(item.parcel||item.owner){
     // Neutral property boundaries only; keep the underlying aerial unobscured.
     plan.push('<path d="'+parcelPlanPath(item,proj)+'" fill="none" stroke="#000000" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>');
@@ -3668,7 +3688,7 @@ const ttAlignment = (() => {
     plan.push('<path d="'+d+'" fill="none" fill-rule="evenodd" stroke="'+esc(item.area?'#526a79':mapStroke(item.lineColor,'#526a79'))+'" stroke-width="3" '+(item.area?'':'stroke-dasharray="18 7"')+'/>');
    }
   }
-  for(const o of row){if(!overlaps(o.box,f.box))continue;const t=types[o.type],color=mapStroke(o.color,t.color),dash=t.dash?' stroke-dasharray="'+t.dash+'"':'';for(const pts of o.paths){const d=path(pts.map(proj));plan.push('<path d="'+d+'" fill="none" stroke="white" stroke-width="10"'+dash+'/><path d="'+d+'" fill="none" stroke="'+esc(color)+'" stroke-width="5.5"'+dash+'/>');}}
+  for(const o of row){if(!overlaps(o.box,f.box))continue;const t=types[o.type],color=mapStroke(o.color,t.color),dash=t.dash?' stroke-dasharray="'+t.dash+'"':'';for(const pts of o.paths){geometry.push(pts.map(proj));const d=path(pts.map(proj));plan.push('<path d="'+d+'" fill="none" stroke="white" stroke-width="10"'+dash+'/><path d="'+d+'" fill="none" stroke="'+esc(color)+'" stroke-width="5.5"'+dash+'/>');}}
   plan.push('<path d="'+path(f.pts.map(proj))+'" fill="none" stroke="white" stroke-width="14"/><path d="'+path(f.pts.map(proj))+'" fill="none" stroke="'+red+'" stroke-width="7" stroke-linejoin="round"/>');
   function tick(d,label,end){
    const p=proj(r.at(d)),v=proj(r.at(Math.min(r.total,d+1))),u=proj(r.at(Math.max(0,d-1))),den=dist(u,v)||1;
@@ -3676,8 +3696,8 @@ const ttAlignment = (() => {
    const size=end?90:20;
    plan.push(segment([p[0]-size*nx,p[1]-size*ny],[p[0]+size*nx,p[1]+size*ny],'stroke="'+(end?'#141b21':red)+'" stroke-width="3"'+(end?' stroke-dasharray="10 6"':'')));
    const x=p[0]+(end?0:28*nx),y=p[1]+(end?-105:32*ny);
-   if(end){labels.push(txt(clamp(x,650,5350),y,label,50,mid+' '+halo+' font-weight="bold"'));occupied.push([x-310,y-52,x+310,y+10]);}
-   else {labels.push(txt(x,y,label,46,'transform="rotate(-55 '+x+' '+y+')" '+halo));occupied.push([x-10,y-155,x+120,y+10]);}
+   if(end&&label){const cx=clamp(x,650,5350),w=label.length*42*.66/2+10;labels.push(txt(cx,y,label,42,mid+' '+halo+' font-weight="bold"'));occupied.push([cx-w,y-48,cx+w,y+14]);}
+   else if(!end){labels.push(txt(x,y,label,40,'transform="rotate(-55 '+x+' '+y+')" '+halo));const rad=-55*Math.PI/180,c=Math.cos(rad),s=Math.sin(rad),w=label.length*40*.68;occupied.push(bounds([[-8,-46],[w+8,-46],[-8,12],[w+8,12]].map(([u,v])=>[x+u*c-v*s,y+u*s+v*c])));}
   }
   for(const e of r.ticks)if(e.d>a+45&&e.d<b-45)tick(e.d,e.label,false);
   for(const e of sh.entries){
@@ -3686,15 +3706,14 @@ const ttAlignment = (() => {
   }
   if(dist(proj(r.at(a)),proj(r.at(b)))<300){
    tick(a,'',true);tick(b,'',true);const p=proj(r.at(a)),q=proj(r.at(b));
-   labels.push(txt(clamp(p[0],650,5350),p[1]-106,'BEGIN '+r.station(a),50,mid+' '+halo),txt(clamp(q[0],650,5350),q[1]+124,'END '+r.station(b),50,mid+' '+halo));
+   for(const [v,dy,label] of [[p,-106,'BEGIN '+r.station(a)],[q,124,'END '+r.station(b)]]){const x=clamp(v[0],650,5350),y=v[1]+dy,w=label.length*42*.66/2+10;labels.push(txt(x,y,label,42,mid+' '+halo));occupied.push([x-w,y-48,x+w,y+14]);}
   }else{tick(a,(a?'MATCHLINE ':'BEGIN ')+r.station(a),true);tick(b,(b<r.total?'MATCHLINE ':'END ')+r.station(b),true);}
   const survey=surveyTables(r,sh,k,occupied);
-  const rowDetail=rowWidthBubble(r,sh,widths,occupied);
   for(const l of survey.lineLabels){
    if(l.length<120)continue;
    const p=proj(r.at(l.d));
    const candidates=[[p[0],p[1]+70],[p[0],p[1]-90]];
-   for(const q of candidates){const box=[q[0]-70,q[1]-50,q[0]+70,q[1]+10];if(q[0]>220&&q[0]<5790&&q[1]>1430&&q[1]<2940&&!occupied.some(o=>overlaps(o,box))){labels.push(txt(q[0],q[1],l.name,50,mid+' '+halo+' font-weight="bold"'));occupied.push(box);break;}}
+   for(const q of candidates){const box=[q[0]-65,q[1]-46,q[0]+65,q[1]+12];if(q[0]>220&&q[0]<5790&&q[1]>1430&&q[1]<2940&&!occupied.some(o=>overlaps(o,box))){labels.push(txt(q[0],q[1],l.name,42,mid+' '+halo+' font-weight="bold"'));occupied.push(box);break;}}
   }
   // One owner label per sheet, even when multiple GIS sources or tracts repeat the owner.
   // Leave the ownership band and all tract boundaries unchanged.
@@ -3710,7 +3729,7 @@ const ttAlignment = (() => {
   }
   for(const group of ownerGroups.values()){
    group.sort((p,q)=>q.length-p.length);
-   const name=group[0].item.owner,w=Math.min(940,Math.max(240,name.length*28)),h=53;
+   const name=group[0].item.owner,w=Math.min(850,Math.max(220,name.length*27)),h=48;
    const rect=p=>[p[0]-w/2,p[1]-h,p[0]+w/2,p[1]+8];
    let placed=false,fallback=null;
    for(const {item,interval} of group){
@@ -3723,29 +3742,31 @@ const ttAlignment = (() => {
     for(const dy of [-165,165,-280,280,0])candidates.push([anchor[0],anchor[1]+dy]);
     for(let j=0;j<6;j++)for(let i=0;i<9;i++)candidates.push([x0+(i+.5)*(x1-x0)/9,y0+(j+.5)*(y1-y0)/6]);
     const place=candidates.find(p=>p[0]>165+w/2&&p[0]<5840-w/2&&p[1]>1418+h&&p[1]<2960&&inPolygon(f.inverse(p),item.paths)&&!occupied.some(ob=>overlaps(rect(p),ob)));
-    if(place){occupied.push(rect(place));labels.push(fitted(place[0],place[1],name,50,w,mid+' '+halo+' font-weight="bold"'));placed=true;break;}
+    if(place){occupied.push(rect(place));labels.push(fitted(place[0],place[1],name,42,w,mid+' '+halo+' font-weight="bold"'));placed=true;break;}
    }
    if(!placed&&fallback){
     const anchor=fallback;
     const options=[115,-115,230,-230,345,-345].map(dy=>[clamp(anchor[0],480,5480),clamp(anchor[1]+dy,1440,2940)]);
-    const q=options.find(p=>!occupied.some(ob=>overlaps(rect(p),ob)))||options[0];
-    occupied.push(rect(q));labels.push(segment(anchor,q,'stroke="#4c5b50" stroke-width="2"'),fitted(q[0],q[1],name,48,w,mid+' '+halo));
+    for(let dy=-600;dy<=600;dy+=95)for(let dx=-750;dx<=750;dx+=150)options.push([clamp(anchor[0]+dx,180+w/2,5830-w/2),clamp(anchor[1]+dy,1440+h,2930)]);
+    const q=options.find(p=>p[0]-w/2>165&&p[0]+w/2<5840&&!occupied.some(ob=>overlaps(rect(p),ob)));
+    if(q){occupied.push(rect(q));labels.push(segment(anchor,q,'stroke="#4c5b50" stroke-width="2"'),fitted(q[0],q[1],name,40,w,mid+' '+halo));}
    }
   }
   // Resolve true north at this sheet's midpoint in the same project projection as the plan.
   const p=r.at((a+b)/2),ll=toLL({e:p[0]/k,n:p[1]/k}),q=xy(toXY({lat:ll[0]+0.0001,lng:ll[1]}),k);
   const u=proj(p),v=proj(q),angle=Math.atan2(v[0]-u[0],u[1]-v[1])*180/Math.PI;
-  const arrow='<g transform="translate(5635 1580)"><circle r="135" fill="white" fill-opacity=".88"/><g transform="rotate('+angle+')"><path d="M0 -100 L36 61 L0 37 L-36 61 Z" fill="white" stroke="#19262d" stroke-width="5"/><path d="M0 -100 L0 37 L-36 61 Z" fill="#19262d"/></g>'+txt(0,177,'TRUE NORTH',48,mid+' '+halo+' font-weight="bold"')+'</g>';
-  const contractor='<g transform="translate(168 2680)"><rect width="2240" height="306" fill="white" fill-opacity=".92"/>'+txt(1120,45,'NOTICE TO CONTRACTOR',44,mid+' font-weight="bold"')+[
+  const arrow='<g transform="translate(5635 1580)"><circle r="135" fill="white" fill-opacity=".88"/><g transform="rotate('+angle+')"><path d="M0 -100 L36 61 L0 37 L-36 61 Z" fill="white" stroke="#19262d" stroke-width="5"/><path d="M0 -100 L0 37 L-36 61 Z" fill="#19262d"/></g>'+txt(0,177,'TRUE NORTH',42,mid+' '+halo+' font-weight="bold"')+'</g>';
+  const contractor='<g transform="translate(168 2680)"><rect width="2240" height="306" fill="white" fill-opacity=".92"/>'+txt(1120,45,'NOTICE TO CONTRACTOR',40,mid+' font-weight="bold"')+[
    'THE LOCATION OF ALL UNDERGROUND FACILITIES AS SHOWN, ARE BASED ON',
    'INFORMATION PROVIDED BY OTHERS AND ARE APPROXIMATE ONLY. IF THE ACTUAL',
    'LOCATION OF ANY OF THE UNDERGROUND FACILITIES SHOWN ARE CRITICAL TO THE',
    'USER OF THIS PLAT FOR PRE-CONSTRUCTION OR CONSTRUCTION, THEN THE',
    'STRUCTURES SHOULD BE UNCOVERED OR OTHERWISE LOCATED BY THE OWNERS OF',
    'THE FACILITIES.'
-  ].map((t,i)=>fitted(1120,85+39*i,t,40,2200,mid)).join('')+'</g>';
-  const credit=sh.aerial?'<g><rect x="3650" y="2940" width="2190" height="54" fill="white" fill-opacity=".9"/>'+txt(5825,2979,'Imagery: Esri World Imagery and contributors',42,'text-anchor="end"')+'</g>':'';
-  return '<g clip-path="url(#planWindow)">'+plan.join('')+contractor+labels.join('')+arrow+credit+txt(3010,2880,'PRELIMINARY',118,mid+' fill="'+red+'" fill-opacity=".27" font-weight="900" letter-spacing="6"')+survey.html+rowDetail+'</g>';
+  ].map((t,i)=>fitted(1120,85+39*i,t,36,2200,mid)).join('')+'</g>';
+  const credit=sh.aerial?'<g><rect x="3650" y="2940" width="2190" height="54" fill="white" fill-opacity=".9"/>'+txt(5825,2979,'Imagery: Esri World Imagery and contributors',36,'text-anchor="end"')+'</g>':'';
+  const rowDetail=rowWidthBubble(r,sh,widths,occupied,geometry);
+  return '<g clip-path="url(#planWindow)">'+plan.join('')+txt(3010,2880,'PRELIMINARY',118,mid+' fill="'+red+'" fill-opacity=".27" font-weight="900" letter-spacing="6"')+contractor+labels.join('')+arrow+credit+survey.html+rowDetail+'</g>';
  }
  function drawBand(r,sh){
   const {a,b,entries}=sh,left=450,right=5680,w=right-left;
@@ -3761,21 +3782,32 @@ const ttAlignment = (() => {
   }).join('');
  }
  function ownershipBand(sh,spans){
-  const {a,b}=sh,left=450,right=5680,x=d=>left+(d-a)/(b-a)*(right-left),pieces=spans.filter(s=>s.a<b&&s.b>a);
+  const {a,b}=sh,left=450,right=5680,x=d=>left+(d-a)/(b-a)*(right-left);
+  const pieces=[];
+  for(const s of spans.filter(s=>s.a<b&&s.b>a)){
+   const lo=Math.max(a,s.a),hi=Math.min(b,s.b),id=String(s.item.tract||s.item.parcelKey||s.item.number),owner=String(s.item.owner||'').trim(),key=id.toUpperCase()+'|'+owner.toUpperCase().replace(/[,.]/g,' ').replace(/\s+/g,' ');
+   if(pieces.some(p=>p.key===key&&Math.abs(p.lo-lo)<.15&&Math.abs(p.hi-hi)<.15))continue;
+   pieces.push({lo,hi,id,owner,key,item:s.item});
+  }
   const result=[],narrow=[];
-  for(const s of pieces){
-   const lo=Math.max(a,s.a),hi=Math.min(b,s.b),start=x(lo),end=x(hi),center=(start+end)/2,w=end-start-14;
-   result.push(segment([start,12],[start,235],'stroke="#68726d" stroke-width="2"'));
-   const id=s.item.tract||String(s.item.number);
-   if(w<Math.max(300,String(s.item.owner||'').length*27,String(id).length*26+160)){narrow.push({name:'#'+s.item.number+'  '+s.item.owner,detail:'TRACT '+id+' · '+(hi-lo).toFixed(1)+' FT · '+((hi-lo)/16.5).toFixed(2)+' RODS'});if(w>75)result.push(fitted(center,116,'#'+s.item.number,45,w,mid));continue;}
-   result.push(fitted(center,52,'TRACT '+id,46,w,mid),fitted(center,112,s.item.owner,50,w,mid+' font-weight="bold"'),txt(center,168,(hi-lo).toFixed(1)+' FT',46,mid),txt(center,222,((hi-lo)/16.5).toFixed(2)+' RODS',46,mid));
+  for(const p of pieces){p.start=x(p.lo);p.end=x(p.hi);p.w=p.end-p.start-18;p.center=(p.start+p.end)/2;p.narrow=p.w<Math.max(230,p.owner.length*21,p.id.length*21+100);if(p.narrow)narrow.push(p);}
+  // Narrow tracts use a compact index INSIDE the top band, never the station workspace.
+  const narrowCols=narrow.length>4?3:Math.min(2,Math.max(1,narrow.length)),narrowRows=Math.ceil(narrow.length/narrowCols);
+  const top=narrow.length?Math.max(100,230-Math.max(48,narrowRows*42+10)):230;
+  for(const p of pieces){
+   const {lo,hi,id,owner,start,center,w}=p;
+   result.push(segment([start,12],[start,top],'stroke="#68726d" stroke-width="2"'));
+   if(p.narrow){if(w>55)result.push(fitted(center,top*.57,'#'+p.item.number,Math.min(38,top*.36),w,mid));continue;}
+   const fs=Math.min(42,top*.24),ys=[top*.23,top*.53,top*.83];
+   result.push(fitted(center,ys[0],'TRACT '+id,fs-2,w,mid),fitted(center,ys[1],owner,fs,w,mid+' font-weight="bold"'),fitted(center,ys[2],(hi-lo).toFixed(1)+' FT · '+((hi-lo)/16.5).toFixed(2)+' RODS',fs-3,w,mid));
   }
-  if(!pieces.length)result.push(txt(3000,132,'No ownership polygons intersect this sheet in the selected data.',50,mid+' fill="#58656b"'));
+  if(!pieces.length)result.push(txt(3000,132,'No ownership polygons intersect this sheet in the selected data.',42,mid+' fill="#58656b"'));
   if(narrow.length){
-   const cols=Math.min(6,Math.max(1,Math.ceil(narrow.length/4))),rows=Math.ceil(narrow.length/cols),pitch=Math.min(108,430/rows),font=Math.min(48,pitch*.43);
-   narrow.forEach((v,i)=>{const col=Math.floor(i/rows),row=i%rows,x=370+col*5260/cols,y=292+row*pitch;result.push(fitted(x,y,v.name,font,5100/cols,'font-weight="bold"'),fitted(x,y+font+5,v.detail,Math.min(44,font),5100/cols));});
+   const cols=narrowCols,rows=narrowRows,pitch=(235-top-8)/rows,cw=(right-left)/cols,fs=Math.min(36,pitch*.82);
+   result.push(segment([left,top+3],[right,top+3],'stroke="#68726d" stroke-width="2"'));
+   narrow.forEach((p,i)=>{const col=i%cols,row=Math.floor(i/cols),xx=left+cw*col+cw/2,y=top+8+row*pitch;result.push(fitted(xx,y+fs,'#'+p.item.number+' · '+p.owner+' · TRACT '+p.id+' · '+(p.hi-p.lo).toFixed(1)+' FT · '+((p.hi-p.lo)/16.5).toFixed(2)+' RODS',fs,cw-18,mid));});
   }
-  return result.join('');
+  return '<g clip-path="url(#tractWindow)">'+result.join('')+'</g>';
  }
  // Use the same cached World Imagery tiles as the map rather than a large
  // MapServer/export request. Each tile has its own timeout and retry.
@@ -3860,7 +3892,7 @@ const ttAlignment = (() => {
    const footer=fitted(238,4528,sourceNote,42,sh.batches>1?4100:5400,'fill="#45545b"')+txt(5680,4528,sh.batches>1?'STATIONING BAND '+sh.batch+' OF '+sh.batches:'',42,'text-anchor="end"');
    return '<section><svg xmlns="http://www.w3.org/2000/svg" viewBox="-190 -100 7200 4800" role="img" aria-label="Alignment sheet '+(i+1)+'"><use href="#picktonBorder"/>'+ownershipBand(sh,spans)+drawBand(r,sh)+drawPlan(r,sh,items,spans,k,row,widths)+scale+title+footer+marks(3000,620,108,.52)+marks(3010,3270,84,.42)+marks(3010,4170,182,.36)+'</svg></section>';
   }).join('');
-  return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(state.projectName)+' · Preliminary Alignment Sheets</title><style>*{box-sizing:border-box}body{margin:0;background:#d7dce0;font-family:Arial,Helvetica,sans-serif;color:#16252c}header{background:#18252c;color:white;padding:12px 3vw;display:flex;align-items:center;gap:16px;flex-wrap:wrap}button{border:0;background:white;color:#18252c;padding:9px 16px;border-radius:4px;font:inherit;cursor:pointer}section{width:min(100%,1600px);margin:16px auto;background:white;box-shadow:0 2px 10px #0002}section svg{display:block;width:100%;height:auto}.halo{paint-order:stroke;stroke:white;stroke-width:9;stroke-linejoin:round}.defs{position:absolute;width:0;height:0;overflow:hidden}@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{background:white}header{display:none}section{margin:0 auto;width:36in;height:24in;box-shadow:none;break-after:page}body.ttTabloid section{width:15.75in;height:10.5in}section:last-child{break-after:auto}}</style><style id="ttPrintPage">@page{size:36in 24in;margin:0}</style></head><body><header><strong>'+esc(state.projectName)+'</strong><span>'+pages.length+' alignment sheet'+(pages.length===1?'':'s')+' · Print-ready alignment sheets</span><button onclick="document.body.classList.remove(&quot;ttTabloid&quot;);document.getElementById(&quot;ttPrintPage&quot;).textContent=&quot;@page{size:36in 24in;margin:0}&quot;;window.print()">Print 24 × 36</button><button onclick="document.body.classList.add(&quot;ttTabloid&quot;);document.getElementById(&quot;ttPrintPage&quot;).textContent=&quot;@page{size:17in 11in;margin:.25in}&quot;;window.print()">Print 11 × 17</button><span>Use Actual size / 100%. On reduced prints use the graphic scale, not the full-size numeric scale.</span></header><svg class="defs" xmlns="http://www.w3.org/2000/svg"><defs><g id="picktonBorder">'+$('ttAlignmentBorder').textContent+'</g><clipPath id="planWindow"><rect x="157" y="1377" width="5700" height="1620"/></clipPath></defs></svg>'+body+'</body></html>';
+  return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(state.projectName)+' · Preliminary Alignment Sheets</title><style>*{box-sizing:border-box}body{margin:0;background:#d7dce0;font-family:Arial,Helvetica,sans-serif;color:#16252c}header{background:#18252c;color:white;padding:12px 3vw;display:flex;align-items:center;gap:16px;flex-wrap:wrap}button{border:0;background:white;color:#18252c;padding:9px 16px;border-radius:4px;font:inherit;cursor:pointer}section{width:min(100%,1600px);margin:16px auto;background:white;box-shadow:0 2px 10px #0002}section svg{display:block;width:100%;height:auto}.halo{paint-order:stroke;stroke:white;stroke-width:9;stroke-linejoin:round}.defs{position:absolute;width:0;height:0;overflow:hidden}@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{background:white}header{display:none}section{margin:0 auto;width:36in;height:24in;box-shadow:none;break-after:page}body.ttTabloid section{width:15.75in;height:10.5in}section:last-child{break-after:auto}}</style><style id="ttPrintPage">@page{size:36in 24in;margin:0}</style></head><body><header><strong>'+esc(state.projectName)+'</strong><span>'+pages.length+' alignment sheet'+(pages.length===1?'':'s')+' · Print-ready alignment sheets</span><button onclick="document.body.classList.remove(&quot;ttTabloid&quot;);document.getElementById(&quot;ttPrintPage&quot;).textContent=&quot;@page{size:36in 24in;margin:0}&quot;;window.print()">Print 24 × 36</button><button onclick="document.body.classList.add(&quot;ttTabloid&quot;);document.getElementById(&quot;ttPrintPage&quot;).textContent=&quot;@page{size:17in 11in;margin:.25in}&quot;;window.print()">Print 11 × 17</button><span>Use Actual size / 100%. On reduced prints use the graphic scale, not the full-size numeric scale.</span></header><svg class="defs" xmlns="http://www.w3.org/2000/svg"><defs><g id="picktonBorder">'+$('ttAlignmentBorder').textContent+'</g><clipPath id="planWindow"><rect x="157" y="1377" width="5700" height="1620"/></clipPath><clipPath id="tractWindow"><rect x="445" y="5" width="5240" height="233"/></clipPath></defs></svg>'+body+'</body></html>';
  }
  function sourceMatch(a,b){
   return a&&b&&a.type===b.type&&a.index===b.index&&a.referenceIndex===b.referenceIndex&&a.featureIndex===b.featureIndex&&(a.partIndex||0)===(b.partIndex||0)&&!!a.reversed===!!b.reversed&&a.type!=='external';

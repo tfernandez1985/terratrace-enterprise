@@ -3385,18 +3385,67 @@ const ttAlignment = (() => {
   }
   return result.join('');
  }
- async function aerialFor(sh,k,signal){
+ // Use the same cached World Imagery tiles as the map rather than a large
+ // MapServer/export request. Each tile has its own timeout and retry.
+ const aerialHosts=['https://server.arcgisonline.com','https://services.arcgisonline.com'];
+ function aerialTile(z,x,y,host,valid){
+  return new Promise((resolve,reject)=>{
+   if(!valid())return reject(Error('Alignment generation cancelled.'));
+   const img=new Image();let timer,done=false;
+   function finish(err){if(done)return;done=true;clearTimeout(timer);img.onload=img.onerror=null;if(err){img.removeAttribute('src');reject(err);}else resolve(img);}
+   img.crossOrigin='anonymous';
+   img.onload=()=>finish();img.onerror=()=>finish(Error('Imagery tile unavailable.'));
+   timer=setTimeout(()=>finish(Error('Imagery tile timed out.')),10000);
+   img.src=host+'/ArcGIS/rest/services/World_Imagery/MapServer/tile/'+z+'/'+y+'/'+x;
+  });
+ }
+ function tileWindow(bb,z){
+  const world=20037508.342789244,n=2**z,unit=2*world/n;
+  const x0=Math.max(0,Math.floor((bb[0]+world)/unit)),x1=Math.min(n-1,Math.floor((bb[2]+world)/unit));
+  const y0=Math.max(0,Math.floor((world-bb[3])/unit)),y1=Math.min(n-1,Math.floor((world-bb[1])/unit));
+  return {x0,x1,y0,y1,unit,world,count:(x1-x0+1)*(y1-y0+1)};
+ }
+ async function aerialMosaic(bb,z,valid,report){
+  const {x0,x1,y0,y1,unit,world,count}=tileWindow(bb,z);
+  if(count<1||count>80)throw Error('Imagery tile extent out of range.');
+  const img=document.createElement('canvas');img.width=(x1-x0+1)*256;img.height=(y1-y0+1)*256;
+  const ctx=img.getContext('2d');if(!ctx)throw Error('Image canvas unavailable.');
+  const tiles=[];for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)tiles.push({x,y});
+  let next=0,loaded=0,failure=null;
+  async function worker(){while(!failure&&next<tiles.length&&valid()){
+   const {x,y}=tiles[next++];let tile;
+   for(const host of aerialHosts){try{tile=await aerialTile(z,x,y,host,valid);break;}catch(e){if(!valid())return;}}
+   if(!tile){failure=Error('Unable to retrieve all imagery tiles at zoom '+z+'.');return;}
+   if(!valid())return;
+   ctx.drawImage(tile,(x-x0)*256,(y-y0)*256,256,256);loaded++;report(' · aerial tiles '+loaded+'/'+count+' (zoom '+z+')');
+  }}
+  await Promise.all(Array.from({length:Math.min(12,count)},worker));
+  if(!valid())throw Error('Alignment generation cancelled.');
+  if(failure||loaded!==count)throw failure||Error('Incomplete imagery coverage.');
+  // Check readability before warping; CORS failure must never produce a blank aerial.
+  ctx.getImageData(0,0,1,1);
+  return {img,bb:[-world+x0*unit,world-(y1+1)*unit,-world+(x1+1)*unit,world-y0*unit]};
+ }
+ async function aerialFor(sh,k,valid,report){
   const X=157,Y=1377,PW=5700,PH=1620,W=3420,H=972;
   const merc=(u,v)=>{const [e,n]=sh.f.inverse([X+u*PW/W,Y+v*PH/H]);const [lat,lon]=toLL({e:e/k,n:n/k});const p=L.CRS.EPSG3857.project(L.latLng(lat,lon));return [p.x,p.y];};
   const corners=[];for(let j=0;j<=4;j++)for(let i=0;i<=12;i++)corners.push(merc(i*W/12,j*H/4));
-  const bb=bounds(corners),pad=10;bb[0]-=pad;bb[1]-=pad;bb[2]+=pad;bb[3]+=pad;
-  const dx=bb[2]-bb[0],dy=bb[3]-bb[1],res=Math.max(dx/4096,dy/4096,Math.min(dx,dy)/2400),iw=Math.max(1,Math.ceil(dx/res)),ih=Math.max(1,Math.ceil(dy/res));
-  const cx=(bb[0]+bb[2])/2,cy=(bb[1]+bb[3])/2;bb[0]=cx-iw*res/2;bb[2]=cx+iw*res/2;bb[1]=cy-ih*res/2;bb[3]=cy+ih*res/2;
-  const params=new URLSearchParams({bbox:bb.join(','),bboxSR:'3857',imageSR:'3857',size:iw+','+ih,format:'jpg',f:'image',transparent:'false'});
-  const response=await fetch('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?'+params,{signal});
-  if(!response.ok||!response.headers.get('content-type')?.startsWith('image/'))throw Error('World Imagery did not return an image (HTTP '+response.status+').');
-  const blob=await response.blob(),url=URL.createObjectURL(blob),img=new Image();
-  try{await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('Unable to decode aerial imagery.'));img.src=url;});
+  let bb=bounds(corners);if(!bb.every(Number.isFinite))throw Error('Invalid projected imagery extent.');
+  bb[0]-=10;bb[1]-=10;bb[2]+=10;bb[3]+=10;
+  const dx=bb[2]-bb[0],dy=bb[3]-bb[1],res=Math.max(dx/3420,dy/3420,Math.min(dx,dy)/2400);
+  let z=clamp(Math.ceil(Math.log2(40075016.68557849/(256*res))),0,19);
+  while(z>0&&tileWindow(bb,z).count>80)z--;
+  let mosaic,lastError;
+  for(let attempt=0;attempt<3;attempt++){
+   if(!valid())throw Error('Alignment generation cancelled.');
+   const level=Math.max(0,z-attempt);
+   if(attempt)report(' · retrying imagery at zoom '+level+'…');
+   try{mosaic=await aerialMosaic(bb,level,valid,report);break;}catch(e){lastError=e;}
+   if(level===0)break;
+  }
+  if(!mosaic)throw lastError||Error('Imagery unavailable.');
+  const img=mosaic.img;bb=mosaic.bb;
+  try{
    const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const ctx=canvas.getContext('2d');if(!ctx)throw Error('Image canvas unavailable.');
    const src=(u,v)=>{const p=merc(u,v);return [(p[0]-bb[0])/(bb[2]-bb[0])*img.width,(bb[3]-p[1])/(bb[3]-bb[1])*img.height];};
    // Map each small destination triangle back into the source raster. The mesh
@@ -3406,7 +3455,7 @@ const ttAlignment = (() => {
     const center=[(A[0]+B[0]+C[0])/3,(A[1]+B[1]+C[1])/3];ctx.save();ctx.beginPath();d.forEach((q,i)=>{const l=Math.hypot(q[0]-center[0],q[1]-center[1])||1;const x=q[0]+(q[0]-center[0])*2/l,y=q[1]+(q[1]-center[1])*2/l;i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.closePath();ctx.clip();ctx.setTransform(m,o,n,t,A[0]-m*a[0]-n*a[1],A[1]-o*a[0]-t*a[1]);ctx.drawImage(img,0,0);ctx.restore();}
    for(let j=0;j<4;j++)for(let i=0;i<12;i++){const a=[i*W/12,j*H/4],b=[(i+1)*W/12,j*H/4],c=[i*W/12,(j+1)*H/4],d=[(i+1)*W/12,(j+1)*H/4];triangle([a,b,c]);triangle([b,d,c]);}
    return canvas.toDataURL('image/jpeg',.88);
-  }finally{URL.revokeObjectURL(url);}
+  }finally{img.width=0;img.height=0;}
  }
  function documentHtml(r,items,spans,k,routeName,sourceNote,pages,row){
   let num=0;
@@ -3450,6 +3499,7 @@ const ttAlignment = (() => {
     const btn=$('modalOK'),progress=$('alignProgress');
     if(btn.disabled)return;
     const currentJob=++job;const valid=()=>allowed()&&currentJob===job&&chosen.id===window.ttEnterpriseCurrentProjectId?.()&&project===state.projectName&&crs===state.crs&&identity===state.reference&&progress.isConnected&&$('modalbg').classList.contains('show');
+    let phase='project';
     try{
      if(!valid())return;
      const aerial=$('alignAerial').checked;
@@ -3462,6 +3512,7 @@ const ttAlignment = (() => {
      }
      let sourceNote='Project and selected local layers',partial=false;
      if(cloud){
+      phase='gis';
       const shape=turf.lineString(pts.map(p=>{const [lat,lon]=toLL(p);return [lon,lat];}));
       if(company){
        const shared=await window.ttCompanyGIS.searchBuffer(turf.buffer(shape,1100,{units:'feet'}));
@@ -3476,17 +3527,17 @@ const ttAlignment = (() => {
       }
      }
      if(!valid())return;
-     progress.textContent='Calculating stations, parcel limits and crossings…';await new Promise(resolve=>setTimeout(resolve,0));if(!valid())return;
+     phase='geometry';progress.textContent='Calculating stations, parcel limits and crossings…';await new Promise(resolve=>setTimeout(resolve,0));if(!valid())return;
      const row=groups.flatMap((g,type)=>g.map(o=>{const paths=o.paths.map(p=>p.map(q=>xy(q,k)));return {type,paths,box:bounds(paths.flat())};}));
      const items=collect(r,source,sets,k,row),spans=analyze(r,items),pages=sheets(r);
-     if(aerial){const cache=new Map();for(let i=0;i<pages.length;i++){if(!valid())return;const sh=pages[i],key=sh.a+':'+sh.b;progress.textContent='Loading aerial imagery · sheet '+(i+1)+' of '+pages.length+'…';if(!cache.has(key)){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);try{cache.set(key,await aerialFor(sh,k,controller.signal));}catch(e){throw Error('Aerial imagery failed on sheet '+(i+1)+'. Check internet access or uncheck Include aerial imagery to export without it. '+e.message);}finally{clearTimeout(timer);}}sh.aerial=cache.get(key);}}
+     phase='aerial';if(aerial){const cache=new Map();for(let i=0;i<pages.length;i++){if(!valid())return;const sh=pages[i],key=sh.a+':'+sh.b;const label='Sheet '+(i+1)+' of '+pages.length;progress.textContent=label+' · loading aerial imagery…';if(!cache.has(key)){try{cache.set(key,await aerialFor(sh,k,valid,msg=>{if(valid())progress.textContent=label+msg;}));}catch(e){if(!valid())return;throw Error('Aerial imagery unavailable on sheet '+(i+1)+' after tile retries. '+e.message+' Your selected lines are retained. Click Generate to retry, or uncheck Include aerial imagery to export without it.');}}sh.aerial=cache.get(key);}}
      if(!valid())return;
      sourceNote+=(partial?' · PARTIAL GIS COVERAGE':'')+' · Mapped features only';
      if(!spans.length)sourceNote+=' · No intersecting ownership data';
      const html=documentHtml(r,items,spans,k,source.name||'Selected alignment',sourceNote,pages,row);
      download((project.replace(/[^a-z0-9_-]/gi,'_')||'TerraTrace')+'_PRELIMINARY_ALIGNMENT_SHEETS.html',new Blob([html],{type:'text/html;charset=utf-8'}));
      closeModal();status('Alignment sheets downloaded. Open the file to print or save a PDF.'+(partial?' Some GIS datasets were incomplete.':''));
-    }catch(err){progress.textContent='Alignment sheets: '+err.message+(cloudAvailable()?' · To use project data only, clear the GIS search option and try again.':'');}
+    }catch(err){progress.textContent='Alignment sheets: '+err.message+(phase==='gis'&&cloudAvailable()?' · To use project data only, clear the GIS search option and try again.':'');}
     finally{btn.disabled=false;}
     function cloudAvailable(){return !!$('alignCloud')?.checked;}
    });

@@ -3423,7 +3423,7 @@ const ttAlignment = (() => {
   const local=items.filter(item=>overlaps(item.box,f.box));
   const ranges=spans.filter(s=>s.a<b&&s.b>a);
   const subject=new Set(ranges.map(s=>s.item));
-  const occupied=[[5450,1390,5840,1810],[158,2780,1520,2995],[170,1400,1250,1580]];
+  const occupied=[[5450,1390,5840,1810],[158,2780,1520,2995]];
   for(const item of local){
    if(item.point){const [x,y]=proj(item.point);plan.push('<circle cx="'+x+'" cy="'+y+'" r="7" fill="#334d60"/>');continue;}
    const d=item.paths.map(pts=>path(pts.map(proj))+(item.area?'Z':'')).join('');
@@ -3504,9 +3504,8 @@ const ttAlignment = (() => {
    'STRUCTURES SHOULD BE UNCOVERED OR OTHERWISE LOCATED BY THE OWNERS OF',
    'THE FACILITIES.'
   ].map((t,i)=>txt(667,60+24*i,t,17,mid)).join('')+'</g>';
-  const legend='<g transform="translate(180 1400)"><rect width="1040" height="155" rx="12" fill="white" fill-opacity=".94"/>'+[{name:'CL',color:red,dash:''},...types].map((t,i)=>{const x=24+(i%2)*510,y=43+Math.floor(i/2)*69;const colors=i?[...new Set(row.filter(o=>o.type===i-1).map(o=>mapStroke(o.color,t.color)))]:[red];if(!colors.length)colors.push(t.color);const spacing=Math.min(12,42/Math.max(1,colors.length-1));return colors.map((color,j)=>{const yy=y+(j-(colors.length-1)/2)*spacing;return segment([x,yy],[x+105,yy],'stroke="'+esc(color)+'" stroke-width="'+Math.min(7,spacing*.7)+'" '+(t.dash?'stroke-dasharray="'+t.dash+'"':''));}).join('')+txt(x+123,y+8,t.name,27);}).join('')+'</g>';
   const credit=sh.aerial?'<g><rect x="4120" y="2950" width="1720" height="40" fill="white" fill-opacity=".9"/>'+txt(5825,2979,'Imagery: Esri World Imagery and contributors',25,'text-anchor="end"')+'</g>':'';
-  return '<g clip-path="url(#planWindow)">'+plan.join('')+contractor+labels.join('')+arrow+legend+credit+'</g>';
+  return '<g clip-path="url(#planWindow)">'+plan.join('')+contractor+labels.join('')+arrow+credit+'</g>';
  }
  function drawBand(r,sh){
   const {a,b,entries}=sh,left=450,right=5680,w=right-left;

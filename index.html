@@ -3614,7 +3614,11 @@ const ttAlignment = (() => {
     }
    }
   }
-  return best&&best.side>0?0:1;
+  // Side 0 = upper side of sheet, side 1 = lower side of sheet.
+  // The projected normal sign from the map was reversed relative to the
+  // printed sheet orientation, so flip it here to keep TEMP on the same
+  // side as the visible temporary ROW line.
+  return best&&best.side>0?1:0;
  }
  function rowDetailPicks(r,sh,widths){
   const {perm,temp}=widths.nominal,d=(sh.a+sh.b)/2,tempSide=rowDetailTempSide(r,sh,widths.row,d);

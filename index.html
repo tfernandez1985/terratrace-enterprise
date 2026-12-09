@@ -3791,28 +3791,74 @@ const ttAlignment = (() => {
   const rowDetail=rowWidthBubble(r,sh,widths,occupied,geometry);
   return '<g clip-path="url(#planWindow)">'+plan.join('')+txt(3010,2880,'PRELIMINARY',118,mid+' fill="'+red+'" fill-opacity=".27" font-weight="900" letter-spacing="6"')+contractor+labels.join('')+arrow+credit+survey.html+rowDetail+'</g>';
  }
+ // Derive station ranges from selected visible TEMP edges only. Project each
+ // approximately parallel edge onto each local CL tangent. Keep the same side
+ // convention as the ROW detail (positive signed normal = lower on the sheet).
+ // Entered widths remain nominal; offsets are used only to identify the side.
+ function workspaceTempRuns(r,sh,widths){
+  const {perm,temp}=widths.nominal;if(!(temp>0))return [];
+  const selected=widths.row.filter(o=>o.type===1);
+  if(!selected.length)return [{a:sh.a,b:sh.b,side:rowDetailTempSide(r,sh,widths.row,(sh.a+sh.b)/2),assumed:true}];
+  const reach=Math.max(150,2*(perm/2+temp)+50),minOffset=.05,eps=1e-6;
+  const edges=selected.filter(o=>overlaps(o.box,sh.f.box)).flatMap(o=>(o.paths||[]).flatMap(p=>p.slice(1).map((b,i)=>({a:p[i],b,box:bounds([p[i],b])}))));
+  const runs=[];
+  function append(a,b,side){if(b-a<=eps)return;const last=runs.at(-1);if(last&&last.side===side&&Math.abs(last.b-a)<=eps)last.b=b;else runs.push({a,b,side});}
+  for(let i=1;i<r.pts.length;i++){
+   const start=r.chain[i-1],end=r.chain[i],lo=Math.max(start,sh.a),hi=Math.min(end,sh.b);if(hi-lo<=eps)continue;
+   const p=r.pts[i-1],q=r.pts[i],len=end-start,ux=(q[0]-p[0])/len,uy=(q[1]-p[1])/len;
+   const box=bounds([r.at(lo),r.at(hi)]),near=[box[0]-reach,box[1]-reach,box[2]+reach,box[3]+reach],candidates=[],cuts=[lo,hi];
+   for(const e of edges){
+    if(!overlaps(near,e.box))continue;
+    const ax=e.a[0]-p[0],ay=e.a[1]-p[1],bx=e.b[0]-p[0],by=e.b[1]-p[1],vx=bx-ax,vy=by-ay,elen=Math.hypot(vx,vy);
+    if(elen<=eps)continue;
+    const ta=start+ax*ux+ay*uy,tb=start+bx*ux+by*uy,dt=tb-ta;
+    if(Math.abs(dt)/elen<.65)continue; // ignore transverse closing edges
+    const a=Math.max(lo,Math.min(ta,tb)),b=Math.min(hi,Math.max(ta,tb));if(b-a<=eps)continue;
+    const na=-ax*uy+ay*ux,nb=-bx*uy+by*ux,m=(nb-na)/dt;
+    const off=d=>na+(d-ta)*m;
+    const local=[a,b];
+    if(Math.abs(m)>eps)for(const z of [-reach,-minOffset,0,minOffset,reach]){const d=ta+(z-na)/m;if(d>a+eps&&d<b-eps)local.push(d);}
+    local.sort((x,y)=>x-y);
+    for(let j=1;j<local.length;j++){
+     const l=local[j-1],h=local[j],v=off((l+h)/2);if(Math.abs(v)<minOffset||Math.abs(v)>reach)continue;
+     candidates.push({a:l,b:h,side:v>0?1:0,off});cuts.push(l,h);
+    }
+   }
+   // When opposite-side edges overlap, keep the nearest edge at each station.
+   // Add equality crossings so the selected side can change within an overlap.
+   for(let j=0;j<candidates.length;j++)for(let k=j+1;k<candidates.length;k++){
+    const u=candidates[j],v=candidates[k];if(u.side===v.side)continue;
+    const a=Math.max(u.a,v.a),b=Math.min(u.b,v.b);if(b-a<=eps)continue;
+    const fa=Math.abs(u.off(a))-Math.abs(v.off(a)),fb=Math.abs(u.off(b))-Math.abs(v.off(b));
+    if(fa*fb<0){const d=a+(b-a)*fa/(fa-fb);if(d>a+eps&&d<b-eps)cuts.push(d);}
+   }
+   cuts.sort((a,b)=>a-b);
+   for(let j=1;j<cuts.length;j++){
+    const a=cuts[j-1],b=cuts[j];if(b-a<=eps)continue;const d=(a+b)/2;
+    const active=candidates.filter(v=>v.a<=d&&v.b>=d).sort((u,v)=>Math.abs(u.off(d))-Math.abs(v.off(d)));
+    if(active.length)append(a,b,active[0].side);
+   }
+  }
+  return runs;
+ }
  // Straightened design schematic in the existing workspace band (y 244–738).
- // Widths are entered by the user; station endpoints are the actual sheet limits.
+ // Widths are entered by the user; side changes use projected CL stations.
  function drawWorkspaceBand(r,sh,widths){
-  const detail=rowDetailPicks(r,sh,widths)[0],{perm,temp}=widths.nominal;
+  const {perm,temp}=widths.nominal;
   const left=450,right=5680,c=(left+right)/2,cy=490,upper=414,lower=566;
-  const side=detail.tempSide,inner=side===0?upper:lower,outer=side===0?314:666;
-  // Conventional schematic colors, separate from actual map line styling.
+  const runs=workspaceTempRuns(r,sh,widths),xAt=d=>left+(right-left)*(d-sh.a)/(sh.b-sh.a);
   const pc='#d11924',cc='#a000c5',tc='#22831d',ink='#9d075c';
   const ft=n=>Number(n.toFixed(2)).toString()+'′';
   const parts=[];
   const line=(x1,y1,x2,y2,color,sw=7,dash='')=>segment([x1,y1],[x2,y2],'stroke="'+color+'" stroke-width="'+sw+'"'+(dash?' stroke-dasharray="'+dash+'"':''));
-  if(temp>0){
-   const lo=Math.min(inner,outer),hi=Math.max(inner,outer),height=hi-lo;
+  const limits=side=>side===0?[314,upper]:[lower,666];
+  for(const run of runs){
+   const x0=xAt(run.a),x1=xAt(run.b),[lo,hi]=limits(run.side),height=hi-lo,outer=run.side===0?lo:hi,inner=run.side===0?hi:lo;
    let hatch='';
-   for(let x=left-height;x<right;x+=15){const a=Math.max(0,left-x),b=Math.min(height,right-x);if(b>a)hatch+='M'+(x+a)+' '+(lo+a)+'L'+(x+b)+' '+(lo+b)+' ';}
-   parts.push('<path d="'+hatch+'" fill="none" stroke="#59636a" stroke-width="2.8"/>');
-   parts.push(line(left,outer,right,outer,tc,8,'35 13'));
-   const labelY=(lo+hi)/2+16;
-   parts.push('<rect x="1450" y="'+(labelY-43)+'" width="1160" height="53" fill="white"/>',fitted(2030,labelY,'TEMPORARY WORKSPACE LIMITS',48,1120,mid+' fill="'+ink+'" font-weight="bold"'));
+   for(let x=x0-height;x<x1;x+=15){const a=Math.max(0,x0-x),b=Math.min(height,x1-x);if(b>a)hatch+='M'+(x+a)+' '+(lo+a)+'L'+(x+b)+' '+(lo+b)+' ';}
+   parts.push('<path d="'+hatch+'" fill="none" stroke="#59636a" stroke-width="2.8"/>',line(x0,outer,x1,outer,tc,8,'35 13'),line(x0,inner,x0,outer,tc,4,'15 8'),line(x1,inner,x1,outer,tc,4,'15 8'));
   }
   parts.push(line(left,upper,right,upper,pc,8,'35 13'),line(left,lower,right,lower,pc,8,'35 13'),line(left,cy,right,cy,cc,9));
-  // Keep the centerline name and dimension text legible against the linework.
   parts.push('<rect x="'+(c-655)+'" y="'+(cy-31)+'" width="1310" height="62" fill="white"/>',fitted(c,cy+17,'℄ OF PROPOSED EASEMENT',50,1270,mid+' fill="'+cc+'" font-weight="bold"'));
   function dimension(x,y1,y2,value){
    const y=(y1+y2)/2,span=Math.abs(y2-y1),size=43;
@@ -3820,15 +3866,26 @@ const ttAlignment = (() => {
    parts.push('<g transform="translate('+(x+25)+' '+y+') rotate(-90)"><rect x="'+(-Math.min(span-8,value.length*size*.65+12)/2)+'" y="-31" width="'+Math.min(span-8,value.length*size*.65+12)+'" height="46" fill="white"/>'+fitted(0,3,value,size,span-12,mid+' fill="'+ink+'" font-weight="bold"')+'</g>');
   }
   dimension(980,upper,lower,ft(perm));
-  if(temp>0)dimension(980,Math.min(inner,outer),Math.max(inner,outer),ft(temp));
-  // Use real stationing (including project station equations), not sheet length.
-  for(const [d,x,angle,label] of [[sh.a,left-48,-90,'BEGIN'],[sh.b,right+48,-90,'END']]){
-   const station=r.station(d),v=label+' '+station;
-   parts.push(fitted(x,cy,v,48,420,mid+' transform="rotate('+angle+' '+x+' '+cy+')" fill="#17631c" font-weight="bold"'));
+  // Label each sufficiently wide run, without forcing lettering into tiny runs.
+  for(const run of runs){
+   const x0=xAt(run.a),x1=xAt(run.b),w=x1-x0,[lo,hi]=limits(run.side),labelY=(lo+hi)/2+16;
+   if(w>=175)dimension(x0+Math.min(110,w/3),lo,hi,ft(temp));
+   if(w>=950){const cx=x0+(w+120)/2,lw=Math.min(1160,w-200);parts.push('<rect x="'+(cx-lw/2)+'" y="'+(labelY-43)+'" width="'+lw+'" height="53" fill="white"/>',fitted(cx,labelY,'TEMPORARY WORKSPACE LIMITS',48,lw-20,mid+' fill="'+ink+'" font-weight="bold"'));}
   }
-  // The unoccupied side holds the design notice, clear of dimensions and hatching.
-  const noteY=side===0?708:291;
-  parts.push(fitted(c,noteY,'PRELIMINARY · '+ft(perm)+' PERMANENT + '+ft(temp)+' TEMPORARY = '+ft(perm+temp)+' TOTAL ROW · NOT TO SCALE',42,4650,mid+' fill="'+red+'" font-weight="bold"'));
+  for(const [d,x,angle,label] of [[sh.a,left-48,-90,'BEGIN'],[sh.b,right+48,-90,'END']]){
+   parts.push(fitted(x,cy,label+' '+r.station(d),48,420,mid+' transform="rotate('+angle+' '+x+' '+cy+')" fill="#17631c" font-weight="bold"'));
+  }
+  const covered=runs.reduce((n,v)=>n+v.b-v.a,0),uncertain=temp>0&&covered<sh.b-sh.a-.05;
+  const note='PRELIMINARY · '+ft(perm)+' PERMANENT + '+ft(temp)+' TEMPORARY = '+ft(perm+temp)+' TOTAL ROW · NOT TO SCALE';
+  parts.push(fitted(c,291,note,42,4650,mid+' fill="'+red+'" font-weight="bold"'));
+  // The lower margin is outside both hatch strips. Label changes when room permits.
+  let lastX=-Infinity;
+  for(let i=1;i<runs.length;i++){
+   const a=runs[i-1],b=runs[i];if(a.side===b.side||Math.abs(a.b-b.a)>.05)continue;
+   const x=xAt(b.a);if(x<left+220||x>right-220||x-lastX<450)continue;
+   parts.push(line(x,673,x,683,ink,3),fitted(x,720,r.station(b.a),38,420,mid+' fill="'+ink+'" font-weight="bold"'));lastX=x;
+  }
+  if(uncertain||runs.some(v=>v.assumed))parts.push(fitted(right-12,720,uncertain?'TEMP LIMITS NOT SHOWN WHERE UNMATCHED':'TEMP SIDE ASSUMED · NO EDGE SELECTED',30,1100,'text-anchor="end" fill="#45545b"'));
   return '<g clip-path="url(#workspaceWindow)" aria-label="Proposed ROW workspace schematic">'+parts.join('')+'</g>';
  }
  function drawBand(r,sh){
@@ -3995,7 +4052,7 @@ const ttAlignment = (() => {
   {color:'#0000ff',description:'24" O.D. X 0.375 W.T. X65 (ARO)',roadOnly:false},
   {color:'#ff0000',description:'24" O.D. X 0.562 W.T. X65 (ARO)',roadOnly:true}
  ];
- function pipeMaterialEditor(){return '<div style="margin:14px 0;padding:10px;border:1px solid #456477;border-radius:8px"><b>PIPE MATERIALS · SELECTED CL ONLY</b><p class="note">Edit colors and specifications, or add more materials. Red defaults to road crossings only. Unmatched CL uses the default pipe. Quantities are grid feet per sheet. Nearby parallel ROW and crossing lines are excluded.</p><div id="alignPipeRows"></div><button type="button" class="btn" id="alignPipeAdd">＋ Add pipe material</button><label for="alignPipeDefault">Default pipe · all other CL</label><input id="alignPipeDefault" maxlength="150" value="'+esc(defaultPipe)+'"></div>';}
+ function pipeMaterialEditor(){return '<div style="margin:14px 0;padding:10px;border:1px solid #456477;border-radius:8px"><b>PIPE MATERIALS · SELECTED CL ONLY</b><p class="note">Edit colors and specifications, or add more materials. Red defaults to road crossings only. Unmatched CL uses the default pipe. Quantities are grid feet per sheet. Nearby parallel ROW and crossing lines are excluded. Color-join slivers of 0.10 ft or less are treated as a single transition.</p><div id="alignPipeRows"></div><button type="button" class="btn" id="alignPipeAdd">＋ Add pipe material</button><label for="alignPipeDefault">Default pipe · all other CL</label><input id="alignPipeDefault" maxlength="150" value="'+esc(defaultPipe)+'"></div>';}
  function setupPipeMaterialEditor(){
   const host=$('alignPipeRows');
   function add(m){if(host.children.length>=15)return alert('Up to 15 color rules plus the default material fit the bill of materials.');
@@ -4083,7 +4140,31 @@ const ttAlignment = (() => {
    const rule=best?.rule??-1,description=rule<0?schedule.fallback:schedule.rules[rule].description,last=out.at(-1);
    if(last&&last.description===description)last.b=b;else out.push({a,b,rule,description});
   }
-  return {runs:out,skippedRoad};
+  return {runs:cleanPipeSeams(out),skippedRoad};
+ }
+ // Sub-tenth-foot slivers at projected color joins are digitizing seams,
+ // not separate pipe sections. Keep footage continuous and do not double-label.
+ function cleanPipeSeams(runs){
+  const seam=.10,out=runs.map(v=>({...v}));
+  for(let i=1;i<out.length-1;){
+   const v=out[i],prev=out[i-1],next=out[i+1];
+   if(v.b-v.a>seam+1e-8){i++;continue;}
+   if(prev.description===next.description){prev.b=next.b;out.splice(i,2);i=Math.max(1,i-1);}
+   else{const d=(v.a+v.b)/2;prev.b=d;next.a=d;out.splice(i,1);i=Math.max(1,i-1);}
+  }
+  return out;
+ }
+ function setPipeChangeEvents(r,runs){
+  // Material runs are the sole source of PIPE CHANGE labels. Imported
+  // annotations may duplicate them; retain other crossing and PI events.
+  r.events=r.events.filter(e=>!/^PIPE\s+CHANGE$/i.test(String(e.label||'').trim()));
+  let last=-Infinity;
+  for(let i=1;i<runs.length;i++){
+   const v=runs[i],prev=runs[i-1],d=v.a;
+   if(v.description===prev.description||d<=EPS||d>=r.total-EPS||d-last<.01)continue;
+   r.events.push({d,label:'PIPE CHANGE'});last=d;
+  }
+  r.events.sort((a,b)=>a.d-b.d||a.label.localeCompare(b.label));
  }
  function pipeSheetTotals(runs,a,b){
   const totals=new Map();for(const v of runs){const feet=Math.min(b,v.b)-Math.max(a,v.a);if(feet<=0)continue;let item=totals.get(v.description);if(!item){item={description:v.description,rule:v.rule,feet:0};totals.set(v.description,item);}item.feet+=feet;}
@@ -4150,7 +4231,7 @@ const ttAlignment = (() => {
    const project=state.projectName,crs=state.crs,identity=state.reference,eqs=structuredClone(state.stationEquations||[]);
    const hub=!!window.terraTracePythonGIS?.enabled?.(),company=!!document.querySelector('.ttSharedGIS:checked');
    const options='<label for="alignStart">Beginning station</label><input id="alignStart" value="'+formatStation(same?overlay.start:0,2)+'">'+(eqs.length?'<label><input id="alignEq" type="checkbox" style="width:auto" '+(same?'checked':'')+'> Apply project station equations ('+eqs.length+')</label>':'')+((hub||company)?'<label><input id="alignCloud" type="checkbox" style="width:auto" checked> Search selected GIS layers along this line'+(hub?' and include land parcels':'')+'</label>':'');
-   openModal('Preliminary alignment sheets','<p><b>'+esc(source.name||'Selected line')+'</b></p>'+options+'<label for="alignAFE">AFE number (optional)</label><input id="alignAFE" maxlength="30" placeholder="Enter project AFE number">'+pipeMaterialEditor()+'<label for="alignPermWidth">Permanent ROW total width (ft)</label><input type="number" min="0.01" step="any" id="alignPermWidth" value="50"><label for="alignTempWidth">Additional temporary ROW width (one side, ft)</label><input type="number" min="0" step="any" id="alignTempWidth" value="25"><p class="note">One ROW detail per sheet at the midpoint. Dimensions are user-defined only, not measured from the map. Permanent width is total (50 ft = 25 ft each side); temporary width is additional on one side only (50 ft permanent + 25 ft temporary = 75 ft total ROW). The detail is not to scale and does not add or alter map geometry. The workspace band shows a continuous nominal ROW schematic between the sheet beginning and ending stations; it does not represent surveyed workspace limits or interruptions. The bubble places temporary workspace on the same side as the visible temporary ROW line.</p><label><input type="checkbox" id="alignAerial" checked> Include aerial imagery in plan view</label><p class="note">'+types.map((t,i)=>t.name+': '+groups[i].length).join(' · ')+'</p><p class="note">24 × 36 in template · Larger labels for 11 × 17 reduced prints · Print buttons for both sizes · Up to 5,280 ft per sheet. The plan view includes coordinate and line bearing/distance tables (grid feet and WGS84). Dense vertex or tract sections may be shortened to fit. Tracts are numbered in route order; displayed feet and rods are the crossed length on each sheet. All linework uses only features currently displayed on the map when Generate is pressed. Hidden or deleted lines and ROW boundaries are not restored by GIS searches. Checked GIS datasets still supply ownership and point features. Road crossings between tracts use the two facing tract edges for edge-of-road stations. Point features within 1 ft of the route also appear in the band. Pipeline crossing edges within 10 ft with matching operator and parallel geometry are combined at their midpoint (different pipeline IDs stay separate).</p><div class="note" role="status" id="alignProgress"></div>',async()=>{
+   openModal('Preliminary alignment sheets','<p><b>'+esc(source.name||'Selected line')+'</b></p>'+options+'<label for="alignAFE">AFE number (optional)</label><input id="alignAFE" maxlength="30" placeholder="Enter project AFE number">'+pipeMaterialEditor()+'<label for="alignPermWidth">Permanent ROW total width (ft)</label><input type="number" min="0.01" step="any" id="alignPermWidth" value="50"><label for="alignTempWidth">Additional temporary ROW width (one side, ft)</label><input type="number" min="0" step="any" id="alignTempWidth" value="25"><p class="note">One ROW detail per sheet at the midpoint. Dimensions are user-defined only, not measured from the map. Permanent width is total (50 ft = 25 ft each side); temporary width is additional on one side only (50 ft permanent + 25 ft temporary = 75 ft total ROW). The detail is not to scale and does not add or alter map geometry. The workspace band uses the entered widths and changes TEMP sides at projected stations of selected visible temporary ROW boundaries. Unmatched portions are left unhatched; if no TEMP boundary is selected, the side is assumed. Verify against the design geometry. The bubble places temporary workspace on the same side as the visible temporary ROW line.</p><label><input type="checkbox" id="alignAerial" checked> Include aerial imagery in plan view</label><p class="note">'+types.map((t,i)=>t.name+': '+groups[i].length).join(' · ')+'</p><p class="note">24 × 36 in template · Larger labels for 11 × 17 reduced prints · Print buttons for both sizes · Up to 5,280 ft per sheet. The plan view includes coordinate and line bearing/distance tables (grid feet and WGS84). Dense vertex or tract sections may be shortened to fit. Tracts are numbered in route order; displayed feet and rods are the crossed length on each sheet. All linework uses only features currently displayed on the map when Generate is pressed. Hidden or deleted lines and ROW boundaries are not restored by GIS searches. Checked GIS datasets still supply ownership and point features. Road crossings between tracts use the two facing tract edges for edge-of-road stations. Point features within 1 ft of the route also appear in the band. Pipeline crossing edges within 10 ft with matching operator and parallel geometry are combined at their midpoint (different pipeline IDs stay separate).</p><div class="note" role="status" id="alignProgress"></div>',async()=>{
     const btn=$('modalOK'),progress=$('alignProgress');
     if(btn.disabled)return;
     const currentJob=++job;const valid=()=>allowed()&&currentJob===job&&chosen.id===window.ttEnterpriseCurrentProjectId?.()&&project===state.projectName&&crs===state.crs&&identity===state.reference&&progress.isConnected&&$('modalbg').classList.contains('show');
@@ -4195,8 +4276,7 @@ const ttAlignment = (() => {
      const roadStations=r.events.filter(e=>e.item?.road||/^EDGE OF ROAD/i.test(e.label)).map(e=>e.d);
      const materialResult=pipeIntervals(r,pipeCandidates(r,source,groups,k,mapSnapshot,pipeSchedule),pipeSchedule,roadStations);
      r.pipeMaterials={...materialResult,schedule:pipeSchedule};
-     for(const v of materialResult.runs.slice(1))r.events.push({d:v.a,label:'PIPE CHANGE'});
-     r.events.sort((a,b)=>a.d-b.d||a.label.localeCompare(b.label));
+     setPipeChangeEvents(r,materialResult.runs);
      const pages=sheets(r,tractGroups),widths={nominal:{perm,temp},row};
      phase='aerial';if(aerial){const cache=new Map();for(let i=0;i<pages.length;i++){if(!valid())return;const sh=pages[i],key=sh.a+':'+sh.b;const label='Sheet '+(i+1)+' of '+pages.length;progress.textContent=label+' · loading aerial imagery…';if(!cache.has(key)){try{cache.set(key,await aerialFor(sh,k,valid,msg=>{if(valid())progress.textContent=label+msg;}));}catch(e){if(!valid())return;throw Error('Aerial imagery unavailable on sheet '+(i+1)+' after tile retries. '+e.message+' Your selected lines are retained. Click Generate to retry, or uncheck Include aerial imagery to export without it.');}}sh.aerial=cache.get(key);}}
      if(!valid())return;

@@ -3306,6 +3306,9 @@ const ttAlignment = (() => {
     if(cut===null||cut<=a+EPS||cut>=b-EPS)break;
     b=cut;f=frame(r,a,b);
    }
+   // Reserve readable cells in the material and minimum-cover bands.
+   const materialCells=pipeBandRuns(r,{a,b}),materialCapacity=Math.floor((pipeBandRight-pipeBandLeft)/pipeBandMinWidth);
+   if(materialCells.length>materialCapacity){const cut=materialCells[materialCapacity].a;if(cut>a+EPS&&cut<b-EPS){b=cut;f=frame(r,a,b);}}
    const entries=r.events.filter(e=>e.d>=a&&(e.d<b||(b===r.total&&e.d<=b)));
    const reserved=bandSlot(r,{d:a,label:a?'MATCHLINE':'BEGIN ALIGNMENT'})+bandSlot(r,{d:b,label:b===r.total?'END ALIGNMENT':'MATCHLINE'});
    const groups=[[]];let used=reserved;
@@ -4093,7 +4096,7 @@ const ttAlignment = (() => {
   {color:'#0000ff',description:'24" O.D. X 0.375 W.T. X65 (ARO)',roadOnly:false},
   {color:'#ff0000',description:'24" O.D. X 0.562 W.T. X65 (ARO)',roadOnly:true}
  ];
- function pipeMaterialEditor(){return '<div style="margin:14px 0;padding:10px;border:1px solid #456477;border-radius:8px"><b>PIPE MATERIALS · SELECTED CL ONLY</b><p class="note">Edit colors and specifications, or add more materials. Red defaults to road crossings only. Unmatched CL uses the default pipe. Quantities are grid feet per sheet. Nearby parallel ROW and crossing lines are excluded. Color-join slivers of 0.10 ft or less are treated as a single transition.</p><div id="alignPipeRows"></div><button type="button" class="btn" id="alignPipeAdd">＋ Add pipe material</button><label for="alignPipeDefault">Default pipe · all other CL</label><input id="alignPipeDefault" maxlength="150" value="'+esc(defaultPipe)+'"></div>';}
+ function pipeMaterialEditor(){return '<div style="margin:14px 0;padding:10px;border:1px solid #456477;border-radius:8px"><b>PIPE MATERIALS · SELECTED CL ONLY</b><p class="note">Edit colors and specifications, or add more materials. Red defaults to road crossings only. Unmatched CL uses the default pipe. Quantities are grid feet per sheet. Material and minimum-cover bands use these same CL intervals and BOM item numbers: descriptions containing FBE show 48″ OPEN CUT; all others show 72″ BORE. Verify these preliminary design assumptions before construction. Nearby parallel ROW and crossing lines are excluded. Color-join slivers of 0.10 ft or less are treated as a single transition.</p><div id="alignPipeRows"></div><button type="button" class="btn" id="alignPipeAdd">＋ Add pipe material</button><label for="alignPipeDefault">Default pipe · all other CL</label><input id="alignPipeDefault" maxlength="150" value="'+esc(defaultPipe)+'"></div>';}
  function setupPipeMaterialEditor(){
   const host=$('alignPipeRows');
   function add(m){if(host.children.length>=15)return alert('Up to 15 color rules plus the default material fit the bill of materials.');
@@ -4211,6 +4214,44 @@ const ttAlignment = (() => {
   const totals=new Map();for(const v of runs){const feet=Math.min(b,v.b)-Math.max(a,v.a);if(feet<=0)continue;let item=totals.get(v.description);if(!item){item={description:v.description,rule:v.rule,feet:0};totals.set(v.description,item);}item.feet+=feet;}
   return [...totals.values()].sort((x,y)=>(x.rule<0?999:x.rule)-(y.rule<0?999:y.rule));
  }
+ // The material strip and cover strip use the exact same clipped CL runs
+ // and sheet-local item numbering as the BOM. Only label-cell widths may be
+ // adjusted for readability; leaders retain the real station positions.
+ const pipeBandMinWidth=285,pipeBandLeft=450,pipeBandRight=5680;
+ function pipeBandRuns(r,sh){
+  return (r.pipeMaterials?.runs||[]).map(v=>({...v,a:Math.max(sh.a,v.a),b:Math.min(sh.b,v.b)})).filter(v=>v.b-v.a>EPS);
+ }
+ function pipeBandLayout(r,sh){
+  const runs=pipeBandRuns(r,sh),items=pipeSheetTotals(r.pipeMaterials?.runs||[],sh.a,sh.b),ids=new Map(items.map((m,i)=>[m.description,i+1]));
+  if(!runs.length)return [];
+  const left=pipeBandLeft,right=pipeBandRight,span=right-left,stationX=d=>left+span*(d-sh.a)/(sh.b-sh.a),minimum=Math.min(pipeBandMinWidth,span/runs.length);
+  const trueX=[stationX(runs[0].a),...runs.map(v=>stationX(v.b))],edges=trueX.slice();
+  for(let i=1;i<edges.length-1;i++)edges[i]=Math.max(edges[i],edges[i-1]+minimum);
+  for(let i=edges.length-2;i>0;i--)edges[i]=Math.min(edges[i],edges[i+1]-minimum);
+  return runs.map((v,i)=>({...v,item:ids.get(v.description),feet:v.b-v.a,openCut:/\bFBE\b/i.test(v.description),x0:edges[i],x1:edges[i+1],trueX0:trueX[i],trueX1:trueX[i+1]}));
+ }
+ function drawPipeMaterialBands(r,sh){
+  const cells=pipeBandLayout(r,sh);if(!cells.length)return '';
+  const top=3002,materialBottom=3399,coverTop=3403,bottom=3612,leadTop=3352,ink='#161616',bold=mid+' fill="'+ink+'" font-weight="bold"';
+  const line=(x,y,x2,y2,attrs='')=>segment([x,y],[x2,y2],'stroke="'+ink+'" stroke-width="3" fill="none" '+attrs);
+  let html='';
+  const drawLimit=(x,trueX,d,first=false)=>{
+   html+=line(x,top,x,leadTop)+line(x,coverTop,x,bottom);
+   if(Math.abs(x-trueX)>.5)html+=line(x,leadTop,trueX,3388)+line(trueX,3388,trueX,materialBottom);
+   else html+=line(x,leadTop,x,materialBottom);
+   const tx=x+(first?44:-12),ty=3344;
+   html+=fitted(tx,ty,r.station(d),38,158,'fill="'+ink+'" transform="rotate(-90 '+tx+' '+ty+')"');
+  };
+  drawLimit(cells[0].x0,cells[0].trueX0,cells[0].a,true);
+  for(const c of cells){
+   const w=c.x1-c.x0,x=(c.x0+c.x1)/2,room=Math.max(40,w-28),feet=c.feet.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+'′';
+   html+=fitted(x,3080,feet,46,room,bold);
+   html+='<circle cx="'+x+'" cy="3154" r="30" fill="white" stroke="'+ink+'" stroke-width="3.5"/>'+txt(x,3169,c.item,41,bold);
+   html+=fitted(x,3478,c.openCut?'48″':'72″',46,room,bold)+fitted(x,3566,c.openCut?'OPEN CUT':'BORE',44,room,bold);
+   drawLimit(c.x1,c.trueX1,c.b);
+  }
+  return '<g clip-path="url(#pipeBandsWindow)" aria-label="Material footage, bill of materials item numbers, minimum cover and installation method — preliminary design">'+html+'</g>';
+ }
  function drawPipeBOM(sh,r){
   const data=pipeSheetTotals(r.pipeMaterials.runs,sh.a,sh.b),fmt=n=>n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
   let html='';data.forEach((m,i)=>{const y=694+i*53.35,rule=r.pipeMaterials.schedule.rules[m.rule];
@@ -4243,9 +4284,9 @@ const ttAlignment = (() => {
    const titleBlock=drawAlignmentTitleBlock(r,sh,i,pages.length,afe);
    const bill=drawPipeBOM(sh,r);
    const footer=fitted(238,4528,sourceNote,42,sh.batches>1?4100:5400,'fill="#45545b"')+txt(5680,4528,sh.batches>1?'STATIONING BAND '+sh.batch+' OF '+sh.batches:'',42,'text-anchor="end"');
-   return '<section><svg xmlns="http://www.w3.org/2000/svg" viewBox="-190 -100 7200 4800" role="img" aria-label="Alignment sheet '+(i+1)+'"><use href="#picktonBorder"/>'+ownershipBand(sh,tractGroups)+drawWorkspaceBand(r,sh,widths)+drawBand(r,sh)+drawPlan(r,sh,items,spans,k,row,widths)+bill+titleBlock+footer+marks(3010,3270,84,.42)+marks(3010,4170,182,.36)+'</svg></section>';
+   return '<section><svg xmlns="http://www.w3.org/2000/svg" viewBox="-190 -100 7200 4800" role="img" aria-label="Alignment sheet '+(i+1)+'"><use href="#picktonBorder"/>'+ownershipBand(sh,tractGroups)+drawWorkspaceBand(r,sh,widths)+drawBand(r,sh)+drawPlan(r,sh,items,spans,k,row,widths)+drawPipeMaterialBands(r,sh)+bill+titleBlock+footer+marks(3010,4170,182,.36)+'</svg></section>';
   }).join('');
-  return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(state.projectName)+' · Preliminary Alignment Sheets</title><style>*{box-sizing:border-box}body{margin:0;background:#d7dce0;font-family:Arial,Helvetica,sans-serif;color:#16252c}header{background:#18252c;color:white;padding:12px 3vw;display:flex;align-items:center;gap:16px;flex-wrap:wrap}button{border:0;background:white;color:#18252c;padding:9px 16px;border-radius:4px;font:inherit;cursor:pointer}section{width:min(100%,1600px);margin:16px auto;background:white;box-shadow:0 2px 10px #0002}section svg{display:block;width:100%;height:auto}.halo{paint-order:stroke;stroke:white;stroke-width:9;stroke-linejoin:round}.ttReducedScale{display:none}.ttTabloid .ttFullScale{display:none}.ttTabloid .ttReducedScale{display:inline}.defs{position:absolute;width:0;height:0;overflow:hidden}@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{background:white}header{display:none}section{margin:0 auto;width:36in;height:24in;box-shadow:none;break-after:page}body.ttTabloid section{width:15.75in;height:10.5in}section:last-child{break-after:auto}}</style><style id="ttPrintPage">@page{size:36in 24in;margin:0}</style></head><body><header><strong>'+esc(state.projectName)+'</strong><span>'+pages.length+' alignment sheet'+(pages.length===1?'':'s')+' · Print-ready alignment sheets</span><button onclick="document.body.classList.remove(&quot;ttTabloid&quot;);document.getElementById(&quot;ttPrintPage&quot;).textContent=&quot;@page{size:36in 24in;margin:0}&quot;;window.print()">Print 24 × 36</button><button onclick="document.body.classList.add(&quot;ttTabloid&quot;);document.getElementById(&quot;ttPrintPage&quot;).textContent=&quot;@page{size:17in 11in;margin:.25in}&quot;;window.print()">Print 11 × 17</button><span>Use Actual size / 100%. Numeric scale assumes the selected print size at 100%; use the graphic scale if resized.</span></header><svg class="defs" xmlns="http://www.w3.org/2000/svg"><defs><g id="picktonBorder">'+$('ttAlignmentBorder').textContent+'</g><clipPath id="planWindow"><rect x="157" y="1377" width="5700" height="1620"/></clipPath><clipPath id="tractWindow"><rect x="445" y="5" width="5240" height="233"/></clipPath><clipPath id="workspaceWindow"><rect x="157" y="245" width="5700" height="490"/></clipPath></defs></svg>'+body+'</body></html>';
+  return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(state.projectName)+' · Preliminary Alignment Sheets</title><style>*{box-sizing:border-box}body{margin:0;background:#d7dce0;font-family:Arial,Helvetica,sans-serif;color:#16252c}header{background:#18252c;color:white;padding:12px 3vw;display:flex;align-items:center;gap:16px;flex-wrap:wrap}button{border:0;background:white;color:#18252c;padding:9px 16px;border-radius:4px;font:inherit;cursor:pointer}section{width:min(100%,1600px);margin:16px auto;background:white;box-shadow:0 2px 10px #0002}section svg{display:block;width:100%;height:auto}.halo{paint-order:stroke;stroke:white;stroke-width:9;stroke-linejoin:round}.ttReducedScale{display:none}.ttTabloid .ttFullScale{display:none}.ttTabloid .ttReducedScale{display:inline}.defs{position:absolute;width:0;height:0;overflow:hidden}@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{background:white}header{display:none}section{margin:0 auto;width:36in;height:24in;box-shadow:none;break-after:page}body.ttTabloid section{width:15.75in;height:10.5in}section:last-child{break-after:auto}}</style><style id="ttPrintPage">@page{size:36in 24in;margin:0}</style></head><body><header><strong>'+esc(state.projectName)+'</strong><span>'+pages.length+' alignment sheet'+(pages.length===1?'':'s')+' · Print-ready alignment sheets</span><button onclick="document.body.classList.remove(&quot;ttTabloid&quot;);document.getElementById(&quot;ttPrintPage&quot;).textContent=&quot;@page{size:36in 24in;margin:0}&quot;;window.print()">Print 24 × 36</button><button onclick="document.body.classList.add(&quot;ttTabloid&quot;);document.getElementById(&quot;ttPrintPage&quot;).textContent=&quot;@page{size:17in 11in;margin:.25in}&quot;;window.print()">Print 11 × 17</button><span>Use Actual size / 100%. Numeric scale assumes the selected print size at 100%; use the graphic scale if resized.</span></header><svg class="defs" xmlns="http://www.w3.org/2000/svg"><defs><g id="picktonBorder">'+$('ttAlignmentBorder').textContent+'</g><clipPath id="planWindow"><rect x="157" y="1377" width="5700" height="1620"/></clipPath><clipPath id="tractWindow"><rect x="445" y="5" width="5240" height="233"/></clipPath><clipPath id="workspaceWindow"><rect x="157" y="245" width="5700" height="490"/></clipPath><clipPath id="pipeBandsWindow"><rect x="435" y="3002" width="5290" height="610"/></clipPath></defs></svg>'+body+'</body></html>';
  }
  function sourceMatch(a,b){
   return a&&b&&a.type===b.type&&a.index===b.index&&a.referenceIndex===b.referenceIndex&&a.featureIndex===b.featureIndex&&(a.partIndex||0)===(b.partIndex||0)&&!!a.reversed===!!b.reversed&&a.type!=='external';

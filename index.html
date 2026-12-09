@@ -3054,7 +3054,7 @@ async function ownershipFetchForRoute(){
 const ttAlignment = (() => {
  const MILE = 5280, EPS = 0.001;
  const allowed=()=>!!window.ttEnterpriseSessionToken?.()&&window.ttEnterpriseUser?.()?.role==='super_admin';
- const types=[{name:'Permanent ROW',color:'#087bde',dash:''},{name:'Temporary ROW',color:'#e17b00',dash:'22 10'},{name:'ATWS',color:'#8b26c9',dash:'12 7 3 7'}];
+ const types=[{name:'Permanent ROW',color:'#087bde',dash:'18 7'},{name:'Temporary ROW',color:'#e17b00',dash:'22 10'},{name:'ATWS',color:'#8b26c9',dash:'12 7 3 7'}];
  let selection=null,step=-1,panel=null,highlight=null,job=0;
  const sameContext=()=>selection&&allowed()&&selection.project===state.projectName&&selection.crs===state.crs&&selection.identity===state.reference&&selection.id===window.ttEnterpriseCurrentProjectId?.();
  function clearPick(){panel?.remove();panel=null;if(highlight){highlight.remove();highlight=null;}selection=null;step=-1;}
@@ -3075,13 +3075,22 @@ const ttAlignment = (() => {
   if(selection.pts)add(selection.pts,'#ff3049');selection.groups.forEach((g,i)=>g.forEach(o=>o.paths.forEach(p=>add(p,types[i].color))));
  }
  const pathKey=pts=>{const a=pts.map(p=>p.e.toFixed(3)+','+p.n.toFixed(3));const x=a.join(';'),y=a.slice().reverse().join(';');return x<y?x:y;};
- function addROW(rawPaths,name){
+ // Use the original map stroke rather than the temporary selection highlight.
+ function mapStroke(value,fallback){return typeof value==='string'&&/^(#[0-9a-f]{3,8}|[a-z]{1,24}|rgba?\([0-9., %]+\))$/i.test(value)?value:fallback;}
+ function pickedFeature(source){if(source.type!=='reference')return null;const g=state.reference[source.referenceIndex];return (g?.features||(g?.type==='Feature'?[g]:[]))[source.featureIndex]||null;}
+ function pickedStroke(source,feature){
+  if(feature)return alignmentMapSnapshot().visible.get(feature)||feature.properties?._color;
+  if(source.type==='cad')return '#77f39b';
+  if(source.type==='cl')return '#1be7ff';
+  if(source.type==='original')return '#f3a65b';
+ }
+ function addROW(rawPaths,name,color,feature=null){
   if(!sameContext()||step<0)return;
   const paths=rawPaths.map(raw=>raw.map(p=>p.e!=null&&p.n!=null?p:toXY({lat:p.lat,lng:p.lon}))).filter(p=>p.length>1);
   if(!paths.length)return;const key=paths.map(pathKey).sort().join('|');
   if(paths.some(p=>pathKey(p)===pathKey(selection.pts)))return status('The selected centerline cannot also be a ROW boundary.');
   const group=selection.groups[step],at=group.findIndex(o=>o.key===key);
-  if(at>=0)group.splice(at,1);else{selection.groups.forEach(g=>{const j=g.findIndex(o=>o.key===key);if(j>=0)g.splice(j,1);});group.push({key,paths,name});}
+  if(at>=0)group.splice(at,1);else{selection.groups.forEach(g=>{const j=g.findIndex(o=>o.key===key);if(j>=0)g.splice(j,1);});group.push({key,paths,name,color:mapStroke(color,types[step].color),feature});}
   redrawHighlights();drawPicker();
  }
 
@@ -3378,7 +3387,8 @@ const ttAlignment = (() => {
    const roadEdge=/\bedges?\b|\beop\b/i.test(kind);
    const roadName=String(p.ROAD_NAME||p.FULLNAME||p.STREET_NAME||p.ROUTE_ID||name||'').replace(/_/g,' ');
    const alignmentName=!operator&&[p.name,p.Name,p.NAME,p._kmzLayer,p._layer,cat,set.name].some(namedCL);
-   const meta={alignmentName,operator,pipeline:isPipeline,pipelineId,pipelineColor,road,roadEdge,roadName:/^(edge of road|road edge|edge of pavement|eop|road|roads)$/i.test(roadName)?'':roadName};
+   const lineColor=mapStroke(visiblePipelines.get(f)||(set.referenceIndex!==undefined?(p._color||'#d2a9ff'):null),'#526a79');
+   const meta={alignmentName,operator,pipeline:isPipeline,pipelineId,pipelineColor,lineColor,road,roadEdge,roadName:/^(edge of road|road edge|edge of pavement|eop|road|roads)$/i.test(roadName)?'':roadName};
 
    if(g.type==='Point'||g.type==='MultiPoint'){if(alignmentName||(!operator&&namedCL(label)))continue;for(const pos of g.type==='Point'?[g.coordinates]:g.coordinates)point(project(pos),label,meta);continue;}
    if(/LineString$/.test(g.type)){
@@ -3397,8 +3407,8 @@ const ttAlignment = (() => {
    }
   }
   const cad=p=>p.e!=null?xy(p,k):project([p.lon,p.lat]);
-  if(state.cl.length>1&&source.type!=='cl')add([state.cl.map(cad)],false,'','PROJECT CENTERLINE');
-  state.lines.forEach((line,i)=>{if(source.type!=='cad'||source.index!==i)add([line.map(cad)],false,'',line.name||'CAD LINE '+(i+1));});
+  if(state.cl.length>1&&source.type!=='cl')add([state.cl.map(cad)],false,'','PROJECT CENTERLINE',{lineColor:'#1be7ff'});
+  state.lines.forEach((line,i)=>{if(source.type!=='cad'||source.index!==i)add([line.map(cad)],false,'',line.name||'CAD LINE '+(i+1),{lineColor:'#77f39b'});});
   for(const p of state.points){const label=p.name||p.code||p.desc||'CAD POINT';if(!namedCL(label))point(cad(p),label);}
   return items;
  }
@@ -3423,10 +3433,10 @@ const ttAlignment = (() => {
    }else if(item.pipeline){
     plan.push('<path d="'+d+'" fill="none" stroke="'+esc(item.pipelineColor)+'" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>');
    }else{
-    plan.push('<path d="'+d+'" fill="none" fill-rule="evenodd" stroke="#526a79" stroke-width="3" '+(item.area?'':'stroke-dasharray="18 7"')+'/>');
+    plan.push('<path d="'+d+'" fill="none" fill-rule="evenodd" stroke="'+esc(item.area?'#526a79':mapStroke(item.lineColor,'#526a79'))+'" stroke-width="3" '+(item.area?'':'stroke-dasharray="18 7"')+'/>');
    }
   }
-  for(const o of row){if(!overlaps(o.box,f.box))continue;const t=types[o.type];for(const pts of o.paths){const d=path(pts.map(proj));plan.push('<path d="'+d+'" fill="none" stroke="white" stroke-width="10"/><path d="'+d+'" fill="none" stroke="'+t.color+'" stroke-width="5.5" '+(t.dash?'stroke-dasharray="'+t.dash+'"':'')+'/>');}}
+  for(const o of row){if(!overlaps(o.box,f.box))continue;const t=types[o.type],color=mapStroke(o.color,t.color),dash=t.dash?' stroke-dasharray="'+t.dash+'"':'';for(const pts of o.paths){const d=path(pts.map(proj));plan.push('<path d="'+d+'" fill="none" stroke="white" stroke-width="10"'+dash+'/><path d="'+d+'" fill="none" stroke="'+esc(color)+'" stroke-width="5.5"'+dash+'/>');}}
   plan.push('<path d="'+path(f.pts.map(proj))+'" fill="none" stroke="white" stroke-width="14"/><path d="'+path(f.pts.map(proj))+'" fill="none" stroke="'+red+'" stroke-width="7" stroke-linejoin="round"/>');
   function tick(d,label,end){
    const p=proj(r.at(d)),v=proj(r.at(Math.min(r.total,d+1))),u=proj(r.at(Math.max(0,d-1))),den=dist(u,v)||1;
@@ -3494,7 +3504,7 @@ const ttAlignment = (() => {
    'STRUCTURES SHOULD BE UNCOVERED OR OTHERWISE LOCATED BY THE OWNERS OF',
    'THE FACILITIES.'
   ].map((t,i)=>txt(667,60+24*i,t,17,mid)).join('')+'</g>';
-  const legend='<g transform="translate(180 1400)"><rect width="1040" height="155" rx="12" fill="white" fill-opacity=".94"/>'+[{name:'CL',color:red,dash:''},...types].map((t,i)=>{const x=24+(i%2)*510,y=43+Math.floor(i/2)*69;return segment([x,y],[x+105,y],'stroke="'+t.color+'" stroke-width="7" '+(t.dash?'stroke-dasharray="'+t.dash+'"':''))+txt(x+123,y+8,t.name,27);}).join('')+'</g>';
+  const legend='<g transform="translate(180 1400)"><rect width="1040" height="155" rx="12" fill="white" fill-opacity=".94"/>'+[{name:'CL',color:red,dash:''},...types].map((t,i)=>{const x=24+(i%2)*510,y=43+Math.floor(i/2)*69;const colors=i?[...new Set(row.filter(o=>o.type===i-1).map(o=>mapStroke(o.color,t.color)))]:[red];if(!colors.length)colors.push(t.color);const spacing=Math.min(12,42/Math.max(1,colors.length-1));return colors.map((color,j)=>{const yy=y+(j-(colors.length-1)/2)*spacing;return segment([x,yy],[x+105,yy],'stroke="'+esc(color)+'" stroke-width="'+Math.min(7,spacing*.7)+'" '+(t.dash?'stroke-dasharray="'+t.dash+'"':''));}).join('')+txt(x+123,y+8,t.name,27);}).join('')+'</g>';
   const credit=sh.aerial?'<g><rect x="4120" y="2950" width="1720" height="40" fill="white" fill-opacity=".9"/>'+txt(5825,2979,'Imagery: Esri World Imagery and contributors',25,'text-anchor="end"')+'</g>':'';
   return '<g clip-path="url(#planWindow)">'+plan.join('')+contractor+labels.join('')+arrow+legend+credit+'</g>';
  }
@@ -3623,7 +3633,7 @@ const ttAlignment = (() => {
   if(!sameContext()||state.mode!=='alignmentPick')return;
   try{
    const raw=(externalPoints||resolveMapStationSource({...source,reversed:false})).map(p=>p.e!=null&&p.n!=null?p:toXY({lat:p.lat,lng:p.lon}));
-   if(step>=0){addROW([raw],source.name);return;}
+   if(step>=0){const feature=source.feature||pickedFeature(source);addROW([raw],source.name,source.mapColor||pickedStroke(source,feature),feature);return;}
    const q=map.latLngToContainerPoint(tap),screen=p=>map.latLngToContainerPoint(toLL(p));
    source={...source,reversed:q.distanceTo(screen(raw.at(-1)))<q.distanceTo(screen(raw[0]))};
    selection.source=source;selection.pts=source.reversed?raw.slice().reverse():raw.slice();step=0;redrawHighlights();drawPicker();
@@ -3672,7 +3682,7 @@ const ttAlignment = (() => {
      }
      if(!valid())return;
      phase='geometry';progress.textContent='Calculating stations, parcel limits and crossings…';await new Promise(resolve=>setTimeout(resolve,0));if(!valid())return;
-     const row=groups.flatMap((g,type)=>g.map(o=>{const paths=o.paths.map(p=>p.map(q=>xy(q,k)));return {type,paths,box:bounds(paths.flat())};}));
+     const row=groups.flatMap((g,type)=>g.map(o=>{const paths=o.paths.map(p=>p.map(q=>xy(q,k)));return {type,paths,color:mapStroke(mapSnapshot.visible.get(o.feature)||o.feature?.properties?._color||o.color,types[type].color),box:bounds(paths.flat())};}));
      const items=collect(r,source,sets,k,row,mapSnapshot.visible),spans=analyze(r,items),pages=sheets(r);
      phase='aerial';if(aerial){const cache=new Map();for(let i=0;i<pages.length;i++){if(!valid())return;const sh=pages[i],key=sh.a+':'+sh.b;const label='Sheet '+(i+1)+' of '+pages.length;progress.textContent=label+' · loading aerial imagery…';if(!cache.has(key)){try{cache.set(key,await aerialFor(sh,k,valid,msg=>{if(valid())progress.textContent=label+msg;}));}catch(e){if(!valid())return;throw Error('Aerial imagery unavailable on sheet '+(i+1)+' after tile retries. '+e.message+' Your selected lines are retained. Click Generate to retry, or uncheck Include aerial imagery to export without it.');}}sh.aerial=cache.get(key);}}
      if(!valid())return;
@@ -3690,12 +3700,12 @@ const ttAlignment = (() => {
  function external(f,e){
   if(state.mode!=='alignmentPick'||!sameContext())return false;
   const g=f?.geometry;if(!g)return false;
-  if(step>=0&&/Polygon$/.test(g.type)){L.DomEvent.stopPropagation(e);const rings=g.type==='Polygon'?g.coordinates:g.coordinates.flat();addROW(rings.map(r=>r.map(p=>toXY({lat:p[1],lng:p[0]}))),f.properties?.name||'ROW boundary');return true;}
+  if(step>=0&&/Polygon$/.test(g.type)){L.DomEvent.stopPropagation(e);const rings=g.type==='Polygon'?g.coordinates:g.coordinates.flat();addROW(rings.map(r=>r.map(p=>toXY({lat:p[1],lng:p[0]}))),f.properties?.name||'ROW boundary',e.target?.options?.color||pickedStroke({},f),f);return true;}
   if(!/LineString$/.test(g.type))return false;
   L.DomEvent.stopPropagation(e);
   const parts=lineParts(f.geometry).filter(p=>p.length>1);
   const best=parts.map(p=>({p,hit:ttNearestSegment(p.map(c=>[c[1],c[0]]),e.latlng)})).filter(o=>o.hit).sort((a,b)=>a.hit.d-b.hit.d)[0];
-  if(best)accept({type:'external',name:f.properties?.name||f.properties?.NAME||f.properties?._layer||'GIS line'},e.latlng,best.p.map(p=>toXY({lat:p[1],lng:p[0]})));
+  if(best)accept({type:'external',name:f.properties?.name||f.properties?.NAME||f.properties?._layer||'GIS line',...(step>=0?{feature:f,mapColor:e.target?.options?.color||pickedStroke({},f)}:{})},e.latlng,best.p.map(p=>toXY({lat:p[1],lng:p[0]})));
   return true;
  }
  window.addEventListener('tt-alignment-mode-exit',()=>{if(selection)clearPick();});

@@ -3146,6 +3146,32 @@ const ttAlignment = (() => {
   }return hit;
  }
  const inPolygon=(p,rings)=>inside(p,rings[0])&&!rings.slice(1).some(h=>inside(p,h));
+ // Collapse coincident pipeline hits and close, parallel edges of the same
+ // mapped pipeline. Do not merge separately identified pipelines or repeated
+ // crossings of the same single centerline path.
+ function pipelineCrossings(events){
+  const ordered=events.filter(e=>e.item?.pipeline).sort((a,b)=>a.d-b.d),out=[];
+  const key=e=>String(e.item.operator||e.label).trim().toUpperCase().replace(/\s+/g,' ');
+  const compatible=(a,b)=>key(a)===key(b)&&(!a.item.pipelineId||!b.item.pipelineId||a.item.pipelineId===b.item.pipelineId);
+  const parallel=(a,b)=>a.direction&&b.direction&&Math.abs(a.direction[0]*b.direction[0]+a.direction[1]*b.direction[1])>=0.985;
+  const groups=[];
+  for(const e of ordered){
+   const g=groups.slice().reverse().find(g=>{
+    const a=g[0],delta=e.d-a.d;
+    if(delta>10||!compatible(a,e))return false;
+    if(g.some(m=>!compatible(m,e)))return false;
+    if(delta<=.05)return true;
+    // Only pair separate line paths, not multiple crossings of one path.
+    return g.every(m=>m.direction&&e.direction&&(m.item!==e.item||m.pathIndex!==e.pathIndex)&&parallel(m,e));
+   });
+   if(g)g.push(e);else groups.push([e]);
+  }
+  for(const g of groups){
+   const first=g[0],last=g.at(-1);
+   out.push({...first,d:(first.d+last.d)/2});
+  }
+  return [...events.filter(e=>!e.item?.pipeline),...out];
+ }
  function analyze(r,items){
   const spans=[],segments=r.pts.slice(1).map((b,i)=>({a:r.pts[i],b,box:bounds([r.pts[i],b]),i}));
   for(const item of items){
@@ -3158,16 +3184,20 @@ const ttAlignment = (() => {
    }
    if(!candidates.length)continue;
    const hits=[];
-   for(const points of item.paths){
+   for(const [pathIndex,points] of item.paths.entries()){
     for(let j=1;j<points.length;j++){
      const c=points[j-1],d=points[j],box=bounds([c,d]);
      for(const {a,b,i,box:sb} of candidates){
       if(!overlaps(box,sb))continue;const t=intersect(a,b,c,d);
-      if(t!==null)hits.push(r.chain[i]+t*(r.chain[i+1]-r.chain[i]));
+      if(t!==null){
+       const station=r.chain[i]+t*(r.chain[i+1]-r.chain[i]);
+       hits.push(station);
+       if(item.pipeline&&!item.area){const len=dist(c,d)||1;r.events.push({d:station,label:item.label,item,pathIndex,direction:[(d[0]-c[0])/len,(d[1]-c[1])/len]});}
+      }
      }
     }
    }
-   if(!item.area){for(const h of hits)r.add(h,item.label,item);continue;}
+   if(!item.area){if(!item.pipeline)for(const h of hits)r.add(h,item.label,item);continue;}
    const cuts=[0,...hits,r.total].sort((a,b)=>a-b).filter((v,i,arr)=>!i||v-arr[i-1]>EPS);
    const intervals=[];
    for(let i=1;i<cuts.length;i++){
@@ -3176,6 +3206,7 @@ const ttAlignment = (() => {
     else intervals.push([a,b]);
    }
    for(const [a,b] of intervals){
+    if(item.pipeline&&!item.owner){r.add((a+b)/2,item.label,item);continue;}
     if(item.owner)spans.push({a,b,item});
     if(item.road)(item.roadRanges||=[]).push([a,b]);
     if(a>EPS)r.add(a,item.owner?'PROPERTY LINE':item.label+' · ENTER',item);
@@ -3211,9 +3242,9 @@ const ttAlignment = (() => {
    }
    previous=next;
   }
-  r.events=r.events.filter(e=>!replace.has(e));
+  r.events=pipelineCrossings(r.events.filter(e=>!replace.has(e)));
   r.events.sort((a,b)=>a.d-b.d||a.label.localeCompare(b.label));
-  const last=new Map();r.events=r.events.filter(e=>{const prev=last.get(e.label);if(prev!==undefined&&Math.abs(e.d-prev)<0.01)return false;last.set(e.label,e.d);return true;});
+  const last=new Map();r.events=r.events.filter(e=>{const prev=last.get(e.label);if(!e.item?.pipeline&&prev!==undefined&&Math.abs(e.d-prev)<0.01)return false;last.set(e.label,e.d);return true;});
   return spans.sort((a,b)=>a.a-b.a);
  }
  function frame(r,a,b){
@@ -3315,14 +3346,18 @@ const ttAlignment = (() => {
    const name=p.FULLNAME||p.ROAD_NAME||p.GNIS_NAME||p.name||p.Name||p.NAME||p.OPERATOR||p.FEATURE||p.DESCRIPTION||'';
    const operatorKey=Object.keys(p).find(key=>key.trim().toUpperCase()==='OPER_NM');
    const operator=String(operatorKey?p[operatorKey]??'':'').trim();
-   const isPipeline=/LineString$/.test(g.type)&&(/pipelines?|gas[ _-]*line|oil[ _-]*line|midstream|flowline/i.test(cat)||!!operatorKey);
+   const isPipeline=/(LineString|Polygon)$/.test(g.type)&&!set.parcels&&!/parcel|tract|landowner|ownership/i.test(cat)&&(/pipelines?|gas[ _-]*line|oil[ _-]*line|midstream|flowline/i.test(cat)||!!operatorKey);
+   const pipelineId=String(p.PIPELINE_ID??p.LINE_ID??p.LINEID??p.NPMS_ID??p.PIPE_ID??'').trim().toUpperCase();
+   // The imported/project map uses _color; local/company preview overlays use gold.
+   const rawColor=set.previewColor||(p._color||'#d2a9ff');
+   const pipelineColor=typeof rawColor==='string'&&/^(#[0-9a-f]{3,8}|[a-z]{1,24}|rgba?\([0-9., %]+\))$/i.test(rawColor)?rawColor:'#d2a9ff';
    const label=(isPipeline&&operator?operator:[cat,name].filter((v,i,arr)=>v&&arr.indexOf(v)===i).join(' · '))||'UNNAMED '+g.type.toUpperCase();
    const kind=[cat,p.CLASS,p.FCLASS,p.TYPE,p.DESCRIPTION,p.FEATURE_TYPE,name].filter(Boolean).join(' ').replace(/_/g,' ');
    const road=/\b(?:roads?|roadway|eop|highways?|streets?|pavement|edge of (?:pavement|road)|(?:county|state|farm to market) (?:route|rd)|CR[ -]?\d+|FM[ -]?\d+|US[ -]?\d+|SH[ -]?\d+|RD)\b/i.test(kind)&&!/\brailroad\b/i.test(kind);
    const roadEdge=/\bedges?\b|\beop\b/i.test(kind);
    const roadName=String(p.ROAD_NAME||p.FULLNAME||p.STREET_NAME||p.ROUTE_ID||name||'').replace(/_/g,' ');
    const alignmentName=!operator&&[p.name,p.Name,p.NAME,p._kmzLayer,p._layer,cat,set.name].some(namedCL);
-   const meta={alignmentName,operator,road,roadEdge,roadName:/^(edge of road|road edge|edge of pavement|eop|road|roads)$/i.test(roadName)?'':roadName};
+   const meta={alignmentName,operator,pipeline:isPipeline,pipelineId,pipelineColor,road,roadEdge,roadName:/^(edge of road|road edge|edge of pavement|eop|road|roads)$/i.test(roadName)?'':roadName};
 
    if(g.type==='Point'||g.type==='MultiPoint'){if(alignmentName||(!operator&&namedCL(label)))continue;for(const pos of g.type==='Point'?[g.coordinates]:g.coordinates)point(project(pos),label,meta);continue;}
    if(/LineString$/.test(g.type)){
@@ -3364,6 +3399,8 @@ const ttAlignment = (() => {
    if(item.parcel||item.owner){
     // Neutral property boundaries only; keep the underlying aerial unobscured.
     plan.push('<path d="'+d+'" fill="none" stroke="#000000" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>');
+   }else if(item.pipeline){
+    plan.push('<path d="'+d+'" fill="none" stroke="'+esc(item.pipelineColor)+'" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>');
    }else{
     plan.push('<path d="'+d+'" fill="none" fill-rule="evenodd" stroke="#526a79" stroke-width="3" '+(item.area?'':'stroke-dasharray="18 7"')+'/>');
    }
@@ -3382,7 +3419,7 @@ const ttAlignment = (() => {
   for(const e of r.ticks)if(e.d>a+45&&e.d<b-45)tick(e.d,e.label,false);
   for(const e of sh.entries){
    const [x,y]=proj(r.at(e.d)),pi=e.label.startsWith('P.I.');
-   plan.push(pi?'<rect x="'+(x-8)+'" y="'+(y-8)+'" width="16" height="16" fill="white" stroke="'+red+'" stroke-width="4"/>':'<circle cx="'+x+'" cy="'+y+'" r="8" fill="#fff" stroke="#253743" stroke-width="3"/>');
+   plan.push(pi?'<rect x="'+(x-8)+'" y="'+(y-8)+'" width="16" height="16" fill="white" stroke="'+red+'" stroke-width="4"/>':'<circle cx="'+x+'" cy="'+y+'" r="8" fill="#fff" stroke="'+(e.item?.pipeline?esc(e.item.pipelineColor):'#253743')+'" stroke-width="3"/>');
   }
   if(dist(proj(r.at(a)),proj(r.at(b)))<300){
    tick(a,'',true);tick(b,'',true);const p=proj(r.at(a)),q=proj(r.at(b));
@@ -3429,7 +3466,7 @@ const ttAlignment = (() => {
   for(let i=placed.length-2;i>=0;i--)placed[i]=Math.min(placed[i],placed[i+1]-gap);
   return events.map((e,i)=>{
    const x=placed[i],y=1288,label=r.station(e.d)+'  '+e.label;
-   return '<path d="M'+xs[i].toFixed(2)+' 1372 L'+xs[i].toFixed(2)+' 1353 L'+x.toFixed(2)+' 1310 V1298" fill="none" stroke="#34434a" stroke-width="2.5"/>'+fitted(x,y,label,30,529,'transform="rotate(-90 '+x+' '+y+')"'+(e.label.startsWith('P.I.')?' text-decoration="underline" font-weight="bold"':''));
+   return '<path d="M'+xs[i].toFixed(2)+' 1372 L'+xs[i].toFixed(2)+' 1353 L'+x.toFixed(2)+' 1310 V1298" fill="none" stroke="'+(e.item?.pipeline?esc(e.item.pipelineColor):'#34434a')+'" stroke-width="'+(e.item?.pipeline?'5':'2.5')+'"/>'+fitted(x,y,label,30,529,'transform="rotate(-90 '+x+' '+y+')"'+(e.label.startsWith('P.I.')?' text-decoration="underline" font-weight="bold"':''));
   }).join('');
  }
  function ownershipBand(sh,spans){
@@ -3559,7 +3596,7 @@ const ttAlignment = (() => {
    const project=state.projectName,crs=state.crs,identity=state.reference,eqs=structuredClone(state.stationEquations||[]);
    const hub=!!window.terraTracePythonGIS?.enabled?.(),company=!!document.querySelector('.ttSharedGIS:checked');
    const options='<label for="alignStart">Beginning station</label><input id="alignStart" value="'+formatStation(same?overlay.start:0,2)+'">'+(eqs.length?'<label><input id="alignEq" type="checkbox" style="width:auto" '+(same?'checked':'')+'> Apply project station equations ('+eqs.length+')</label>':'')+((hub||company)?'<label><input id="alignCloud" type="checkbox" style="width:auto" checked> Search selected GIS layers along this line'+(hub?' and include land parcels':'')+'</label>':'');
-   openModal('Preliminary alignment sheets','<p><b>'+esc(source.name||'Selected line')+'</b></p>'+options+'<label><input type="checkbox" id="alignAerial" checked> Include aerial imagery in plan view</label><p class="note">'+types.map((t,i)=>t.name+': '+groups[i].length).join(' · ')+'</p><p class="note">24 × 36 in · Up to 5,280 ft per sheet. Project geometry and checked GIS datasets supply ownership and crossings. Road crossings between tracts use the two facing tract edges for edge-of-road stations. Point features within 1 ft of the route also appear in the band.</p><div class="note" role="status" id="alignProgress"></div>',async()=>{
+   openModal('Preliminary alignment sheets','<p><b>'+esc(source.name||'Selected line')+'</b></p>'+options+'<label><input type="checkbox" id="alignAerial" checked> Include aerial imagery in plan view</label><p class="note">'+types.map((t,i)=>t.name+': '+groups[i].length).join(' · ')+'</p><p class="note">24 × 36 in · Up to 5,280 ft per sheet. Project geometry and checked GIS datasets supply ownership and crossings. Road crossings between tracts use the two facing tract edges for edge-of-road stations. Point features within 1 ft of the route also appear in the band. Pipeline crossing edges within 10 ft with matching operator and parallel geometry are combined at their midpoint (different pipeline IDs stay separate).</p><div class="note" role="status" id="alignProgress"></div>',async()=>{
     const btn=$('modalOK'),progress=$('alignProgress');
     if(btn.disabled)return;
     const currentJob=++job;const valid=()=>allowed()&&currentJob===job&&chosen.id===window.ttEnterpriseCurrentProjectId?.()&&project===state.projectName&&crs===state.crs&&identity===state.reference&&progress.isConnected&&$('modalbg').classList.contains('show');
@@ -3572,7 +3609,7 @@ const ttAlignment = (() => {
      btn.disabled=true;progress.textContent='Reading route and project layers…';await new Promise(resolve=>setTimeout(resolve,0));
      const sets=state.reference.map((g,referenceIndex)=>({referenceIndex,name:g._sourceName||g.name||'',parcels:g._ownershipSearch,features:g.features||(g.type==='Feature'?[g]:[])}));
      for(const [selector,datasets] of [['.gisDataset:checked',state.gisLibrary],['.gisLocalDataset:checked',ttLocalGISLibrary]]){
-      for(const cb of document.querySelectorAll(selector)){const d=datasets[Number(cb.value)];if(d)sets.push({name:d.name,features:d.geo?.features||[]});}
+      for(const cb of document.querySelectorAll(selector)){const d=datasets[Number(cb.value)];if(d)sets.push({name:d.name,features:d.geo?.features||[],...(selector==='.gisLocalDataset:checked'?{previewColor:'#ffcc73'}:{})});}
      }
      let sourceNote='Project and selected local layers',partial=false;
      if(cloud){
@@ -3580,7 +3617,7 @@ const ttAlignment = (() => {
       const shape=turf.lineString(pts.map(p=>{const [lat,lon]=toLL(p);return [lon,lat];}));
       if(company){
        const shared=await window.ttCompanyGIS.searchBuffer(turf.buffer(shape,1100,{units:'feet'}));
-       for(const s of shared)sets.push({name:s.name,features:s.geo.features});sourceNote+=' + company GIS';
+       for(const s of shared)sets.push({name:s.name,features:s.geo.features,previewColor:'#ffcc73'});sourceNote+=' + company GIS';
       }
       if(hub){
        const cats=[...document.querySelectorAll('#pythonGISCategories input')].filter(cb=>cb.checked||/parcel/i.test(cb.value)).map(cb=>cb.value);

@@ -3587,7 +3587,7 @@ const ttAlignment = (() => {
   function sample(s,d){const p=r.at(d),n=[-s.u[1],s.u[0]];
    function hits(es){const out=[[],[]];for(const e of es){if(!overlaps(near(e.box,reach),[p[0],p[1],p[0],p[1]]))continue;const ax=e.a[0]-p[0],ay=e.a[1]-p[1],vx=e.b[0]-e.a[0],vy=e.b[1]-e.a[1],den=vx*s.u[0]+vy*s.u[1];if(Math.abs(den)/e.len<.70)continue;const t=-(ax*s.u[0]+ay*s.u[1])/den;if(t< -1e-8||t>1+1e-8)continue;const off=(ax+t*vx)*n[0]+(ay+t*vy)*n[1],w=Math.abs(off);if(w<.05||w>reach)continue;out[off>0?0:1].push({w,color:e.color,auto:e.auto});}return out;}
    const h=hits(edges[0]),t=hits(edges[1]);const perm=h.map(list=>list.sort((a,b)=>a.auto?Math.abs(a.w-half)-Math.abs(b.w-half):a.w-b.w)[0]||null);
-   const temp=t.map((list,i)=>perm[i]?(list.filter(x=>x.w>perm[i].w+.05).sort((a,b)=>a.auto?Math.abs(a.w-perm[i].w-nominal.temp)-Math.abs(b.w-perm[i].w-nominal.temp):a.w-b.w)[0]||null):null);
+   const temp=t.map((list,i)=>{const pw=perm[i]?.w??half;return list.filter(x=>x.w>pw+.05).sort((a,b)=>a.auto?Math.abs(a.w-pw-nominal.temp)-Math.abs(b.w-pw-nominal.temp):a.w-b.w)[0]||null;});
    return {d,p,perm,temp};
   }
   function forSheet(sh){const samples=[];
@@ -3601,21 +3601,38 @@ const ttAlignment = (() => {
   }
   return {nominal,forSheet};
  }
+ // Design widths supply missing schematic edges only; they do not add map geometry.
+ function rowDetailValues(s,nom){
+  // PERM is always the edge closest to the CL. TEMP, when present, is the
+  // farther line on that same side. Missing edges fall back to design widths
+  // for the schematic bubble only.
+  const perm=[0,1].map(i=>s.perm[i]?.w??nom.perm/2);
+  const additional=[0,1].map(i=>s.temp[i]?Math.max(0,s.temp[i].w-perm[i]):0);
+  let tempSide=-1;
+  if(additional[0]>.005||additional[1]>.005)tempSide=additional[0]>=additional[1]?0:1;
+  else if(nom.temp>0)tempSide=s.temp[0]&&!s.temp[1]?0:1;
+  const temp=[0,0];
+  if(tempSide>=0)temp[tempSide]=additional[tempSide]>.005?additional[tempSide]:nom.temp;
+  return {...s,pw:perm,tw:temp,tempSide,permTotal:perm[0]+perm[1],total:perm[0]+perm[1]+(tempSide>=0?temp[tempSide]:0),assumed:[0,1].some(i=>!s.perm[i])||(tempSide>=0&&!s.temp[tempSide]&&nom.temp>0),auto:[...s.perm,...s.temp].some(v=>v?.auto)};
+ }
+ function rowDetailPicks(samples,nom,a,b){
+  const v=samples.map(s=>rowDetailValues(s,nom)),midpoint=(a+b)/2;
+  if(!v.length)return [];
+  // Ignore sub-foot variations from mapping precision. An observed boundary
+  // must narrow a side or total corridor before a second bubble is warranted.
+  const tol=1,nomTotal=nom.perm+nom.temp;
+  const neck=s=>s.permTotal<nom.perm-tol||s.total<nomTotal-tol||s.pw.some((w,i)=>s.perm[i]&&w<nom.perm/2-tol)||(s.tw[s.tempSide]>(0) && s.temp[s.tempSide]&&s.tw[s.tempSide]<nom.temp-tol);
+  const nearMid=(x,y)=>Math.abs(x.d-midpoint)-Math.abs(y.d-midpoint);
+  const normal=v.filter(s=>!neck(s)).sort(nearMid),narrow=v.filter(neck).sort((x,y)=>Math.min(x.permTotal-nom.perm,x.total-nomTotal,...x.pw.map(w=>w-nom.perm/2),...x.tw.map(w=>w-nom.temp))-Math.min(y.permTotal-nom.perm,y.total-nomTotal,...y.pw.map(w=>w-nom.perm/2),...y.tw.map(w=>w-nom.temp))||nearMid(x,y));
+  // If the whole sheet is narrow, one representative detail is enough unless
+  // the narrowest location is materially different from the midpoint.
+  const main=normal[0]||v.slice().sort(nearMid)[0];
+  const changed=narrow.find(s=>Math.abs(s.d-main.d)>1&&[...s.pw,...s.tw].some((w,i)=>Math.abs(w-[...main.pw,...main.tw][i])>tol));
+  return changed?[main,changed]:[main];
+ }
  function rowWidthBubble(r,sh,widths,occupied){
-  const samples=widths.forSheet(sh),nom=widths.nominal;if(!samples.length)return '';
-  const val=(s,i)=>i<2?s.perm[i]?.w:(s.temp[i-2]&&s.perm[i-2]?s.temp[i-2].w-s.perm[i-2].w:undefined);
-  const total=s=>s.perm.every(Boolean)?s.perm[0].w+s.perm[1].w:undefined;
-  const range=fn=>{const v=samples.map(fn).filter(Number.isFinite);return v.length?{lo:v.reduce((a,b)=>Math.min(a,b),Infinity),hi:v.reduce((a,b)=>Math.max(a,b),-Infinity),missing:v.length<samples.length}:null;};
-  const ranges=[range(total),range(s=>val(s,2)),range(s=>val(s,3)),range(s=>val(s,0)),range(s=>val(s,1))];
-  const ft=v=>Number.isFinite(v)?v.toFixed(2)+'′':'NOT FOUND';
-  const span=v=>v?(Math.abs(v.hi-v.lo)<.05?ft(v.lo):v.lo.toFixed(2)+'–'+ft(v.hi))+(v.missing?'*':''):'NOT FOUND';
-  const ranked=samples.slice().sort((a,b)=>{const score=s=>s.perm.every(Boolean)?Math.abs(val(s,0)-nom.perm/2)+Math.abs(val(s,1)-nom.perm/2)+[2,3].reduce((n,i)=>n+(Number.isFinite(val(s,i))?Math.abs(val(s,i)-nom.temp):0),0):-1;return score(b)-score(a)||a.d-b.d;});
-  // Always show the narrowest measured permanent ROW if there is a neck-down.
-  const complete=samples.filter(s=>Number.isFinite(total(s)));const narrow=complete.reduce((a,b)=>!a||total(b)<total(a)?b:a,null);
-  const hasNeck=narrow&&total(narrow)<nom.perm-.25;
-  const main=hasNeck?narrow:ranked[0];
-  const picks=[main];
-  const other=ranked.find(s=>Math.abs(s.d-main.d)>30&&s.perm.every(Boolean)&&[0,1,2,3].some(i=>Number.isFinite(val(s,i))&&Number.isFinite(val(main,i))&&Math.abs(val(s,i)-val(main,i))>1));if(other)picks.push(other);
+  const nom=widths.nominal,picks=rowDetailPicks(widths.forSheet(sh),nom,sh.a,sh.b);if(!picks.length)return '';
+  const ft=v=>Number(v.toFixed(2)).toString()+"′";
   const ink='#bc126c',proj=sh.f.map,route=sh.f.pts.map(proj),radius=365;
   const routeDistance=q=>route.slice(1).reduce((best,b,i)=>{const a=route[i],dx=b[0]-a[0],dy=b[1]-a[1],t=clamp(((q[0]-a[0])*dx+(q[1]-a[1])*dy)/(dx*dx+dy*dy||1),0,1);return Math.min(best,dist(q,[a[0]+t*dx,a[1]+t*dy]));},Infinity);
   const overlapArea=(p,q)=>Math.max(0,Math.min(p[2],q[2])-Math.max(p[0],q[0]))*Math.max(0,Math.min(p[3],q[3])-Math.max(p[1],q[1]));
@@ -3623,24 +3640,31 @@ const ttAlignment = (() => {
   for(const [idx,s] of picks.entries()){
    const anchor=proj(s.p);let best=null;
    for(let x=157+radius+15;x<=5857-radius-15;x+=100)for(let y=1377+radius+15;y<=2997-radius-15;y+=75){const box=[x-radius,y-radius,x+radius,y+radius],blocked=occupied.reduce((n,o)=>n+overlapArea(box,o),0),rd=routeDistance([x,y]),score=blocked*100+Math.max(0,radius+85-rd)*100000+dist(anchor,[x,y]);if(!best||score<best.score)best={x,y,box,score,blocked,rd};}
-   if(!best||(idx>0&&(best.blocked>0||best.rd<radius+50)))continue;
+   if(!best)continue;
    const {x,y,box}=best;occupied.push(box);const len=dist([x,y],anchor)||1,edge=[x+(anchor[0]-x)*radius/len,y+(anchor[1]-y)*radius/len];
    html+=segment(edge,anchor,'stroke="'+ink+'" stroke-width="12"')+'<circle cx="'+anchor[0]+'" cy="'+anchor[1]+'" r="13" fill="'+ink+'" stroke="white" stroke-width="4"/>';
    let g='<g transform="translate('+x+' '+y+')"><circle r="365" fill="white" stroke="'+ink+'" stroke-width="7"/><circle r="353" fill="none" stroke="'+ink+'" stroke-width="2"/>';
    const text=(y,v,size=25)=>fitted(0,y,v,size,Math.min(650,2*Math.sqrt(Math.max(0,345*345-y*y))-12),mid+' fill="'+ink+'" font-weight="bold"');
-   g+=text(-292,'ROW DETAIL',31)+text(-255,'STA '+r.station(s.d),27)+text(-220,'DESIGN: '+ft(nom.perm)+' PERM / '+ft(nom.temp)+' TEMP PER SIDE',23);
-   // In the schematic, route-left is above the CL; route-right is below.
-   const ys=[-112,58],outer=[-174,120],cl=-27;
+   g+=text(-293,idx?'ROW NECK-DOWN':'ROW DETAIL',31)+text(-251,'STA '+r.station(s.d),25);
+   // Schematic: PERM / CL / PERM with TEMP on one outer side only.
+   const ys=[-100,100],outer=[-183,183],cl=0,tempSide=s.tempSide??1;
    for(let i=0;i<2;i++){
-    if(s.temp[i]){g+='<rect x="-220" y="'+Math.min(ys[i],outer[i])+'" width="440" height="62" fill="#e7e7e7"/>';g+=segment([-220,outer[i]],[220,outer[i]],'stroke="'+esc(s.temp[i].color)+'" stroke-width="5" stroke-dasharray="16 7"');g+=text(i===0?-135:104,(i===0?'L':'R')+' TEMP '+ft(val(s,i+2)),24);}
-    if(s.perm[i])g+=segment([-245,ys[i]],[245,ys[i]],'stroke="'+esc(s.perm[i].color)+'" stroke-width="6" stroke-dasharray="19 8"');
-    g+=text(i===0?-65:28,(i===0?'L':'R')+' PERM '+ft(val(s,i)),26);
-    if(s.perm[i]){g+=segment([-260,cl],[-260,ys[i]],'stroke="'+ink+'" stroke-width="3"');for(const yy of [cl,ys[i]])g+=segment([-270,yy],[-250,yy],'stroke="'+ink+'" stroke-width="3"');}
+    const pc=mapStroke(s.perm[i]?.color||s.perm[1-i]?.color,types[0].color);
+    g+=segment([-255,ys[i]],[255,ys[i]],'stroke="'+esc(pc)+'" stroke-width="6" stroke-dasharray="19 8"');
+    g+=text(i===0?-49:58,'PERM '+ft(s.pw[i]),29);
    }
-   g+=segment([-250,cl],[250,cl],'stroke="'+red+'" stroke-width="7"')+fitted(0,cl+7,'CL',21,80,mid+' fill="white" stroke="'+red+'" stroke-width="2" paint-order="stroke" font-weight="bold"');
-   g+=text(158,'MEASURED PERM '+ft(total(s)),28)+text(191,'SHEET PERM: '+span(ranges[0]),24)+text(222,'L / R PERM: '+span(ranges[3])+' / '+span(ranges[4]),21)+text(253,'L / R TEMP: '+span(ranges[1])+' / '+span(ranges[2]),21);
-   const inferred=samples.some(s=>[...s.perm,...s.temp].some(x=>x?.auto)),missing=ranges.some(v=>v?.missing)||!ranges[0];
-   g+=text(283,inferred?'AUTO-MATCHED · VERIFY ROW':missing?'* PARTIAL WIDTH COVERAGE':'PERPENDICULAR GRID FT',20)+text(312,'NOT TO SCALE',20)+'</g>';html+=g;
+   const tc=mapStroke(s.temp[tempSide]?.color||s.temp[0]?.color||s.temp[1]?.color,types[1].color);
+   if(s.tw[tempSide]>.005){
+    g+='<rect x="-220" y="'+Math.min(ys[tempSide],outer[tempSide])+'" width="440" height="83" fill="#ececec"/>';
+    g+=segment([-220,outer[tempSide]],[220,outer[tempSide]],'stroke="'+esc(tc)+'" stroke-width="5" stroke-dasharray="16 7"');
+    g+=text(tempSide===0?-136:151,'TEMP '+ft(s.tw[tempSide]),29);
+   }
+   g+=segment([-270,cl],[270,cl],'stroke="'+red+'" stroke-width="7"')+fitted(0,8,'CL',25,100,mid+' fill="white" stroke="'+red+'" stroke-width="3" paint-order="stroke" font-weight="bold"');
+   const top=tempSide===0&&s.tw[0]>.005?outer[0]:ys[0],bottom=tempSide===1&&s.tw[1]>.005?outer[1]:ys[1];
+   g+=segment([-285,top],[-285,bottom],'stroke="'+ink+'" stroke-width="3"');for(const yy of [top,bottom])g+=segment([-295,yy],[-275,yy],'stroke="'+ink+'" stroke-width="3"');
+   g+=text(226,ft(s.permTotal)+' PERM  ·  '+ft(s.total)+' TOTAL ROW',30);
+   if(s.assumed||s.auto)g+=text(263,s.assumed?'MISSING EDGES: DESIGN WIDTH':'AUTO-MATCHED · VERIFY',20);
+   g+=text(307,'NOT TO SCALE',23)+'</g>';html+=g;
   }
   return html;
  }
@@ -3882,7 +3906,7 @@ const ttAlignment = (() => {
    const project=state.projectName,crs=state.crs,identity=state.reference,eqs=structuredClone(state.stationEquations||[]);
    const hub=!!window.terraTracePythonGIS?.enabled?.(),company=!!document.querySelector('.ttSharedGIS:checked');
    const options='<label for="alignStart">Beginning station</label><input id="alignStart" value="'+formatStation(same?overlay.start:0,2)+'">'+(eqs.length?'<label><input id="alignEq" type="checkbox" style="width:auto" '+(same?'checked':'')+'> Apply project station equations ('+eqs.length+')</label>':'')+((hub||company)?'<label><input id="alignCloud" type="checkbox" style="width:auto" checked> Search selected GIS layers along this line'+(hub?' and include land parcels':'')+'</label>':'');
-   openModal('Preliminary alignment sheets','<p><b>'+esc(source.name||'Selected line')+'</b></p>'+options+'<label for="alignPermWidth">Permanent ROW total width (ft)</label><input type="number" min="0.01" step="any" id="alignPermWidth" value="50"><label for="alignTempWidth">Additional temporary ROW width per side (ft)</label><input type="number" min="0" step="any" id="alignTempWidth" value="25"><p class="note">Permanent width is total (50 ft = 25 ft each side). Temporary width is additional beyond permanent ROW on whichever side it exists. Actual perpendicular inverses use picked visible boundaries first; if none picked, matching visible parallel linework is checked. Missing edges are not assumed. ROW details appear in plan view.</p><label><input type="checkbox" id="alignAerial" checked> Include aerial imagery in plan view</label><p class="note">'+types.map((t,i)=>t.name+': '+groups[i].length).join(' · ')+'</p><p class="note">24 × 36 in · Up to 5,280 ft per sheet. The plan view includes coordinate and line bearing/distance tables (grid feet and WGS84). Dense vertex sections may be shortened to fit. All linework uses only features currently displayed on the map when Generate is pressed. Hidden or deleted lines and ROW boundaries are not restored by GIS searches. Checked GIS datasets still supply ownership and point features. Road crossings between tracts use the two facing tract edges for edge-of-road stations. Point features within 1 ft of the route also appear in the band. Pipeline crossing edges within 10 ft with matching operator and parallel geometry are combined at their midpoint (different pipeline IDs stay separate).</p><div class="note" role="status" id="alignProgress"></div>',async()=>{
+   openModal('Preliminary alignment sheets','<p><b>'+esc(source.name||'Selected line')+'</b></p>'+options+'<label for="alignPermWidth">Permanent ROW total width (ft)</label><input type="number" min="0.01" step="any" id="alignPermWidth" value="50"><label for="alignTempWidth">Additional temporary ROW width per side (ft)</label><input type="number" min="0" step="any" id="alignTempWidth" value="25"><p class="note">Permanent width is total (50 ft = 25 ft each side). Temporary width is additional on each side (50 ft permanent + 25 ft temporary each side = 100 ft total ROW). Actual perpendicular inverses use picked visible boundaries first; if none picked, matching visible parallel linework is checked. Missing edges use the entered design width in the schematic only, and are marked as such. One ROW detail near the middle of each sheet, with an extra detail for a materially narrower width.</p><label><input type="checkbox" id="alignAerial" checked> Include aerial imagery in plan view</label><p class="note">'+types.map((t,i)=>t.name+': '+groups[i].length).join(' · ')+'</p><p class="note">24 × 36 in · Up to 5,280 ft per sheet. The plan view includes coordinate and line bearing/distance tables (grid feet and WGS84). Dense vertex sections may be shortened to fit. All linework uses only features currently displayed on the map when Generate is pressed. Hidden or deleted lines and ROW boundaries are not restored by GIS searches. Checked GIS datasets still supply ownership and point features. Road crossings between tracts use the two facing tract edges for edge-of-road stations. Point features within 1 ft of the route also appear in the band. Pipeline crossing edges within 10 ft with matching operator and parallel geometry are combined at their midpoint (different pipeline IDs stay separate).</p><div class="note" role="status" id="alignProgress"></div>',async()=>{
     const btn=$('modalOK'),progress=$('alignProgress');
     if(btn.disabled)return;
     const currentJob=++job;const valid=()=>allowed()&&currentJob===job&&chosen.id===window.ttEnterpriseCurrentProjectId?.()&&project===state.projectName&&crs===state.crs&&identity===state.reference&&progress.isConnected&&$('modalbg').classList.contains('show');

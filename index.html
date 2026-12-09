@@ -3274,6 +3274,10 @@ const ttAlignment = (() => {
     let lo=a,hi=b;for(let i=0;i<18;i++){const m=(lo+hi)/2;if(frame(r,a,m).fits)lo=m;else hi=m;}
     b=Math.max(a+1,Math.floor(lo));f=frame(r,a,b);
    }
+   // Survey tables need space in the plan window. Split unusually dense routes
+   // at a vertex before the tables grow beyond their readable size.
+   const interior=r.chain.filter(d=>d>a+EPS&&d<b-EPS);
+   if(interior.length>10){b=interior[10];f=frame(r,a,b);}
    const entries=r.events.filter(e=>e.d>=a&&(e.d<b||(b===r.total&&e.d<=b)));
    const batches=Math.max(1,Math.ceil(entries.length/108));
    for(let i=0;i<batches;i++)result.push({a,b,f,entries:entries.slice(i*108,(i+1)*108),batch:i+1,batches});
@@ -3308,7 +3312,21 @@ const ttAlignment = (() => {
    }
   });
   originalLayer.eachLayer(layer=>{if(map.hasLayer(layer)&&visibleStroke(layer))cad.set('original',layer.options.color);});
-  return {visible,outlines,previews,cad};
+  const hiddenDesign=[];
+  for(const g of state.reference)for(const f of g.features||(g.type==='Feature'?[g]:[])){
+   if(visible.has(f)||!f.geometry)continue;
+   const p=f.properties||{},kind=f.geometry.type;
+   if(!/(LineString|Polygon)$/.test(kind))continue;
+   const names=[p.name,p.Name,p.NAME,p._kmzLayer,p._layer,p._category,p._gisCategory,g._sourceName,g.name].filter(Boolean).join(' ').replace(/[_-]/g,' ');
+   const design=/\b(?:center\s*line|centre\s*line|cl|row|right\s+of\s+way|easements?|atws|workspace|corridor|alignment)\b/i.test(names);
+   const parcel=alignmentParcelKind({name:g._sourceName||g.name,parcels:g._ownershipSearch},f,false);
+   // Hidden imported design lines and boundaries may have been duplicated into
+   // an ownership polygon. Do not mask against an actual hidden parcel.
+   if(!parcel&&(design||(!g._terraGISSearch&&!p.OPER_NM&&!/pipeline|road|railroad|stream|creek|river|parcel|landowner/i.test(names))))hiddenDesign.push(f.geometry);
+  }
+  if(!cad.has('original')&&state.original.length>1)hiddenDesign.push({projectPoints:state.original});
+  if(!cad.has('cl')&&state.cl.length>1)hiddenDesign.push({projectPoints:state.cl});
+  return {visible,outlines,previews,cad,hiddenDesign};
  }
  function pickedVisible(source,feature,snapshot){
   if(feature)return snapshot.visible.has(feature);
@@ -3328,6 +3346,9 @@ const ttAlignment = (() => {
   const isDesign=/\b(?:center\s*line|centre\s*line|cl|row|right\s+of\s+way|easements?|atws|workspace|work\s+space|permanent\s+(?:row|easement)|temporary\s+(?:row|easement)|corridor|alignment)\b/i.test(design);
   // Dedicated ownership results have explicit provenance. Names containing
   // "tract" or an OWNER field alone do not make a design polygon a parcel.
+  const featureDesign=[p.name,p.Name,p.NAME,p._kmzLayer,p._layer,p._category,p._gisCategory].map(norm).join(' ');
+  const namedDesign=/\b(?:center\s*line|centre\s*line|cl|row|right\s+of\s+way|easements?|atws|workspace|work\s+space|corridor|alignment)\b/i.test(featureDesign);
+  if(namedDesign)return false;
   if(set.parcels===true||p._ownershipParcel===true)return true;
   if(isDesign)return false;
   const parcelCategory=categories.some(v=>/^(?:land\s+parcels?|parcels?|landowners?|ownership(?:\s+land\s+parcels)?|property\s+parcels?|tracts?)$/.test(v));
@@ -3342,6 +3363,17 @@ const ttAlignment = (() => {
   const buffer=[extent[0]-6500,extent[1]-6500,extent[2]+6500,extent[3]+6500];
   const geoBox=bounds([[buffer[0],buffer[1]],[buffer[2],buffer[1]],[buffer[2],buffer[3]],[buffer[0],buffer[3]]].map(([x,y])=>toLL({e:x/k,n:y/k}).reverse()));
   const project=p=>xy(toXY({lng:p[0],lat:p[1]}),k);
+  const hiddenEdges=[];
+  for(const g of snapshot.hiddenDesign||[]){
+   try{
+    const paths=g.projectPoints?[g.projectPoints.map(p=>p.e!=null?xy(p,k):project([p.lon,p.lat]))]:
+     (/LineString$/.test(g.type)?lineParts(g):g.type==='Polygon'?g.coordinates:g.coordinates.flat()).map(part=>part.map(project));
+    for(const pts of paths)for(let i=1;i<pts.length;i++){
+     const a=pts[i-1],b=pts[i],box=bounds([a,b]);
+     if(dist(a,b)>.01&&overlaps(buffer,box))hiddenEdges.push({a,b,box});
+    }
+   }catch(e){console.warn('Alignment hidden geometry comparison skipped',e);}
+  }
   // Remove repeated vertices and redundant collinear vertices before comparing
   // duplicate copies of the selected alignment (including reversed copies).
   function comparablePath(points){
@@ -3401,7 +3433,7 @@ const ttAlignment = (() => {
    if(!owner&&row.some(o=>o.paths.some(p=>matches(pts,p))))return;
    if(!area&&(sameCL(pts)||followsCL(pts)||extra.alignmentName||(!extra.operator&&namedCL(label))))return;
    const key=JSON.stringify([owner||label,extra.tract||'',paths]);if(seen.has(key))return;seen.add(key);
-   items.push({paths,area,owner,label,box,...extra});
+   items.push({paths,area,owner,label,box,...extra,hiddenEdges:extra.parcel?hiddenEdges.filter(h=>overlaps([box[0]-1,box[1]-1,box[2]+1,box[3]+1],h.box)):[]});
   }
   function point(p,label,extra={}){items.push({...extra,point:p,label,box:[p[0]-1,p[1]-1,p[0]+1,p[1]+1]});}
   for(const set of sets)for(const [featureIndex,f] of set.features.entries()){
@@ -3462,20 +3494,92 @@ const ttAlignment = (() => {
   const s=String(value);
   return txt(x,y,s,size,attrs+(s.length*size*.60>width?' textLength="'+width+'" lengthAdjust="spacingAndGlyphs"':''));
  }
+ // Keep only unmatched parts of a parcel edge. A hidden design segment may
+ // coincide with a subsegment of a much longer black parcel boundary.
+ function visibleParcelEdge(a,b,hidden){
+  const dx=b[0]-a[0],dy=b[1]-a[1],len=dist(a,b);if(len<.001)return [];
+  const ux=dx/len,uy=dy/len,tol=.75,box=bounds([a,b]),cuts=[];
+  for(const h of hidden||[]){
+   if(!overlaps([box[0]-tol,box[1]-tol,box[2]+tol,box[3]+tol],h.box))continue;
+   const off=p=>Math.abs((p[0]-a[0])*uy-(p[1]-a[1])*ux),along=p=>(p[0]-a[0])*ux+(p[1]-a[1])*uy;
+   const c=h.a,d=h.b;if(off(c)>tol||off(d)>tol)continue;
+   const lo=Math.max(0,Math.min(along(c),along(d))),hi=Math.min(len,Math.max(along(c),along(d)));
+   if(hi-lo>.01)cuts.push([lo,hi]);
+  }
+  cuts.sort((a,b)=>a[0]-b[0]);const out=[],at=t=>[a[0]+ux*t,a[1]+uy*t];let pos=0;
+  for(const [lo,hi] of cuts){if(lo>pos+.01)out.push([at(pos),at(lo)]);pos=Math.max(pos,hi);}
+  if(pos<len-.01)out.push([at(pos),b]);return out;
+ }
+ function parcelPlanPath(item,proj){
+  if(!item.hiddenEdges?.length)return item.paths.map(p=>path(p.map(proj))+'Z').join('');
+  const pieces=[];
+  for(const ring of item.paths){for(let i=0;i<ring.length;i++){
+   const a=ring[i],b=ring[(i+1)%ring.length];
+   for(const seg of visibleParcelEdge(a,b,item.hiddenEdges))pieces.push(path(seg.map(proj)));
+  }}return pieces.join('');
+ }
+ function surveyDMS(v,precision=3){
+  const m=10**precision,t=Math.round(Math.abs(v)*3600*m),d=Math.floor(t/(3600*m)),min=Math.floor(t/(60*m))%60,sec=(t%(60*m))/m;
+  return (v<0?'−':'')+d+'°'+String(min).padStart(2,'0')+'′'+sec.toFixed(precision).padStart(precision?3+precision:2,'0')+'″';
+ }
+ function surveyBearing(a,b){
+  const dx=b[0]-a[0],dy=b[1]-a[1];
+  return (dy<0?'S':'N')+' '+surveyDMS(Math.atan2(Math.abs(dx),Math.abs(dy))*180/Math.PI,0)+' '+(dx<0?'W':'E');
+ }
+ function surveyTables(r,sh,k,occupied){
+  const {a,b,f}=sh,points=[a,...r.chain.filter(d=>d>a+EPS&&d<b-EPS),b];
+  const coordRows=points.map(d=>{const [e,n]=r.at(d),[lat,lon]=toLL({e:e/k,n:n/k});return [r.station(d),n.toFixed(2),e.toFixed(2),surveyDMS(lat),surveyDMS(lon)];});
+  const lineRows=[],lineLabels=[];
+  for(let i=1;i<r.chain.length;i++){
+   const lo=Math.max(a,r.chain[i-1]),hi=Math.min(b,r.chain[i]);if(hi-lo<=EPS)continue;
+   // Full tangent measurements, consistent line ID across matchlines.
+   const name='L'+i,partial=lo>r.chain[i-1]+EPS||hi<r.chain[i]-EPS;
+   lineRows.push([name+(partial?'*':''),surveyBearing(r.pts[i-1],r.pts[i]),(r.chain[i]-r.chain[i-1]).toFixed(2)+'′']);
+   lineLabels.push({name,d:(lo+hi)/2,length:hi-lo});
+  }
+  const h=42, specs=[{title:'ALIGNMENT COORDINATES · GRID FT / WGS84',cols:['STATION','NORTHING','EASTING','LATITUDE','LONGITUDE'],widths:[270,400,400,415,435],rows:coordRows},{title:'LINE TABLE · GRID BEARING / DISTANCE (FT)',cols:['LINE','BEARING','DISTANCE'],widths:[170,440,330],rows:lineRows,foot:lineRows.some(r=>r[0].endsWith('*'))?'* Full line extends beyond this sheet.':''}];
+  for(const t of specs){t.w=t.widths.reduce((a,b)=>a+b,0);t.h=h*(t.rows.length+2)+(t.foot?36:0);}
+  // Prefer clear areas of the plan, accounting for the CL, station labels,
+  // arrow, and notice. Reserve tables before placing ownership text.
+  const samples=[];for(let d=a;d<b;d+=20)samples.push(f.map(r.at(d)));samples.push(f.map(r.at(b)));
+  const rectOverlap=(p,q)=>Math.max(0,Math.min(p[2],q[2])-Math.max(p[0],q[0]))*Math.max(0,Math.min(p[3],q[3])-Math.max(p[1],q[1]));
+  let html='';
+  for(const t of specs){
+   let best=null;
+   for(let x=185;x+t.w<=5828;x+=135)for(let y=1400;y+t.h<=2940;y+=85){
+    const box=[x,y,x+t.w,y+t.h],margin=[x-55,y-90,x+t.w+55,y+t.h+60];
+    const blocked=occupied.reduce((sum,o)=>sum+rectOverlap(box,o),0),route=samples.filter(p=>p[0]>=margin[0]&&p[0]<=margin[2]&&p[1]>=margin[1]&&p[1]<=margin[3]).length;
+    const score=blocked*100+route*1500000+(y-1400)*3+x*.1;
+    if(!best||score<best.score)best={x,y,box,score};
+   }
+   if(!best)continue;
+   const {x,y,box}=best;occupied.push(box);
+   let g='<g transform="translate('+x+' '+y+')"><rect width="'+t.w+'" height="'+t.h+'" fill="#fff" stroke="#18252c" stroke-width="3"/><rect width="'+t.w+'" height="'+(2*h)+'" fill="#c9dfe1"/>';
+   g+=fitted(t.w/2,29,t.title,25,t.w-20,mid+' font-weight="bold"');
+   const values=[t.cols,...t.rows];
+   for(let i=0;i<values.length;i++){
+    const top=h*(i+1);g+='<path d="M0 '+top+' H'+t.w+'" stroke="#18252c" stroke-width="2"/>';
+    let left=0;values[i].forEach((v,j)=>{if(j)g+='<path d="M'+left+' '+top+' v'+h+'" stroke="#18252c" stroke-width="1.6"/>';g+=fitted(left+t.widths[j]/2,top+29,v,i?28:25,t.widths[j]-14,mid+(i?'':' font-weight="bold"'));left+=t.widths[j];});
+   }
+   if(t.foot)g+=txt(12,t.h-9,t.foot,23);
+   g+='<rect width="'+t.w+'" height="'+t.h+'" fill="none" stroke="#18252c" stroke-width="3"/></g>';html+=g;
+  }
+  return {html,lineLabels};
+ }
  function drawPlan(r,sh,items,spans,k,row){
   const {a,b,f}=sh,proj=f.map,plan=[],labels=[];
   if(sh.aerial)plan.push('<image x="157" y="1377" width="5700" height="1620" preserveAspectRatio="none" opacity="1" href="'+sh.aerial+'"/>');
   const local=items.filter(item=>overlaps(item.box,f.box));
   const ranges=spans.filter(s=>s.a<b&&s.b>a);
   const subject=new Set(ranges.map(s=>s.item));
-  const occupied=[[5450,1390,5840,1810],[158,2780,1520,2995]];
+  const occupied=[[5450,1390,5840,1810],[158,2780,1520,2995],[4120,2950,5840,2995]];
   for(const item of local){
    if(item.planOutline===false)continue;
    if(item.point){const [x,y]=proj(item.point);plan.push('<circle cx="'+x+'" cy="'+y+'" r="7" fill="#334d60"/>');continue;}
    const d=item.paths.map(pts=>path(pts.map(proj))+(item.area?'Z':'')).join('');
    if(item.parcel||item.owner){
     // Neutral property boundaries only; keep the underlying aerial unobscured.
-    plan.push('<path d="'+d+'" fill="none" stroke="#000000" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>');
+    plan.push('<path d="'+parcelPlanPath(item,proj)+'" fill="none" stroke="#000000" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>');
    }else if(item.pipeline){
     plan.push('<path d="'+d+'" fill="none" stroke="'+esc(item.pipelineColor)+'" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>');
    }else{
@@ -3502,6 +3606,13 @@ const ttAlignment = (() => {
    tick(a,'',true);tick(b,'',true);const p=proj(r.at(a)),q=proj(r.at(b));
    labels.push(txt(clamp(p[0],540,5390),p[1]-106,'BEGIN '+r.station(a),31,mid+' '+halo),txt(clamp(q[0],540,5390),q[1]+124,'END '+r.station(b),31,mid+' '+halo));
   }else{tick(a,(a?'MATCHLINE ':'BEGIN ')+r.station(a),true);tick(b,(b<r.total?'MATCHLINE ':'END ')+r.station(b),true);}
+  const survey=surveyTables(r,sh,k,occupied);
+  for(const l of survey.lineLabels){
+   if(l.length<120)continue;
+   const p=proj(r.at(l.d));
+   const candidates=[[p[0],p[1]+70],[p[0],p[1]-90]];
+   for(const q of candidates){const box=[q[0]-42,q[1]-30,q[0]+42,q[1]+8];if(q[0]>220&&q[0]<5790&&q[1]>1430&&q[1]<2940&&!occupied.some(o=>overlaps(o,box))){labels.push(txt(q[0],q[1],l.name,28,mid+' '+halo+' font-weight="bold"'));occupied.push(box);break;}}
+  }
   // One owner label per sheet, even when multiple GIS sources or tracts repeat the owner.
   // Leave the ownership band and all tract boundaries unchanged.
   const ownerKey=name=>String(name||'').normalize('NFKC').toUpperCase().replace(/[,.]/g,' ').replace(/\s+/g,' ').trim();
@@ -3551,7 +3662,7 @@ const ttAlignment = (() => {
    'THE FACILITIES.'
   ].map((t,i)=>txt(667,60+24*i,t,17,mid)).join('')+'</g>';
   const credit=sh.aerial?'<g><rect x="4120" y="2950" width="1720" height="40" fill="white" fill-opacity=".9"/>'+txt(5825,2979,'Imagery: Esri World Imagery and contributors',25,'text-anchor="end"')+'</g>':'';
-  return '<g clip-path="url(#planWindow)">'+plan.join('')+contractor+labels.join('')+arrow+credit+'</g>';
+  return '<g clip-path="url(#planWindow)">'+plan.join('')+contractor+labels.join('')+arrow+credit+txt(3010,2880,'PRELIMINARY',118,mid+' fill="'+red+'" fill-opacity=".27" font-weight="900" letter-spacing="6"')+survey.html+'</g>';
  }
  function drawBand(r,sh){
   const {a,b,entries}=sh,left=450,right=5680,w=right-left;
@@ -3663,7 +3774,7 @@ const ttAlignment = (() => {
    const title=fitted(6340,4320,project,42,850,mid+' font-weight="bold"')+fitted(6340,4372,routeName,32,835,mid)+txt(6148,4424,r.station(a),30,mid)+txt(6505,4424,r.station(b),30,mid)+marks(6340,4490,34)+txt(6298,4567,i+1,31,mid)+txt(6550,4567,pages.length,31,mid);
    const scale=txt(6600,3669,'1″ = 200′',25,mid)+txt(6018,3316,'200′',20,mid)+txt(6418,3316,'200′',20,mid)+txt(6618,3316,'400′',20,mid);
    const footer=txt(238,4528,sourceNote,26,'fill="#45545b"')+txt(5680,4528,sh.batches>1?'STATIONING BAND '+sh.batch+' OF '+sh.batches:'',29,'text-anchor="end"');
-   return '<section><svg xmlns="http://www.w3.org/2000/svg" viewBox="-190 -100 7200 4800" role="img" aria-label="Alignment sheet '+(i+1)+'"><use href="#picktonBorder"/>'+ownershipBand(sh,spans)+drawBand(r,sh)+drawPlan(r,sh,items,spans,k,row)+scale+title+footer+marks(3000,620,108,.52)+marks(3010,2880,118,.27)+marks(3010,3270,84,.42)+marks(3010,4170,182,.36)+'</svg></section>';
+   return '<section><svg xmlns="http://www.w3.org/2000/svg" viewBox="-190 -100 7200 4800" role="img" aria-label="Alignment sheet '+(i+1)+'"><use href="#picktonBorder"/>'+ownershipBand(sh,spans)+drawBand(r,sh)+drawPlan(r,sh,items,spans,k,row)+scale+title+footer+marks(3000,620,108,.52)+marks(3010,3270,84,.42)+marks(3010,4170,182,.36)+'</svg></section>';
   }).join('');
   return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(state.projectName)+' · Preliminary Alignment Sheets</title><style>*{box-sizing:border-box}body{margin:0;background:#d7dce0;font-family:Arial,Helvetica,sans-serif;color:#16252c}header{background:#18252c;color:white;padding:12px 3vw;display:flex;align-items:center;gap:16px;flex-wrap:wrap}button{border:0;background:white;color:#18252c;padding:9px 16px;border-radius:4px;font:inherit;cursor:pointer}section{width:min(100%,1600px);margin:16px auto;background:white;box-shadow:0 2px 10px #0002}section svg{display:block;width:100%;height:auto}.halo{paint-order:stroke;stroke:white;stroke-width:9;stroke-linejoin:round}.defs{position:absolute;width:0;height:0;overflow:hidden}@page{size:36in 24in;margin:0}@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{background:white}header{display:none}section{margin:0;width:36in;height:24in;box-shadow:none;break-after:page}section:last-child{break-after:auto}}</style></head><body><header><strong>'+esc(state.projectName)+'</strong><span>'+pages.length+' alignment sheet'+(pages.length===1?'':'s')+' · ARCH D · 36 × 24 in · Print at 100%</span><button onclick="window.print()">Print / Save PDF</button></header><svg class="defs" xmlns="http://www.w3.org/2000/svg"><defs><g id="picktonBorder">'+$('ttAlignmentBorder').textContent+'</g><clipPath id="planWindow"><rect x="157" y="1377" width="5700" height="1620"/></clipPath></defs></svg>'+body+'</body></html>';
  }
@@ -3692,7 +3803,7 @@ const ttAlignment = (() => {
    const project=state.projectName,crs=state.crs,identity=state.reference,eqs=structuredClone(state.stationEquations||[]);
    const hub=!!window.terraTracePythonGIS?.enabled?.(),company=!!document.querySelector('.ttSharedGIS:checked');
    const options='<label for="alignStart">Beginning station</label><input id="alignStart" value="'+formatStation(same?overlay.start:0,2)+'">'+(eqs.length?'<label><input id="alignEq" type="checkbox" style="width:auto" '+(same?'checked':'')+'> Apply project station equations ('+eqs.length+')</label>':'')+((hub||company)?'<label><input id="alignCloud" type="checkbox" style="width:auto" checked> Search selected GIS layers along this line'+(hub?' and include land parcels':'')+'</label>':'');
-   openModal('Preliminary alignment sheets','<p><b>'+esc(source.name||'Selected line')+'</b></p>'+options+'<label><input type="checkbox" id="alignAerial" checked> Include aerial imagery in plan view</label><p class="note">'+types.map((t,i)=>t.name+': '+groups[i].length).join(' · ')+'</p><p class="note">24 × 36 in · Up to 5,280 ft per sheet. All linework uses only features currently displayed on the map when Generate is pressed. Hidden or deleted lines and ROW boundaries are not restored by GIS searches. Checked GIS datasets still supply ownership and point features. Road crossings between tracts use the two facing tract edges for edge-of-road stations. Point features within 1 ft of the route also appear in the band. Pipeline crossing edges within 10 ft with matching operator and parallel geometry are combined at their midpoint (different pipeline IDs stay separate).</p><div class="note" role="status" id="alignProgress"></div>',async()=>{
+   openModal('Preliminary alignment sheets','<p><b>'+esc(source.name||'Selected line')+'</b></p>'+options+'<label><input type="checkbox" id="alignAerial" checked> Include aerial imagery in plan view</label><p class="note">'+types.map((t,i)=>t.name+': '+groups[i].length).join(' · ')+'</p><p class="note">24 × 36 in · Up to 5,280 ft per sheet. The plan view includes coordinate and line bearing/distance tables (grid feet and WGS84). Dense vertex sections may be shortened to fit. All linework uses only features currently displayed on the map when Generate is pressed. Hidden or deleted lines and ROW boundaries are not restored by GIS searches. Checked GIS datasets still supply ownership and point features. Road crossings between tracts use the two facing tract edges for edge-of-road stations. Point features within 1 ft of the route also appear in the band. Pipeline crossing edges within 10 ft with matching operator and parallel geometry are combined at their midpoint (different pipeline IDs stay separate).</p><div class="note" role="status" id="alignProgress"></div>',async()=>{
     const btn=$('modalOK'),progress=$('alignProgress');
     if(btn.disabled)return;
     const currentJob=++job;const valid=()=>allowed()&&currentJob===job&&chosen.id===window.ttEnterpriseCurrentProjectId?.()&&project===state.projectName&&crs===state.crs&&identity===state.reference&&progress.isConnected&&$('modalbg').classList.contains('show');

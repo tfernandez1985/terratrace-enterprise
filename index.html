@@ -3566,77 +3566,16 @@ const ttAlignment = (() => {
   }
   return {html,lineLabels};
  }
- // ROW width checks are grid-foot perpendicular inverses, not distances along
- // the boundary. Explicit picks have priority; auto candidates must follow the CL.
- function rowWidthModel(r,row,items,nominal){
-  const half=nominal.perm/2,reach=Math.max(100,2*(half+nominal.temp)+50),tol=Math.max(5,half*.25),segments=r.pts.slice(1).map((b,i)=>{const a=r.pts[i],len=dist(a,b);return {a,b,len,u:[(b[0]-a[0])/len,(b[1]-a[1])/len],start:r.chain[i],end:r.chain[i+1],box:bounds([a,b])};});
-  const near=(box,pad)=>[box[0]-pad,box[1]-pad,box[2]+pad,box[3]+pad];
-  function nearest(p,v){let best=null;for(const s of segments){if(!overlaps(near(s.box,reach),[p[0],p[1],p[0],p[1]]))continue;const dx=p[0]-s.a[0],dy=p[1]-s.a[1],t=clamp(dx*s.u[0]+dy*s.u[1],0,s.len),q=[s.a[0]+s.u[0]*t,s.a[1]+s.u[1]*t],d=dist(p,q),parallel=Math.abs(v[0]*s.u[0]+v[1]*s.u[1]);if(!best||d<best.d)best={d,parallel};}return best;}
-  const picked=[0,1].map(type=>row.filter(o=>o.type===type).flatMap(o=>o.paths.map(p=>({p,color:o.color,auto:false}))));
-  const automatic=[[],[]];
-  if(!picked[0].length||(!picked[1].length&&nominal.temp>0))for(const item of items){
-   if(item.parcel||item.owner||item.pipeline||item.road||item.point||item.planOutline===false||!item.paths)continue;
-   for(const p of item.paths){let total=0,good=0,match=[0,0];
-    for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],len=dist(a,b);if(len<.01)continue;const v=[(b[0]-a[0])/len,(b[1]-a[1])/len],n=Math.max(1,Math.ceil(len/50));for(let j=0;j<n;j++){const t=(j+.5)/n,w=len/n,h=nearest([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])],v);total+=w;if(!h||h.parallel<.86||h.d<.5||h.d>reach)continue;good+=w;if(Math.abs(h.d-half)<=tol)match[0]+=w;if(nominal.temp>0&&Math.abs(h.d-(half+nominal.temp))<=Math.max(5,nominal.temp*.25))match[1]+=w;}}
-    if(total<15||good/total<.75)continue;
-    const type=match[1]>match[0]?1:0;if(match[type]<Math.min(25,total*.25)||picked[type].length||(type===1&&nominal.temp===0))continue;
-    automatic[type].push({p,color:item.lineColor,auto:true});
-   }
-  }
-  const edges=[0,1].map(type=>(picked[type].length?picked[type]:automatic[type]).flatMap(o=>o.p.slice(1).map((b,i)=>{const a=o.p[i],len=dist(a,b);return {a,b,len,box:bounds([a,b]),color:mapStroke(o.color,types[type].color),auto:o.auto};}).filter(e=>e.len>.01)));
-  function sample(s,d){const p=r.at(d),n=[-s.u[1],s.u[0]];
-   function hits(es){const out=[[],[]];for(const e of es){if(!overlaps(near(e.box,reach),[p[0],p[1],p[0],p[1]]))continue;const ax=e.a[0]-p[0],ay=e.a[1]-p[1],vx=e.b[0]-e.a[0],vy=e.b[1]-e.a[1],den=vx*s.u[0]+vy*s.u[1];if(Math.abs(den)/e.len<.70)continue;const t=-(ax*s.u[0]+ay*s.u[1])/den;if(t< -1e-8||t>1+1e-8)continue;const off=(ax+t*vx)*n[0]+(ay+t*vy)*n[1],w=Math.abs(off);if(w<.05||w>reach)continue;out[off>0?0:1].push({w,color:e.color,auto:e.auto});}return out;}
-   const h=hits(edges[0]),t=hits(edges[1]);const perm=h.map(list=>list.sort((a,b)=>a.auto?Math.abs(a.w-half)-Math.abs(b.w-half):a.w-b.w)[0]||null);
-   const temp=t.map((list,i)=>{const pw=perm[i]?.w??half;return list.filter(x=>x.w>pw+.05).sort((a,b)=>a.auto?Math.abs(a.w-pw-nominal.temp)-Math.abs(b.w-pw-nominal.temp):a.w-b.w)[0]||null;});
-   return {d,p,perm,temp};
-  }
-  function forSheet(sh){const samples=[];
-   for(const s of segments){const lo=Math.max(sh.a,s.start),hi=Math.min(sh.b,s.end);if(hi-lo<=EPS)continue;const cuts=[lo,hi];for(let d=lo+20;d<hi;d+=20)cuts.push(d);
-    // Include projections of boundary vertices, so short neck-downs between
-    // regular checks are sampled as well. Sample just inside each interval.
-    for(const e of edges.flat()){if(!overlaps(near(s.box,reach),e.box))continue;for(const p of [e.a,e.b]){const d=s.start+(p[0]-s.a[0])*s.u[0]+(p[1]-s.a[1])*s.u[1];if(d>lo+EPS&&d<hi-EPS)cuts.push(d);}}
-    const c=[...new Set(cuts)].sort((a,b)=>a-b);for(let i=1;i<c.length;i++){const a=c[i-1],b=c[i];if(b-a<EPS)continue;for(const t of [.001,.5,.999])samples.push(sample(s,a+(b-a)*t));}
-   }
-   return samples;
-  }
-  return {nominal,forSheet};
- }
- // Design widths supply missing or near-nominal schematic dimensions only; they do not add map geometry.
- const ROW_WIDTH_TOLERANCE=2;
- function rowDetailValues(s,nom){
-  // PERM is always the edge closest to the CL. TEMP, when present, is the
-  // farther line on that same side. Missing edges fall back to design widths
-  // for the schematic bubble only.
-  const snap=(actual,design)=>Math.abs(actual-design)<=ROW_WIDTH_TOLERANCE+1e-8?design:actual;
-  const rawPerm=[0,1].map(i=>s.perm[i]?.w??nom.perm/2);
-  const perm=rawPerm.map(w=>snap(w,nom.perm/2));
-  // Measure the actual additional workspace before rounding the permanent offsets.
-  const additional=[0,1].map(i=>s.temp[i]?Math.max(0,s.temp[i].w-rawPerm[i]):0);
-  let tempSide=-1;
-  if(additional[0]>.005||additional[1]>.005)tempSide=additional[0]>=additional[1]?0:1;
-  else if(nom.temp>0)tempSide=s.temp[0]&&!s.temp[1]?0:1;
-  const temp=[0,0];
-  if(tempSide>=0)temp[tempSide]=s.temp[tempSide]?snap(additional[tempSide],nom.temp):nom.temp;
-  return {...s,pw:perm,tw:temp,tempSide,permTotal:perm[0]+perm[1],total:perm[0]+perm[1]+(tempSide>=0?temp[tempSide]:0),assumed:[0,1].some(i=>!s.perm[i])||(tempSide>=0&&!s.temp[tempSide]&&nom.temp>0),auto:[...s.perm,...s.temp].some(v=>v?.auto)};
- }
- function rowDetailPicks(samples,nom,a,b){
-  const v=samples.map(s=>rowDetailValues(s,nom)),midpoint=(a+b)/2;
-  if(!v.length)return [];
-  // Suppress minor discrepancies and rank genuine neck-downs by the largest
-  // shortfall from design, ignoring the side without temporary workspace.
-  const tol=ROW_WIDTH_TOLERANCE,nomTotal=nom.perm+nom.temp;
-  const shortfall=s=>Math.max(0,nom.perm-s.permTotal,nomTotal-s.total,...s.pw.map((w,i)=>s.perm[i]?nom.perm/2-w:0),s.tempSide>=0&&s.temp[s.tempSide]?nom.temp-s.tw[s.tempSide]:0);
-  const neck=s=>shortfall(s)>tol+1e-8;
-  const nearMid=(x,y)=>Math.abs(x.d-midpoint)-Math.abs(y.d-midpoint);
-  const normal=v.filter(s=>!neck(s)).sort(nearMid),narrow=v.filter(neck).sort((x,y)=>shortfall(y)-shortfall(x)||nearMid(x,y));
-  // If the whole sheet is narrow, one representative detail is enough unless
-  // the narrowest location is materially different from the midpoint.
-  const main=normal[0]||v.slice().sort(nearMid)[0];
-  const changed=narrow.find(s=>Math.abs(s.d-main.d)>1&&[...s.pw,...s.tw].some((w,i)=>Math.abs(w-[...main.pw,...main.tw][i])>tol));
-  return changed?[main,changed]:[main];
+ // ROW callouts are design schematics only: no measured offsets, no width
+ // inference, and no neck-down sampling. Use the supplied dimensions once per sheet.
+ function rowDetailPicks(r,sh,widths){
+  const {perm,temp,tempSide}=widths.nominal,d=(sh.a+sh.b)/2;
+  const colors=[0,1].map(type=>widths.row.find(o=>o.type===type&&overlaps(o.box,sh.f.box))?.color||widths.row.find(o=>o.type===type)?.color||types[type].color);
+  const tw=[0,0];if(temp>0)tw[tempSide]=temp;
+  return [{d,p:r.at(d),pw:[perm/2,perm/2],tw,tempSide,permTotal:perm,total:perm+temp,perm:[{color:colors[0]},{color:colors[0]}],temp:[{color:colors[1]},{color:colors[1]}]}];
  }
  function rowWidthBubble(r,sh,widths,occupied){
-  const nom=widths.nominal,picks=rowDetailPicks(widths.forSheet(sh),nom,sh.a,sh.b);if(!picks.length)return '';
+  const picks=rowDetailPicks(r,sh,widths);
   const ft=v=>Number(v.toFixed(2)).toString()+"′";
   const ink='#bc126c',proj=sh.f.map,route=sh.f.pts.map(proj),radius=365;
   const routeDistance=q=>route.slice(1).reduce((best,b,i)=>{const a=route[i],dx=b[0]-a[0],dy=b[1]-a[1],t=clamp(((q[0]-a[0])*dx+(q[1]-a[1])*dy)/(dx*dx+dy*dy||1),0,1);return Math.min(best,dist(q,[a[0]+t*dx,a[1]+t*dy]));},Infinity);
@@ -3650,7 +3589,7 @@ const ttAlignment = (() => {
    html+=segment(edge,anchor,'stroke="'+ink+'" stroke-width="12"')+'<circle cx="'+anchor[0]+'" cy="'+anchor[1]+'" r="13" fill="'+ink+'" stroke="white" stroke-width="4"/>';
    let g='<g transform="translate('+x+' '+y+')"><circle r="365" fill="none" stroke="'+ink+'" stroke-width="7"/><circle r="353" fill="none" stroke="'+ink+'" stroke-width="2"/>';
    const text=(y,v,size=25)=>fitted(0,y,v,size,Math.min(650,2*Math.sqrt(Math.max(0,345*345-y*y))-12),mid+' fill="'+ink+'" stroke="white" stroke-width="2.8" stroke-linejoin="round" paint-order="stroke" font-weight="bold"');
-   g+=text(-293,idx?'ROW NECK-DOWN':'ROW DETAIL',31)+text(-251,'STA '+r.station(s.d),25);
+   g+=text(-293,'ROW DETAIL',31)+text(-251,'STA '+r.station(s.d),25);
    // Schematic: PERM / CL / PERM with TEMP on one outer side only.
    const ys=[-100,100],outer=[-183,183],cl=0,tempSide=s.tempSide??1;
    for(let i=0;i<2;i++){
@@ -3675,7 +3614,7 @@ const ttAlignment = (() => {
    const top=tempSide===0&&s.tw[0]>.005?outer[0]:ys[0],bottom=tempSide===1&&s.tw[1]>.005?outer[1]:ys[1];
    g+=segment([-285,top],[-285,bottom],'stroke="'+ink+'" stroke-width="3"');for(const yy of [top,bottom])g+=segment([-295,yy],[-275,yy],'stroke="'+ink+'" stroke-width="3"');
    g+=text(226,ft(s.permTotal)+' PERM  ·  '+ft(s.total)+' TOTAL ROW',30);
-   if(s.assumed||s.auto)g+=text(263,s.assumed?'MISSING EDGES: DESIGN WIDTH':'AUTO-MATCHED · VERIFY',20);
+   g+=text(263,'USER-DEFINED DESIGN WIDTHS',20);
    g+=text(307,'NOT TO SCALE',23)+'</g>';html+=g;
   }
   return html;
@@ -3918,7 +3857,7 @@ const ttAlignment = (() => {
    const project=state.projectName,crs=state.crs,identity=state.reference,eqs=structuredClone(state.stationEquations||[]);
    const hub=!!window.terraTracePythonGIS?.enabled?.(),company=!!document.querySelector('.ttSharedGIS:checked');
    const options='<label for="alignStart">Beginning station</label><input id="alignStart" value="'+formatStation(same?overlay.start:0,2)+'">'+(eqs.length?'<label><input id="alignEq" type="checkbox" style="width:auto" '+(same?'checked':'')+'> Apply project station equations ('+eqs.length+')</label>':'')+((hub||company)?'<label><input id="alignCloud" type="checkbox" style="width:auto" checked> Search selected GIS layers along this line'+(hub?' and include land parcels':'')+'</label>':'');
-   openModal('Preliminary alignment sheets','<p><b>'+esc(source.name||'Selected line')+'</b></p>'+options+'<label for="alignPermWidth">Permanent ROW total width (ft)</label><input type="number" min="0.01" step="any" id="alignPermWidth" value="50"><label for="alignTempWidth">Additional temporary ROW width (one side, ft)</label><input type="number" min="0" step="any" id="alignTempWidth" value="25"><p class="note">Permanent width is total (50 ft = 25 ft each side). Temporary width is additional on one side only (50 ft permanent + 25 ft temporary = 75 ft total ROW). Measured widths within 2 ft of the entered dimensions use the entered design values; larger changes retain measured values. Actual perpendicular inverses use picked visible boundaries first; if none picked, matching visible parallel linework is checked. Missing edges use the entered design width in the schematic only, and are marked as such. One ROW detail near the middle of each sheet, with an extra detail for a materially narrower width.</p><label><input type="checkbox" id="alignAerial" checked> Include aerial imagery in plan view</label><p class="note">'+types.map((t,i)=>t.name+': '+groups[i].length).join(' · ')+'</p><p class="note">24 × 36 in · Up to 5,280 ft per sheet. The plan view includes coordinate and line bearing/distance tables (grid feet and WGS84). Dense vertex sections may be shortened to fit. All linework uses only features currently displayed on the map when Generate is pressed. Hidden or deleted lines and ROW boundaries are not restored by GIS searches. Checked GIS datasets still supply ownership and point features. Road crossings between tracts use the two facing tract edges for edge-of-road stations. Point features within 1 ft of the route also appear in the band. Pipeline crossing edges within 10 ft with matching operator and parallel geometry are combined at their midpoint (different pipeline IDs stay separate).</p><div class="note" role="status" id="alignProgress"></div>',async()=>{
+   openModal('Preliminary alignment sheets','<p><b>'+esc(source.name||'Selected line')+'</b></p>'+options+'<label for="alignPermWidth">Permanent ROW total width (ft)</label><input type="number" min="0.01" step="any" id="alignPermWidth" value="50"><label for="alignTempWidth">Additional temporary ROW width (one side, ft)</label><input type="number" min="0" step="any" id="alignTempWidth" value="25"><label for="alignTempSide">Temporary workspace position in detail bubble</label><select id="alignTempSide"><option value="1" selected>Below CL</option><option value="0">Above CL</option></select><p class="note">One ROW detail per sheet at the midpoint. Dimensions are user-defined only, not measured from the map. Permanent width is total (50 ft = 25 ft each side); temporary width is additional on one side only (50 ft permanent + 25 ft temporary = 75 ft total ROW). The detail is not to scale and does not add or alter map geometry.</p><label><input type="checkbox" id="alignAerial" checked> Include aerial imagery in plan view</label><p class="note">'+types.map((t,i)=>t.name+': '+groups[i].length).join(' · ')+'</p><p class="note">24 × 36 in · Up to 5,280 ft per sheet. The plan view includes coordinate and line bearing/distance tables (grid feet and WGS84). Dense vertex sections may be shortened to fit. All linework uses only features currently displayed on the map when Generate is pressed. Hidden or deleted lines and ROW boundaries are not restored by GIS searches. Checked GIS datasets still supply ownership and point features. Road crossings between tracts use the two facing tract edges for edge-of-road stations. Point features within 1 ft of the route also appear in the band. Pipeline crossing edges within 10 ft with matching operator and parallel geometry are combined at their midpoint (different pipeline IDs stay separate).</p><div class="note" role="status" id="alignProgress"></div>',async()=>{
     const btn=$('modalOK'),progress=$('alignProgress');
     if(btn.disabled)return;
     const currentJob=++job;const valid=()=>allowed()&&currentJob===job&&chosen.id===window.ttEnterpriseCurrentProjectId?.()&&project===state.projectName&&crs===state.crs&&identity===state.reference&&progress.isConnected&&$('modalbg').classList.contains('show');
@@ -3926,7 +3865,7 @@ const ttAlignment = (() => {
     try{
      if(!valid())return;
      const aerial=$('alignAerial').checked;
-     const perm=Number($('alignPermWidth').value),temp=Number($('alignTempWidth').value);
+     const perm=Number($('alignPermWidth').value),temp=Number($('alignTempWidth').value),tempSide=$('alignTempSide').value==='0'?0:1;
      if(!$('alignPermWidth').value.trim()||!$('alignTempWidth').value.trim()||!Number.isFinite(perm)||perm<=0||perm>2000||!Number.isFinite(temp)||temp<0||temp>2000)throw Error('Enter a permanent width greater than zero and a temporary width of zero or more (maximum 2,000 ft each).');
      const start=parseStation($('alignStart').value),cloud=$('alignCloud')?.checked;
      const k=stationFeetFactor(),r=routeModel(pts.map(p=>xy(p,k)),start,$('alignEq')?.checked?eqs:[]);
@@ -3957,7 +3896,7 @@ const ttAlignment = (() => {
      if(!valid())return;
      phase='geometry';progress.textContent='Calculating stations, parcel limits and crossings…';await new Promise(resolve=>setTimeout(resolve,0));if(!valid())return;
      const row=groups.flatMap((g,type)=>g.filter(o=>pickedVisible(o.source,o.feature,mapSnapshot)&&(!o.feature?.geometry||!/Polygon$/.test(o.feature.geometry.type)||mapSnapshot.outlines.has(o.feature))).map(o=>{const paths=o.paths.map(p=>p.map(q=>xy(q,k)));return {type,paths,color:mapStroke(mapSnapshot.visible.get(o.feature)||mapSnapshot.cad.get(o.source?.type==='cad'?'cad:'+o.source.index:o.source?.type)||o.feature?.properties?._color||o.color,types[type].color),box:bounds(paths.flat())};}));
-     const items=collect(r,source,sets,k,row,mapSnapshot),spans=analyze(r,items),pages=sheets(r),widths=rowWidthModel(r,row,items,{perm,temp});
+     const items=collect(r,source,sets,k,row,mapSnapshot),spans=analyze(r,items),pages=sheets(r),widths={nominal:{perm,temp,tempSide},row};
      phase='aerial';if(aerial){const cache=new Map();for(let i=0;i<pages.length;i++){if(!valid())return;const sh=pages[i],key=sh.a+':'+sh.b;const label='Sheet '+(i+1)+' of '+pages.length;progress.textContent=label+' · loading aerial imagery…';if(!cache.has(key)){try{cache.set(key,await aerialFor(sh,k,valid,msg=>{if(valid())progress.textContent=label+msg;}));}catch(e){if(!valid())return;throw Error('Aerial imagery unavailable on sheet '+(i+1)+' after tile retries. '+e.message+' Your selected lines are retained. Click Generate to retry, or uncheck Include aerial imagery to export without it.');}}sh.aerial=cache.get(key);}}
      if(!valid())return;
      sourceNote+=(partial?' · PARTIAL GIS COVERAGE':'')+' · Linework and polygon outlines: displayed map only';

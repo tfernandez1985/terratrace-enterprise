@@ -3246,6 +3246,28 @@ const ttAlignment = (() => {
   const buffer=[extent[0]-6500,extent[1]-6500,extent[2]+6500,extent[3]+6500];
   const geoBox=bounds([[buffer[0],buffer[1]],[buffer[2],buffer[1]],[buffer[2],buffer[3]],[buffer[0],buffer[3]]].map(([x,y])=>toLL({e:x/k,n:y/k}).reverse()));
   const project=p=>xy(toXY({lng:p[0],lat:p[1]}),k);
+  // Remove repeated vertices and redundant collinear vertices before comparing
+  // duplicate copies of the selected alignment (including reversed copies).
+  function comparablePath(points){
+   const out=[];
+   for(const p of points){
+    if(out.length&&dist(out.at(-1),p)<.02)continue;
+    while(out.length>=2){
+     const a=out.at(-2),b=out.at(-1),dx=p[0]-a[0],dy=p[1]-a[1],len=dx*dx+dy*dy;
+     if(!len)break;
+     const t=((b[0]-a[0])*dx+(b[1]-a[1])*dy)/len;
+     if(t<0||t>1||dist(b,[a[0]+t*dx,a[1]+t*dy])>=.02)break;
+     out.pop();
+    }
+    out.push(p);
+   }
+   return out;
+  }
+  const canonicalCL=comparablePath(selected);
+  const sameCL=points=>{
+   const a=comparablePath(points),b=canonicalCL;
+   return a.length===b.length&&(a.every((p,i)=>dist(p,b[i])<.03)||a.every((p,i)=>dist(p,b[b.length-1-i])<.03));
+  };
   function add(paths,area,owner,label,extra={}){
    if(!paths.length||paths.some(p=>p.length<(area?3:2)))return;
    const box=paths.map(bounds).reduce((b,v)=>[Math.min(b[0],v[0]),Math.min(b[1],v[1]),Math.max(b[2],v[2]),Math.max(b[3],v[3])]);
@@ -3253,17 +3275,20 @@ const ttAlignment = (() => {
    const pts=paths[0];
    const matches=(a,b)=>a.length===b.length&&(a.every((p,i)=>dist(p,b[i])<.03)||a.every((p,i)=>dist(p,b[b.length-1-i])<.03));
    if(!owner&&row.some(o=>o.paths.some(p=>matches(pts,p))))return;
-   if(!area&&pts.length===selected.length&&(pts.every((p,i)=>dist(p,selected[i])<.02)||pts.every((p,i)=>dist(p,selected[selected.length-i-1])<.02)))return;
+   if(!area&&sameCL(pts))return;
    const key=JSON.stringify([owner||label,extra.tract||'',paths]);if(seen.has(key))return;seen.add(key);
    items.push({paths,area,owner,label,box,...extra});
   }
   function point(p,label,extra={}){items.push({...extra,point:p,label,box:[p[0]-1,p[1]-1,p[0]+1,p[1]+1]});}
-  for(const set of sets)for(const f of set.features){
+  for(const set of sets)for(const [featureIndex,f] of set.features.entries()){
    const g=f.geometry,p=f.properties||{};if(!g?.coordinates)continue;
    if(typeof turf!=='undefined'&&!overlaps(geoBox,gisFeatureBounds(f)))continue;
    const cat=String(p._category||p._gisCategory||p._kmzLayer||p._layer||set.name||'').replace(/_/g,' ');
    const name=p.FULLNAME||p.ROAD_NAME||p.GNIS_NAME||p.name||p.Name||p.NAME||p.OPERATOR||p.FEATURE||p.DESCRIPTION||'';
-   const label=[cat,name].filter((v,i,arr)=>v&&arr.indexOf(v)===i).join(' · ')||'UNNAMED '+g.type.toUpperCase();
+   const operatorKey=Object.keys(p).find(key=>key.trim().toUpperCase()==='OPER_NM');
+   const operator=String(operatorKey?p[operatorKey]??'':'').trim();
+   const isPipeline=/LineString$/.test(g.type)&&(/pipelines?|gas[ _-]*line|oil[ _-]*line|midstream|flowline/i.test(cat)||!!operatorKey);
+   const label=(isPipeline&&operator?operator:[cat,name].filter((v,i,arr)=>v&&arr.indexOf(v)===i).join(' · '))||'UNNAMED '+g.type.toUpperCase();
    const kind=[cat,p.CLASS,p.FCLASS,p.TYPE,p.DESCRIPTION,p.FEATURE_TYPE,name].filter(Boolean).join(' ').replace(/_/g,' ');
    const road=/\b(?:roads?|roadway|eop|highways?|streets?|pavement|edge of (?:pavement|road)|(?:county|state|farm to market) (?:route|rd)|CR[ -]?\d+|FM[ -]?\d+|US[ -]?\d+|SH[ -]?\d+|RD)\b/i.test(kind)&&!/\brailroad\b/i.test(kind);
    const roadEdge=/\bedges?\b|\beop\b/i.test(kind);
@@ -3271,12 +3296,19 @@ const ttAlignment = (() => {
    const meta={road,roadEdge,roadName:/^(edge of road|road edge|edge of pavement|eop|road|roads)$/i.test(roadName)?'':roadName};
 
    if(g.type==='Point'||g.type==='MultiPoint'){for(const pos of g.type==='Point'?[g.coordinates]:g.coordinates)point(project(pos),label,meta);continue;}
-   if(/LineString$/.test(g.type)){for(const part of lineParts(g))add([part.map(project)],false,'',label,meta);continue;}
+   if(/LineString$/.test(g.type)){
+    for(const [partIndex,part] of lineParts(g).entries()){
+     // Exclude the precise picked feature part, not unrelated crossing lines.
+     if(source.type==='reference'&&set.referenceIndex===source.referenceIndex&&featureIndex===source.featureIndex&&partIndex===(source.partIndex||0))continue;
+     add([part.map(project)],false,'',label,meta);
+    }
+    continue;
+   }
    if(!/Polygon$/.test(g.type))continue;
    const parcel=set.parcels||p._ownershipParcel||/parcel|tract|landowner|ownership/i.test(cat)||Object.keys(p).some(key=>/^(owner(_?name|_?nm)?|land_?owner|prop_owner|parcel_?id)$/i.test(key));
    const owner=parcel?ownershipDetails(f).owner:'';
    for(const poly of g.type==='Polygon'?[g.coordinates]:g.coordinates){
-    add(poly.map(ring=>ring.map(project)),true,parcel?owner:'',label,{...meta,road:!parcel&&road,parcelKey:parcel?String(p._ownershipKey||ownershipKey(f)):'',tract:p.TRACT_NO||p.TRACT_NUMBER||p.TRACT||p.PROP_ID||p.PARCEL_ID||p.parcel_id||'',color:parcel?ownershipColor(ownershipFlags(p._ownershipKey||ownershipKey(f))):''});
+    add(poly.map(ring=>ring.map(project)),true,parcel?owner:'',label,{...meta,road:!parcel&&road,parcelKey:parcel?String(p._ownershipKey||ownershipKey(f)):'',tract:p.TRACT_NO||p.TRACT_NUMBER||p.TRACT||p.PROP_ID||p.PARCEL_ID||p.parcel_id||'',parcel});
    }
   }
   const cad=p=>p.e!=null?xy(p,k):project([p.lon,p.lat]);
@@ -3297,12 +3329,15 @@ const ttAlignment = (() => {
   const ranges=spans.filter(s=>s.a<b&&s.b>a);
   const subject=new Set(ranges.map(s=>s.item));
   const occupied=[[5450,1390,5840,1810],[158,2780,1520,2995],[170,1400,1250,1580]];
-  const safeColor=c=>/^#[0-9a-f]{3,8}$/i.test(c||'')?c:'#89968b';
   for(const item of local){
    if(item.point){const [x,y]=proj(item.point);plan.push('<circle cx="'+x+'" cy="'+y+'" r="7" fill="#334d60"/>');continue;}
    const d=item.paths.map(pts=>path(pts.map(proj))+(item.area?'Z':'')).join('');
-   const fill=item.area?(item.owner?safeColor(item.color):'#adc2c9'):'none';
-   plan.push('<path d="'+d+'" fill="'+fill+'" fill-rule="evenodd" fill-opacity=".17" stroke="'+(item.owner?'#4f5a4f':'#526a79')+'" stroke-width="'+(item.owner?3.5:3)+'" '+(item.area?'':'stroke-dasharray="18 7"')+'/>');
+   if(item.parcel||item.owner){
+    // Neutral property boundaries only; keep the underlying aerial unobscured.
+    plan.push('<path d="'+d+'" fill="none" stroke="white" stroke-width="7"/><path d="'+d+'" fill="none" stroke="#202020" stroke-width="3.5"/>');
+   }else{
+    plan.push('<path d="'+d+'" fill="'+(item.area?'#adc2c9':'none')+'" fill-rule="evenodd" fill-opacity=".17" stroke="#526a79" stroke-width="3" '+(item.area?'':'stroke-dasharray="18 7"')+'/>');
+   }
   }
   for(const o of row){if(!overlaps(o.box,f.box))continue;const t=types[o.type];for(const pts of o.paths){const d=path(pts.map(proj));plan.push('<path d="'+d+'" fill="none" stroke="white" stroke-width="10"/><path d="'+d+'" fill="none" stroke="'+t.color+'" stroke-width="5.5" '+(t.dash?'stroke-dasharray="'+t.dash+'"':'')+'/>');}}
   plan.push('<path d="'+path(f.pts.map(proj))+'" fill="none" stroke="white" stroke-width="14"/><path d="'+path(f.pts.map(proj))+'" fill="none" stroke="'+red+'" stroke-width="7" stroke-linejoin="round"/>');
@@ -3506,7 +3541,7 @@ const ttAlignment = (() => {
      const start=parseStation($('alignStart').value),cloud=$('alignCloud')?.checked;
      const k=stationFeetFactor(),r=routeModel(pts.map(p=>xy(p,k)),start,$('alignEq')?.checked?eqs:[]);
      btn.disabled=true;progress.textContent='Reading route and project layers…';await new Promise(resolve=>setTimeout(resolve,0));
-     const sets=state.reference.map(g=>({name:g._sourceName||g.name||'',parcels:g._ownershipSearch,features:g.features||(g.type==='Feature'?[g]:[])}));
+     const sets=state.reference.map((g,referenceIndex)=>({referenceIndex,name:g._sourceName||g.name||'',parcels:g._ownershipSearch,features:g.features||(g.type==='Feature'?[g]:[])}));
      for(const [selector,datasets] of [['.gisDataset:checked',state.gisLibrary],['.gisLocalDataset:checked',ttLocalGISLibrary]]){
       for(const cb of document.querySelectorAll(selector)){const d=datasets[Number(cb.value)];if(d)sets.push({name:d.name,features:d.geo?.features||[]});}
      }

@@ -3264,6 +3264,34 @@ const ttAlignment = (() => {
    return out;
   }
   const canonicalCL=comparablePath(selected);
+  // Imported KML, company GIS and project geometry can contain the same alignment
+  // with different vertex counts or layer prefixes. Match explicit CL names as
+  // well as geometry, without suppressing real transverse pipeline crossings.
+  const normalizeName=v=>String(v??'').toLowerCase().replace(/\.(?:kmz|kml|geojson|shp|dxf)$/i,'').replace(/\bcenter[ _-]*line\b/g,'cl').replace(/[^a-z0-9]+/g,' ').trim();
+  const sourceName=normalizeName(source.name), projectName=normalizeName(state.projectName);
+  const namedCL=v=>String(v??'').split(/[·/|]/).some(part=>{
+   const n=normalizeName(part);
+   if(!n)return false;
+   if(n==='pickton cl')return true;
+   if(sourceName&& !/^(cl|line|gis line|kmz cl|cad line|selected line|project cl)$/.test(sourceName)&&n===sourceName)return true;
+   return !!projectName&&(n===projectName+' cl'||n==='cl '+projectName);
+  });
+  const routeSegments=selected.slice(1).map((b,i)=>({a:selected[i],b,box:bounds([selected[i],b])}));
+  const onRoute=p=>routeSegments.some(({a,b,box})=>{
+   if(p[0]<box[0]-1||p[0]>box[2]+1||p[1]<box[1]-1||p[1]>box[3]+1)return false;
+   const dx=b[0]-a[0],dy=b[1]-a[1],t=clamp(((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1),0,1);
+   return dist(p,[a[0]+t*dx,a[1]+t*dy])<=1;
+  });
+  function followsCL(points){
+   if(!points.every(onRoute))return false;
+   // Sample interiors too: a crossing connecting two points on a curved CL
+   // must not be mistaken for a copy of the alignment.
+   for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i],n=Math.ceil(dist(a,b)/25);
+    for(let j=1;j<n;j++)if(!onRoute([a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n]))return false;
+   }
+   return true;
+  }
   const sameCL=points=>{
    const a=comparablePath(points),b=canonicalCL;
    return a.length===b.length&&(a.every((p,i)=>dist(p,b[i])<.03)||a.every((p,i)=>dist(p,b[b.length-1-i])<.03));
@@ -3275,7 +3303,7 @@ const ttAlignment = (() => {
    const pts=paths[0];
    const matches=(a,b)=>a.length===b.length&&(a.every((p,i)=>dist(p,b[i])<.03)||a.every((p,i)=>dist(p,b[b.length-1-i])<.03));
    if(!owner&&row.some(o=>o.paths.some(p=>matches(pts,p))))return;
-   if(!area&&sameCL(pts))return;
+   if(!area&&(sameCL(pts)||followsCL(pts)||extra.alignmentName||(!extra.operator&&namedCL(label))))return;
    const key=JSON.stringify([owner||label,extra.tract||'',paths]);if(seen.has(key))return;seen.add(key);
    items.push({paths,area,owner,label,box,...extra});
   }
@@ -3293,9 +3321,10 @@ const ttAlignment = (() => {
    const road=/\b(?:roads?|roadway|eop|highways?|streets?|pavement|edge of (?:pavement|road)|(?:county|state|farm to market) (?:route|rd)|CR[ -]?\d+|FM[ -]?\d+|US[ -]?\d+|SH[ -]?\d+|RD)\b/i.test(kind)&&!/\brailroad\b/i.test(kind);
    const roadEdge=/\bedges?\b|\beop\b/i.test(kind);
    const roadName=String(p.ROAD_NAME||p.FULLNAME||p.STREET_NAME||p.ROUTE_ID||name||'').replace(/_/g,' ');
-   const meta={road,roadEdge,roadName:/^(edge of road|road edge|edge of pavement|eop|road|roads)$/i.test(roadName)?'':roadName};
+   const alignmentName=!operator&&[p.name,p.Name,p.NAME,p._kmzLayer,p._layer,cat,set.name].some(namedCL);
+   const meta={alignmentName,operator,road,roadEdge,roadName:/^(edge of road|road edge|edge of pavement|eop|road|roads)$/i.test(roadName)?'':roadName};
 
-   if(g.type==='Point'||g.type==='MultiPoint'){for(const pos of g.type==='Point'?[g.coordinates]:g.coordinates)point(project(pos),label,meta);continue;}
+   if(g.type==='Point'||g.type==='MultiPoint'){if(alignmentName||(!operator&&namedCL(label)))continue;for(const pos of g.type==='Point'?[g.coordinates]:g.coordinates)point(project(pos),label,meta);continue;}
    if(/LineString$/.test(g.type)){
     for(const [partIndex,part] of lineParts(g).entries()){
      // Exclude the precise picked feature part, not unrelated crossing lines.
@@ -3314,7 +3343,7 @@ const ttAlignment = (() => {
   const cad=p=>p.e!=null?xy(p,k):project([p.lon,p.lat]);
   if(state.cl.length>1&&source.type!=='cl')add([state.cl.map(cad)],false,'','PROJECT CENTERLINE');
   state.lines.forEach((line,i)=>{if(source.type!=='cad'||source.index!==i)add([line.map(cad)],false,'',line.name||'CAD LINE '+(i+1));});
-  for(const p of state.points)point(cad(p),p.name||p.code||p.desc||'CAD POINT');
+  for(const p of state.points){const label=p.name||p.code||p.desc||'CAD POINT';if(!namedCL(label))point(cad(p),label);}
   return items;
  }
  const red='#bb1824';
@@ -3324,7 +3353,7 @@ const ttAlignment = (() => {
  }
  function drawPlan(r,sh,items,spans,k,row){
   const {a,b,f}=sh,proj=f.map,plan=[],labels=[];
-  if(sh.aerial)plan.push('<image x="157" y="1377" width="5700" height="1620" preserveAspectRatio="none" opacity=".78" href="'+sh.aerial+'"/>');
+  if(sh.aerial)plan.push('<image x="157" y="1377" width="5700" height="1620" preserveAspectRatio="none" opacity="1" href="'+sh.aerial+'"/>');
   const local=items.filter(item=>overlaps(item.box,f.box));
   const ranges=spans.filter(s=>s.a<b&&s.b>a);
   const subject=new Set(ranges.map(s=>s.item));
@@ -3334,9 +3363,9 @@ const ttAlignment = (() => {
    const d=item.paths.map(pts=>path(pts.map(proj))+(item.area?'Z':'')).join('');
    if(item.parcel||item.owner){
     // Neutral property boundaries only; keep the underlying aerial unobscured.
-    plan.push('<path d="'+d+'" fill="none" stroke="white" stroke-width="7"/><path d="'+d+'" fill="none" stroke="#202020" stroke-width="3.5"/>');
+    plan.push('<path d="'+d+'" fill="none" stroke="#000000" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>');
    }else{
-    plan.push('<path d="'+d+'" fill="'+(item.area?'#adc2c9':'none')+'" fill-rule="evenodd" fill-opacity=".17" stroke="#526a79" stroke-width="3" '+(item.area?'':'stroke-dasharray="18 7"')+'/>');
+    plan.push('<path d="'+d+'" fill="none" fill-rule="evenodd" stroke="#526a79" stroke-width="3" '+(item.area?'':'stroke-dasharray="18 7"')+'/>');
    }
   }
   for(const o of row){if(!overlaps(o.box,f.box))continue;const t=types[o.type];for(const pts of o.paths){const d=path(pts.map(proj));plan.push('<path d="'+d+'" fill="none" stroke="white" stroke-width="10"/><path d="'+d+'" fill="none" stroke="'+t.color+'" stroke-width="5.5" '+(t.dash?'stroke-dasharray="'+t.dash+'"':'')+'/>');}}
@@ -3442,7 +3471,7 @@ const ttAlignment = (() => {
  }
  async function aerialMosaic(bb,z,valid,report){
   const {x0,x1,y0,y1,unit,world,count}=tileWindow(bb,z);
-  if(count<1||count>80)throw Error('Imagery tile extent out of range.');
+  if(count<1||count>144)throw Error('Imagery tile extent out of range.');
   const img=document.createElement('canvas');img.width=(x1-x0+1)*256;img.height=(y1-y0+1)*256;
   const ctx=img.getContext('2d');if(!ctx)throw Error('Image canvas unavailable.');
   const tiles=[];for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)tiles.push({x,y});
@@ -3462,14 +3491,14 @@ const ttAlignment = (() => {
   return {img,bb:[-world+x0*unit,world-(y1+1)*unit,-world+(x1+1)*unit,world-y0*unit]};
  }
  async function aerialFor(sh,k,valid,report){
-  const X=157,Y=1377,PW=5700,PH=1620,W=3420,H=972;
+  const X=157,Y=1377,PW=5700,PH=1620,W=5700,H=1620;
   const merc=(u,v)=>{const [e,n]=sh.f.inverse([X+u*PW/W,Y+v*PH/H]);const [lat,lon]=toLL({e:e/k,n:n/k});const p=L.CRS.EPSG3857.project(L.latLng(lat,lon));return [p.x,p.y];};
   const corners=[];for(let j=0;j<=4;j++)for(let i=0;i<=12;i++)corners.push(merc(i*W/12,j*H/4));
   let bb=bounds(corners);if(!bb.every(Number.isFinite))throw Error('Invalid projected imagery extent.');
   bb[0]-=10;bb[1]-=10;bb[2]+=10;bb[3]+=10;
-  const dx=bb[2]-bb[0],dy=bb[3]-bb[1],res=Math.max(dx/3420,dy/3420,Math.min(dx,dy)/2400);
+  const p0=merc(0,0),px=merc(W,0),py=merc(0,H),res=Math.min(dist(p0,px)/W,dist(p0,py)/H);
   let z=clamp(Math.ceil(Math.log2(40075016.68557849/(256*res))),0,19);
-  while(z>0&&tileWindow(bb,z).count>80)z--;
+  while(z>0&&tileWindow(bb,z).count>144)z--;
   let mosaic,lastError;
   for(let attempt=0;attempt<3;attempt++){
    if(!valid())throw Error('Alignment generation cancelled.');
@@ -3481,7 +3510,7 @@ const ttAlignment = (() => {
   if(!mosaic)throw lastError||Error('Imagery unavailable.');
   const img=mosaic.img;bb=mosaic.bb;
   try{
-   const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const ctx=canvas.getContext('2d');if(!ctx)throw Error('Image canvas unavailable.');
+   const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const ctx=canvas.getContext('2d');if(!ctx)throw Error('Image canvas unavailable.');ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
    const src=(u,v)=>{const p=merc(u,v);return [(p[0]-bb[0])/(bb[2]-bb[0])*img.width,(bb[3]-p[1])/(bb[3]-bb[1])*img.height];};
    // Map each small destination triangle back into the source raster. The mesh
    // accounts for State Plane convergence and Web Mercator scale variation.
@@ -3489,7 +3518,7 @@ const ttAlignment = (() => {
     const m=( (B[0]-A[0])*vy-(C[0]-A[0])*uy)/det,n=((C[0]-A[0])*ux-(B[0]-A[0])*vx)/det,o=((B[1]-A[1])*vy-(C[1]-A[1])*uy)/det,t=((C[1]-A[1])*ux-(B[1]-A[1])*vx)/det;
     const center=[(A[0]+B[0]+C[0])/3,(A[1]+B[1]+C[1])/3];ctx.save();ctx.beginPath();d.forEach((q,i)=>{const l=Math.hypot(q[0]-center[0],q[1]-center[1])||1;const x=q[0]+(q[0]-center[0])*2/l,y=q[1]+(q[1]-center[1])*2/l;i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.closePath();ctx.clip();ctx.setTransform(m,o,n,t,A[0]-m*a[0]-n*a[1],A[1]-o*a[0]-t*a[1]);ctx.drawImage(img,0,0);ctx.restore();}
    for(let j=0;j<4;j++)for(let i=0;i<12;i++){const a=[i*W/12,j*H/4],b=[(i+1)*W/12,j*H/4],c=[i*W/12,(j+1)*H/4],d=[(i+1)*W/12,(j+1)*H/4];triangle([a,b,c]);triangle([b,d,c]);}
-   return canvas.toDataURL('image/jpeg',.88);
+   return canvas.toDataURL('image/jpeg',.96);
   }finally{img.width=0;img.height=0;}
  }
  function documentHtml(r,items,spans,k,routeName,sourceNote,pages,row){

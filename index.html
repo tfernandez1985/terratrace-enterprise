@@ -3089,9 +3089,8 @@ const ttAlignment = (() => {
  function pickedFeature(source){if(source.type!=='reference')return null;const g=state.reference[source.referenceIndex];return (g?.features||(g?.type==='Feature'?[g]:[]))[source.featureIndex]||null;}
  function pickedStroke(source,feature){
   if(feature)return alignmentMapSnapshot().visible.get(feature)||feature.properties?._color;
-  if(source.type==='cad')return '#77f39b';
-  if(source.type==='cl')return '#1be7ff';
-  if(source.type==='original')return '#f3a65b';
+  const key=source.type==='cad'?'cad:'+source.index:source.type;
+  return alignmentMapSnapshot().cad.get(key)||({cad:'#77f39b',cl:'#1be7ff',original:'#f3a65b'}[source.type]);
  }
  function addROW(rawPaths,name,color,feature=null,source=null){
   if(!sameContext()||step<0)return;
@@ -3114,6 +3113,8 @@ const ttAlignment = (() => {
  const mid = 'text-anchor="middle"', halo='class="halo"';
  const bounds = pts => pts.reduce((b,p)=>[Math.min(b[0],p[0]),Math.min(b[1],p[1]),Math.max(b[2],p[0]),Math.max(b[3],p[1])],[Infinity,Infinity,-Infinity,-Infinity]);
  const overlaps = (a,b) => a[0]<=b[2]&&a[2]>=b[0]&&a[1]<=b[3]&&a[3]>=b[1];
+ // Whole-foot drawing labels round to the nearest foot; geometry and station equations retain full precision.
+ const wholeStation=v=>formatStation(v,0);
  function routeModel(raw,start,equations){
   const pts=[],chain=[];
   for(const p of raw){
@@ -3132,7 +3133,7 @@ const ttAlignment = (() => {
   function index(d){let lo=1,hi=chain.length-1;while(lo<hi){const m=(lo+hi)>>1;if(chain[m]<d)lo=m+1;else hi=m;}return lo;}
   function at(d){const i=index(d),a=pts[i-1],b=pts[i],t=clamp((d-chain[i-1])/(chain[i]-chain[i-1]),0,1);return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];}
   function part(a,b){const first=index(a);return [at(a),...pts.slice(first,index(b)).filter((p,j)=>chain[first+j]>a+EPS),at(b)];}
-  function station(d){let shift=start;for(const eq of eqs){if(d<eq.d-1e-7)break;shift=eq.ahead-eq.d;}return formatStation(d+shift,2);}
+  function station(d,whole=false){let shift=start;for(const eq of eqs){if(d<eq.d-1e-7)break;shift=eq.ahead-eq.d;}const value=d+shift;return whole?wholeStation(value):formatStation(value,2);}
   const events=[],ticks=[];
   function add(d,label,item){events.push({d,label,item});}
   for(let i=1;i<pts.length-1;i++){
@@ -3146,7 +3147,7 @@ const ttAlignment = (() => {
    for(let n=Math.ceil((from+shift-1e-7)/200)*200;n<=eq.d+shift+1e-7;n+=200){
     const d=n-shift;if(Math.abs(d-eq.d)<EPS&&eq.ahead!==undefined)continue;ticks.push({d,label:formatStation(n)});
    }
-   if(eq.ahead!==undefined){add(eq.d,'EQUATION '+formatStation(eq.back,2)+' BCK / '+formatStation(eq.ahead,2)+' AHD');shift=eq.ahead-eq.d;from=eq.d;}
+   if(eq.ahead!==undefined){add(eq.d,'EQUATION '+wholeStation(eq.back)+' BCK / '+wholeStation(eq.ahead)+' AHD');shift=eq.ahead-eq.d;from=eq.d;}
   }
   return {pts,chain,total,at,part,index,station,events,ticks,add};
  }
@@ -3308,7 +3309,7 @@ const ttAlignment = (() => {
  // descriptions into adjacent vertical lines rather than squeezing glyphs.
  const bandFont=50,bandPitch=62,bandWidth=5230,bandTextWidth=535;
  function bandLines(r,e){
-  const value=r.station(e.d)+'  '+e.label,limit=20,lines=[];let line='';
+  const value=r.station(e.d,true)+'  '+e.label.replace(/(\d+)\+(\d{2}\.\d+)/g,(_,h,f)=>wholeStation(Number(h)*100+Number(f))),limit=20,lines=[];let line='';
   for(let word of value.split(/\s+/)){
    while(word.length>limit){if(line){lines.push(line);line='';}lines.push(word.slice(0,limit));word=word.slice(limit);}
    if(line&&line.length+1+word.length>limit){lines.push(line);line='';}
@@ -3615,7 +3616,7 @@ const ttAlignment = (() => {
  function surveyTables(r,sh,k,occupied,protectedBox=null){
   const tableScale=.90;
   const {a,b,f}=sh,points=[a,...r.chain.filter(d=>d>a+EPS&&d<b-EPS),b];
-  const coordRows=points.map(d=>{const [e,n]=r.at(d),[lat,lon]=toLL({e:e/k,n:n/k});return [r.station(d),n.toFixed(2),e.toFixed(2),surveyDMS(lat),surveyDMS(lon)];});
+  const coordRows=points.map(d=>{const [e,n]=r.at(d),[lat,lon]=toLL({e:e/k,n:n/k});return [r.station(d,true),n.toFixed(2),e.toFixed(2),surveyDMS(lat),surveyDMS(lon)];});
   const lineRows=[],lineLabels=[];
   for(let i=1;i<r.chain.length;i++){
    const lo=Math.max(a,r.chain[i-1]),hi=Math.min(b,r.chain[i]);if(hi-lo<=EPS)continue;
@@ -3715,15 +3716,15 @@ const ttAlignment = (() => {
     if(closed&&(!explicit||smallLoop))continue;
     const pts=path.map(map);for(let i=1;i<pts.length;i++){
      if(!explicit&&duplicatesATWS(path[i-1],path[i]))continue;
-     const a=pts[i-1],b=pts[i],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);if(len>.01)edges.push({a,b,dx,dy,len,box:bounds([a,b])});
+     const a=pts[i-1],b=pts[i],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);if(len>.01)edges.push({a,b,dx,dy,len,box:bounds([a,b]),color:mapStroke(o.color||o.lineColor,types[1].color)});
     }
    }
   }
   const runs=[],scores=[0,0],cost=[0,0];
-  function append(a,b,side,error){
+  function append(a,b,side,error,color){
    if(b-a<=eps)return;
    scores[side]+=b-a;cost[side]+=(b-a)*error;
-   const prev=runs.at(-1);if(prev&&prev.side===side&&Math.abs(prev.b-a)<=eps)prev.b=b;else runs.push({a,b,side});
+   const prev=runs.at(-1);let run;if(prev&&prev.side===side&&Math.abs(prev.b-a)<=eps){prev.b=b;run=prev;}else{run={a,b,side,colorWeights:new Map()};runs.push(run);}run.colorWeights.set(color,(run.colorWeights.get(color)||0)+b-a);
   }
   for(let i=1;i<r.chain.length;i++){
    const lo=Math.max(sh.a,r.chain[i-1]),hi=Math.min(sh.b,r.chain[i]);if(hi-lo<=eps)continue;
@@ -3748,7 +3749,7 @@ const ttAlignment = (() => {
      const x=local[j-1],y=local[j],v=off((x+y)/2),abs=Math.abs(v);
      if(y-x<=eps||abs<minOffset-eps||abs>maxOffset+eps||Math.abs(v*ny)<.05)continue;
      const side=v*ny<0?0:1,error=d=>Math.abs(Math.abs(off(d))-expected);
-     active.push({a:x,b:y,side,error});cuts.push(x,y);
+     active.push({a:x,b:y,side,error,color:e.color});cuts.push(x,y);
     }
    }
    // When candidate edges overlap, split at equal-error points so the best
@@ -3767,7 +3768,7 @@ const ttAlignment = (() => {
     const best=possible[0],other=possible.find(v=>v.side!==best.side);
     // Equal candidates on opposite sides are ambiguous, not a valid flip.
     if(other&&Math.abs(other.error(d)-best.error(d))<eps)continue;
-    append(a,b,best.side,best.error(d));
+    append(a,b,best.side,best.error(d),best.color);
    }
   }
   if(!explicit){
@@ -3780,6 +3781,7 @@ const ttAlignment = (() => {
    }
    for(let i=runs.length-1;i>=0;i--)if(discard.has(runs[i])){const v=runs[i];scores[v.side]-=v.b-v.a;runs.splice(i,1);}
   }
+  for(const run of runs){run.color=[...run.colorWeights].sort((a,b)=>b[1]-a[1])[0]?.[0];delete run.colorWeights;}
   const covered=scores[0]+scores[1],coverage=(sh.b-sh.a)>0?covered/(sh.b-sh.a):0;
   if(!covered)return sh.tempPlacement={side:null,coverage,explicit,runs:[]};
   const side=scores[0]===scores[1]?(cost[0]<=cost[1]?0:1):scores[0]>scores[1]?0:1;
@@ -3893,7 +3895,7 @@ const ttAlignment = (() => {
   const local=items.filter(item=>overlaps(item.box,f.box));
   const ranges=spans.filter(s=>s.a<b&&s.b>a);
   const subject=new Set(ranges.map(s=>s.item));
-  const occupied=[[5400,1390,5857,1840],[3650,2940,5840,2995]];
+  const occupied=[[5400,1390,5857,1840]];
   for(const item of local){
    if(item.planOutline===false)continue;
    if(item.point){geometry.push([proj(item.point)]);const [x,y]=proj(item.point);plan.push('<circle cx="'+x+'" cy="'+y+'" r="7" fill="#334d60"/>');continue;}
@@ -3993,8 +3995,7 @@ const ttAlignment = (() => {
    'STRUCTURES SHOULD BE UNCOVERED OR OTHERWISE LOCATED BY THE OWNERS OF',
    'THE FACILITIES.'
   ].map((t,i)=>fitted(1120,85+39*i,t,36,2200,mid)).join('')+'</g>';
-  const credit=sh.aerial?'<g><rect x="3650" y="2940" width="2190" height="54" fill="white" fill-opacity=".9"/>'+txt(5825,2979,'Imagery: Esri World Imagery and contributors',36,'text-anchor="end"')+'</g>':'';
-  return '<g clip-path="url(#planWindow)">'+plan.join('')+txt(3010,2880,'PRELIMINARY',118,mid+' fill="'+red+'" fill-opacity=".27" font-weight="900" letter-spacing="6"')+(noticePos.outside?'':contractor)+labels.join('')+arrow+credit+survey.html+rowDetail+'</g>'+(noticePos.outside?contractor:'');
+  return '<g clip-path="url(#planWindow)">'+plan.join('')+txt(3010,2880,'PRELIMINARY',118,mid+' fill="'+red+'" fill-opacity=".27" font-weight="900" letter-spacing="6"')+(noticePos.outside?'':contractor)+labels.join('')+arrow+survey.html+rowDetail+'</g>'+(noticePos.outside?contractor:'');
  }
  // Workspace intervals use the same sheet-local detection as the bubble.
  // Both sides can appear on one sheet; gaps remain unhatched.
@@ -4006,19 +4007,19 @@ const ttAlignment = (() => {
   const {perm,temp}=widths.nominal;
   const left=450,right=5680,c=(left+right)/2,cy=490,upper=414,lower=566;
   const runs=workspaceTempRuns(r,sh,widths),xAt=d=>left+(right-left)*(d-sh.a)/(sh.b-sh.a);
-  const pc='#d11924',cc='#a000c5',tc='#22831d',ink='#9d075c';
+  const [pc,tc]=[0,1].map(type=>mapStroke(widths.row.find(o=>o.type===type&&overlaps(o.box,sh.f.box))?.color||widths.row.find(o=>o.type===type)?.color,types[type].color)),cc=mapStroke(widths.clColor,red),ink='#9d075c';
   const ft=n=>Number(n.toFixed(2)).toString()+'′';
   const parts=[];
-  const line=(x1,y1,x2,y2,color,sw=7,dash='')=>segment([x1,y1],[x2,y2],'stroke="'+color+'" stroke-width="'+sw+'"'+(dash?' stroke-dasharray="'+dash+'"':''));
+  const line=(x1,y1,x2,y2,color,sw=7,dash='')=>{const rgb=pipeRGB(color),light=rgb&&(.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]>190),pattern=dash?' stroke-dasharray="'+dash+'"':'';return (light?segment([x1,y1],[x2,y2],'stroke="#555" stroke-width="'+(sw+3)+'"'+pattern):'')+segment([x1,y1],[x2,y2],'stroke="'+esc(color)+'" stroke-width="'+sw+'"'+pattern);};
   const limits=side=>side===0?[314,upper]:[lower,666];
   for(const run of runs){
-   const x0=xAt(run.a),x1=xAt(run.b),[lo,hi]=limits(run.side),height=hi-lo,outer=run.side===0?lo:hi,inner=run.side===0?hi:lo;
+   const x0=xAt(run.a),x1=xAt(run.b),[lo,hi]=limits(run.side),height=hi-lo,outer=run.side===0?lo:hi,inner=run.side===0?hi:lo,runColor=mapStroke(run.color,tc);
    let hatch='';
    for(let x=x0-height;x<x1;x+=15){const a=Math.max(0,x0-x),b=Math.min(height,x1-x);if(b>a)hatch+='M'+(x+a)+' '+(lo+a)+'L'+(x+b)+' '+(lo+b)+' ';}
-   parts.push('<path d="'+hatch+'" fill="none" stroke="#59636a" stroke-width="2.8"/>',line(x0,outer,x1,outer,tc,8,'35 13'),line(x0,inner,x0,outer,tc,4,'15 8'),line(x1,inner,x1,outer,tc,4,'15 8'));
+   parts.push('<path d="'+hatch+'" fill="none" stroke="#59636a" stroke-width="2.8"/>',line(x0,outer,x1,outer,runColor,8,'35 13'),line(x0,inner,x0,outer,runColor,4,'15 8'),line(x1,inner,x1,outer,runColor,4,'15 8'));
   }
   parts.push(line(left,upper,right,upper,pc,8,'35 13'),line(left,lower,right,lower,pc,8,'35 13'),line(left,cy,right,cy,cc,9));
-  parts.push('<rect x="'+(c-655)+'" y="'+(cy-31)+'" width="1310" height="62" fill="white"/>',fitted(c,cy+17,'℄ OF PROPOSED EASEMENT',50,1270,mid+' fill="'+cc+'" font-weight="bold"'));
+  parts.push('<rect x="'+(c-655)+'" y="'+(cy-31)+'" width="1310" height="62" fill="white"/>',fitted(c,cy+17,'℄ OF PROPOSED EASEMENT',50,1270,mid+' fill="'+esc(cc)+'" stroke="#555" stroke-width=".8" paint-order="stroke" font-weight="bold"'));
   function dimension(x,y1,y2,value){
    const y=(y1+y2)/2,span=Math.abs(y2-y1),size=43;
    parts.push(line(x,y1,x,y2,ink,3),line(x-15,y1,x+15,y1,ink,3),line(x-15,y2,x+15,y2,ink,3));
@@ -4358,7 +4359,7 @@ const ttAlignment = (() => {
    if(Math.abs(x-trueX)>.5)html+=line(x,leadTop,trueX,3388)+line(trueX,3388,trueX,materialBottom);
    else html+=line(x,leadTop,x,materialBottom);
    const tx=x+(first?44:-12),ty=3344;
-   html+=fitted(tx,ty,r.station(d),38,158,'fill="'+ink+'" transform="rotate(-90 '+tx+' '+ty+')"');
+   html+=fitted(tx,ty,r.station(d,true),38,158,'fill="'+ink+'" transform="rotate(-90 '+tx+' '+ty+')"');
   };
   drawLimit(cells[0].x0,cells[0].trueX0,cells[0].a,true);
   for(const c of cells){
@@ -4394,7 +4395,9 @@ const ttAlignment = (() => {
   const afeValue=fitted(6135,3668,afe||'',36,320,center);
   // Use the TO lettering already in the DXF, never overlay a second TO.
   const title=fitted(6340,4328,project,55,880,bold)+fitted(6107,4416,r.station(sh.a),45,325,center)+fitted(6570,4416,r.station(sh.b),45,325,center)+txt(6340,4488,'PRELIMINARY',34,mid+' fill="'+red+'" font-weight="900" letter-spacing="6"')+txt(6298,4567,i+1,48,center)+txt(6550,4567,count,48,center);
-  return logo+bar+afeValue+scale+title;
+  // Keep imagery attribution in the existing NOTES panel, not on the plan or footer.
+  const imageryCredit=sh.aerial?fitted(5880,123,'AERIAL SOURCE: ESRI WORLD IMAGERY',29,920,'fill="#45545b" font-weight="bold"')+fitted(5880,161,'Esri, DigitalGlobe, GeoEye, i-cubed, USDA FSA, USGS,',26,920,'fill="#45545b"')+fitted(5880,197,'AEX, Getmapping, Aerogrid, IGN, IGP, swisstopo,',26,920,'fill="#45545b"')+fitted(5880,233,'and the GIS User Community.',26,920,'fill="#45545b"'):'';
+  return logo+bar+afeValue+scale+title+imageryCredit;
  }
  function documentHtml(r,items,spans,k,routeName,sourceNote,pages,row,widths,tractGroups,afe){
   const marks=(x,y,size,opacity=1)=>txt(x,y,'PRELIMINARY',size,mid+' fill="'+red+'" fill-opacity="'+opacity+'" font-weight="900" letter-spacing="6"');
@@ -4477,7 +4480,8 @@ const ttAlignment = (() => {
      const materialResult=pipeIntervals(r,pipeCandidates(r,source,groups,k,mapSnapshot,pipeSchedule),pipeSchedule,roadStations);
      r.pipeMaterials={...materialResult,schedule:pipeSchedule};
      setPipeChangeEvents(r,materialResult.runs);
-     const pages=sheets(r,tractGroups),widths={nominal:{perm,temp},row,items};
+     const clFeature=source.feature||pickedFeature(source),clColor=mapStroke((clFeature?mapSnapshot.visible.get(clFeature):mapSnapshot.cad.get(source.type==='cad'?'cad:'+source.index:source.type))||source.mapColor,red);
+     const pages=sheets(r,tractGroups),widths={nominal:{perm,temp},row,items,clColor};
      phase='aerial';if(aerial){const cache=new Map();for(let i=0;i<pages.length;i++){if(!valid())return;const sh=pages[i],key=sh.a+':'+sh.b;const label='Sheet '+(i+1)+' of '+pages.length;progress.textContent=label+' · loading aerial imagery…';if(!cache.has(key)){try{cache.set(key,await aerialFor(sh,k,valid,msg=>{if(valid())progress.textContent=label+msg;}));}catch(e){if(!valid())return;throw Error('Aerial imagery unavailable on sheet '+(i+1)+' after tile retries. '+e.message+' Your selected lines are retained. Click Generate to retry, or uncheck Include aerial imagery to export without it.');}}sh.aerial=cache.get(key);}}
      if(!valid())return;
      sourceNote+=(partial?' · PARTIAL GIS COVERAGE':'')+' · Other linework: displayed map only';

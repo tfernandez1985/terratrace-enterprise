@@ -3856,17 +3856,48 @@ const ttAlignment = (() => {
   }
   return html;
  }
+ // Fixed-size contractor notice. Test whole segments, not just vertices or
+ // sampled stations: a long tangent can pass through a box with both ends outside.
+ const contractorNoticeScale=.74,contractorNoticeW=2240*contractorNoticeScale,contractorNoticeH=306*contractorNoticeScale;
+ function contractorSegmentHitsBox(a,b,box,pad=0){
+  let lo=0,hi=1;
+  for(let i=0;i<2;i++){
+   const min=box[i]-pad,max=box[i+2]+pad,d=b[i]-a[i];
+   if(Math.abs(d)<1e-9){if(a[i]<min||a[i]>max)return false;continue;}
+   const t0=(min-a[i])/d,t1=(max-a[i])/d;
+   lo=Math.max(lo,Math.min(t0,t1));hi=Math.min(hi,Math.max(t0,t1));if(lo>hi)return false;
+  }
+  return true;
+ }
+ function contractorNoticePosition(geometry,occupied){
+  const w=contractorNoticeW,h=contractorNoticeH,left=177,right=5837-w,top=1397,bottom=2977-h;
+  const edges=geometry.flatMap(p=>p.length===1?[[p[0],p[0]]]:p.slice(1).map((b,i)=>[p[i],b])).filter(([a,b])=>Math.max(a[0],b[0])>=157&&Math.min(a[0],b[0])<=5857&&Math.max(a[1],b[1])>=1377&&Math.min(a[1],b[1])<=2997);
+  const xs=[left,right],ys=[bottom,top];
+  for(let x=left+40;x<right;x+=40)xs.push(x);
+  for(let y=bottom-30;y>top;y-=30)ys.push(y);
+  // Prefer the traditional lower left, then the nearest safe alternate location.
+  const candidates=xs.flatMap(x=>ys.map(y=>({x,y,score:(x-left)*.55+(bottom-y)}))).sort((a,b)=>a.score-b.score);
+  for(const {x,y} of candidates){
+   const box=[x,y,x+w,y+h],clearance=18;
+   if(occupied.some(o=>box[0]-clearance<=o[2]&&box[2]+clearance>=o[0]&&box[1]-clearance<=o[3]&&box[3]+clearance>=o[1]))continue;
+   if(edges.some(([a,b])=>contractorSegmentHitsBox(a,b,box,clearance)))continue;
+   return {x,y,box,outside:false};
+  }
+  // The current preliminary template has an unused profile band. Preserve the
+  // entire notice and its fixed size there rather than covering any linework.
+  return {x:190,y:3660,outside:true};
+ }
  function drawPlan(r,sh,items,spans,k,row,widths){
-  const {a,b,f}=sh,proj=f.map,plan=[],labels=[],geometry=[];
+  const {a,b,f}=sh,proj=f.map,plan=[],labels=[],geometry=[],noticeExtras=[];
   if(sh.aerial)plan.push('<image x="157" y="1377" width="5700" height="1620" preserveAspectRatio="none" opacity="1" href="'+sh.aerial+'"/>');
   const local=items.filter(item=>overlaps(item.box,f.box));
   const ranges=spans.filter(s=>s.a<b&&s.b>a);
   const subject=new Set(ranges.map(s=>s.item));
-  const occupied=[[5400,1390,5857,1840],[158,2710,2150,2995],[3650,2940,5840,2995]];
+  const occupied=[[5400,1390,5857,1840],[3650,2940,5840,2995]];
   for(const item of local){
    if(item.planOutline===false)continue;
    if(item.point){geometry.push([proj(item.point)]);const [x,y]=proj(item.point);plan.push('<circle cx="'+x+'" cy="'+y+'" r="7" fill="#334d60"/>');continue;}
-   const d=item.paths.map(pts=>path(pts.map(proj))+(item.area?'Z':'')).join('');for(const pts of item.paths)geometry.push(pts.map(proj));
+   const d=item.paths.map(pts=>path(pts.map(proj))+(item.area?'Z':'')).join('');for(const pts of item.paths){geometry.push(pts.map(proj));if(item.area&&pts.length>2)noticeExtras.push([proj(pts.at(-1)),proj(pts[0])]);}
    if(item.parcel||item.owner){
     // Neutral property boundaries only; keep the underlying aerial unobscured.
     plan.push('<path d="'+parcelPlanPath(item,proj)+'" fill="none" stroke="#000000" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>');
@@ -3882,6 +3913,7 @@ const ttAlignment = (() => {
    const p=proj(r.at(d)),v=proj(r.at(Math.min(r.total,d+1))),u=proj(r.at(Math.max(0,d-1))),den=dist(u,v)||1;
    let nx=(v[1]-u[1])/den,ny=(u[0]-v[0])/den;if(ny>0){nx=-nx;ny=-ny;}
    const size=end?90:20;
+   noticeExtras.push([[p[0]-size*nx,p[1]-size*ny],[p[0]+size*nx,p[1]+size*ny]]);
    plan.push(segment([p[0]-size*nx,p[1]-size*ny],[p[0]+size*nx,p[1]+size*ny],'stroke="'+(end?'#141b21':red)+'" stroke-width="3"'+(end?' stroke-dasharray="10 6"':'')));
    const x=p[0]+(end?0:28*nx),y=p[1]+(end?-105:32*ny);
    if(end&&label){const cx=clamp(x,650,5350),w=label.length*42*.66/2+10;labels.push(txt(cx,y,label,42,mid+' '+halo+' font-weight="bold"'));occupied.push([cx-w,y-48,cx+w,y+14]);}
@@ -3952,7 +3984,8 @@ const ttAlignment = (() => {
   const p=r.at((a+b)/2),ll=toLL({e:p[0]/k,n:p[1]/k}),q=xy(toXY({lat:ll[0]+0.0001,lng:ll[1]}),k);
   const u=proj(p),v=proj(q),angle=Math.atan2(v[0]-u[0],u[1]-v[1])*180/Math.PI;
   const arrow='<g transform="translate(5635 1580)"><circle r="135" fill="white" fill-opacity=".88"/><g transform="rotate('+angle+')"><path d="M0 -100 L36 61 L0 37 L-36 61 Z" fill="white" stroke="#19262d" stroke-width="5"/><path d="M0 -100 L0 37 L-36 61 Z" fill="#19262d"/></g>'+txt(0,177,'TRUE NORTH',42,mid+' '+halo+' font-weight="bold"')+'</g>';
-  const contractor='<g transform="translate(168 2716.72) scale(.88)"><rect width="2240" height="306" fill="white" fill-opacity=".92"/>'+txt(1120,45,'NOTICE TO CONTRACTOR',40,mid+' font-weight="bold"')+[
+  const noticePos=contractorNoticePosition([f.pts.map(proj),...geometry,...noticeExtras],occupied);
+  const contractor='<g aria-label="Notice to Contractor" transform="translate('+noticePos.x+' '+noticePos.y+') scale('+contractorNoticeScale+')"><rect width="2240" height="306" fill="white" fill-opacity=".92"/>'+txt(1120,45,'NOTICE TO CONTRACTOR',40,mid+' font-weight="bold"')+[
    'THE LOCATION OF ALL UNDERGROUND FACILITIES AS SHOWN, ARE BASED ON',
    'INFORMATION PROVIDED BY OTHERS AND ARE APPROXIMATE ONLY. IF THE ACTUAL',
    'LOCATION OF ANY OF THE UNDERGROUND FACILITIES SHOWN ARE CRITICAL TO THE',
@@ -3961,7 +3994,7 @@ const ttAlignment = (() => {
    'THE FACILITIES.'
   ].map((t,i)=>fitted(1120,85+39*i,t,36,2200,mid)).join('')+'</g>';
   const credit=sh.aerial?'<g><rect x="3650" y="2940" width="2190" height="54" fill="white" fill-opacity=".9"/>'+txt(5825,2979,'Imagery: Esri World Imagery and contributors',36,'text-anchor="end"')+'</g>':'';
-  return '<g clip-path="url(#planWindow)">'+plan.join('')+txt(3010,2880,'PRELIMINARY',118,mid+' fill="'+red+'" fill-opacity=".27" font-weight="900" letter-spacing="6"')+contractor+labels.join('')+arrow+credit+survey.html+rowDetail+'</g>';
+  return '<g clip-path="url(#planWindow)">'+plan.join('')+txt(3010,2880,'PRELIMINARY',118,mid+' fill="'+red+'" fill-opacity=".27" font-weight="900" letter-spacing="6"')+(noticePos.outside?'':contractor)+labels.join('')+arrow+credit+survey.html+rowDetail+'</g>'+(noticePos.outside?contractor:'');
  }
  // Workspace intervals use the same sheet-local detection as the bubble.
  // Both sides can appear on one sheet; gaps remain unhatched.

@@ -3181,6 +3181,40 @@ const ttAlignment = (() => {
   }
   return [...events.filter(e=>!e.item?.pipeline),...out];
  }
+ // Prefer original CAD/GIS layer attributes over KML placemark IDs or folder paths.
+ function crossingLayerLabel(p,setName,fallback,operator=''){
+  const fields=Object.keys(p),get=key=>p[fields.find(k=>k.toUpperCase().replace(/[^A-Z0-9]/g,'')===key)];
+  const clean=v=>String(v??'').trim().replace(/\.(?:kmz|kml|geojson|shp|dxf)$/i,'').replace(/_/g,' ').replace(/\s+/g,' ');
+  const generic=v=>!v||/^(?:unfiled|unnamed(?: .*)?|kml(?: feature| line| point| polygon| \d+)?|kmz(?: feature| line| point| polygon| \d+)?|line(?:string)?(?: \d+)?|point(?: \d+)?|polygon(?: \d+)?|0|default|features?)$/i.test(v);
+  const folder=v=>String(v??'').split(/\s+\/\s+/).map(clean).filter(x=>!generic(x)).at(-1)||'';
+  const broad=v=>/^(?:.*\s)?(?:xings?|crossings?)$/i.test(v);
+  const explicit=['CADLAYER','LAYERNAME','LAYER','LAYERID'].map(get).map(clean).find(v=>!generic(v));
+  const layer=[p._layer,p._kmzLayer,p._category,p._gisCategory,setName].map(folder).find(v=>!generic(v))||'';
+  const feature=[p.name,p.Name,p.NAME,p.FEATURE,p.DESCRIPTION].map(clean).find(v=>!generic(v)&&!broad(v));
+  let name=explicit||(!broad(layer)&&layer)||feature||layer||clean(fallback);
+  if(generic(name))name='UNNAMED';
+  name=name.replace(/(?:\s+|^)(?:xings?|crossings?)$/i,'').trim()||'UNNAMED';
+  if(/^(?:property lines?|prop(?:erty)? boundaries|parcel boundaries|tract lines?|p[ .-]*l[ .]*)$/i.test(name))return 'PROPERTY LINE';
+  if(operator&&!name.toUpperCase().includes(operator.toUpperCase()))name+=' · '+operator;
+  return name.toUpperCase()+' CROSSING';
+ }
+ // Shared parcel edges can be slightly displaced between GIS polygons. Collapse
+ // near-coincident property annotations only, without modifying parcel geometry.
+ function uniquePropertyCrossings(events,spans){
+  const property=events.filter(e=>e.label==='PROPERTY LINE').sort((a,b)=>a.d-b.d),groups=[];
+  const other=events.filter(e=>e.label!=='PROPERTY LINE');
+  for(const e of property){
+   const g=groups.at(-1),first=g?.[0];
+   const delta=first?e.d-first.d:Infinity;
+   // Preserve actual short tracts, separate crossings of the same polygon,
+   // and independently identified road limits.
+   const shortTract=first&&spans.some(s=>s.b-s.a>.05&&s.a>=first.d-.05&&s.b<=e.d+.05);
+   const roadBetween=first&&other.some(x=>(x.item?.road||/^EDGE OF ROAD/i.test(x.label))&&x.d>=first.d-.05&&x.d<=e.d+.05);
+   const sameParcel=first&&g.some(x=>x.item&&e.item&&(x.item===e.item||(x.item.parcelKey&&x.item.parcelKey===e.item.parcelKey)));
+   if(first&&(delta<=.05||(delta<=2&&!shortTract&&!roadBetween&&!sameParcel)))g.push(e);else groups.push([e]);
+  }
+  return [...other,...groups.map(g=>g[0])];
+ }
  function analyze(r,items){
   const spans=[],segments=r.pts.slice(1).map((b,i)=>({a:r.pts[i],b,box:bounds([r.pts[i],b]),i}));
   for(const item of items){
@@ -3201,12 +3235,12 @@ const ttAlignment = (() => {
       if(t!==null){
        const station=r.chain[i]+t*(r.chain[i+1]-r.chain[i]);
        hits.push(station);
-       if(item.pipeline&&!item.area){const len=dist(c,d)||1;r.events.push({d:station,label:item.label,item,pathIndex,direction:[(d[0]-c[0])/len,(d[1]-c[1])/len]});}
+       if(item.pipeline&&!item.area){const len=dist(c,d)||1;r.events.push({d:station,label:item.crossingLabel||item.label,item,pathIndex,direction:[(d[0]-c[0])/len,(d[1]-c[1])/len]});}
       }
      }
     }
    }
-   if(!item.area){if(!item.pipeline)for(const h of hits)r.add(h,item.label,item);continue;}
+   if(!item.area){if(!item.pipeline)for(const h of hits)r.add(h,item.crossingLabel||item.label,item);continue;}
    const cuts=[0,...hits,r.total].sort((a,b)=>a-b).filter((v,i,arr)=>!i||v-arr[i-1]>EPS);
    const intervals=[];
    for(let i=1;i<cuts.length;i++){
@@ -3215,11 +3249,11 @@ const ttAlignment = (() => {
     else intervals.push([a,b]);
    }
    for(const [a,b] of intervals){
-    if(item.pipeline&&!item.owner){r.add((a+b)/2,item.label,item);continue;}
+    if(item.pipeline&&!item.owner){r.add((a+b)/2,item.crossingLabel||item.label,item);continue;}
     if(item.owner)spans.push({a,b,item});
     if(item.road)(item.roadRanges||=[]).push([a,b]);
-    if(a>EPS)r.add(a,item.owner?'PROPERTY LINE':item.label+' · ENTER',item);
-    if(b<r.total-EPS)r.add(b,item.owner?'PROPERTY LINE':item.label+' · EXIT',item);
+    if(a>EPS)r.add(a,item.owner?'PROPERTY LINE':(item.crossingLabel||item.label)+' · ENTER',item);
+    if(b<r.total-EPS)r.add(b,item.owner?'PROPERTY LINE':(item.crossingLabel||item.label)+' · EXIT',item);
    }
   }
   // A mapped road in a parcel gap takes its near/far stations from the facing tract boundaries.
@@ -3251,7 +3285,7 @@ const ttAlignment = (() => {
    }
    previous=next;
   }
-  r.events=pipelineCrossings(r.events.filter(e=>!replace.has(e)));
+  r.events=uniquePropertyCrossings(pipelineCrossings(r.events.filter(e=>!replace.has(e))),spans);
   r.events.sort((a,b)=>a.d-b.d||a.label.localeCompare(b.label));
   const last=new Map();r.events=r.events.filter(e=>{const prev=last.get(e.label);if(!e.item?.pipeline&&prev!==undefined&&Math.abs(e.d-prev)<0.01)return false;last.set(e.label,e.d);return true;});
   return spans.sort((a,b)=>a.a-b.a);
@@ -3492,7 +3526,7 @@ const ttAlignment = (() => {
    const roadName=String(p.ROAD_NAME||p.FULLNAME||p.STREET_NAME||p.ROUTE_ID||name||'').replace(/_/g,' ');
    const alignmentName=!operator&&[p.name,p.Name,p.NAME,p._kmzLayer,p._layer,cat,set.name].some(namedCL);
    const lineColor=mapStroke(visiblePipelines.get(f)||(set.referenceIndex!==undefined?(p._color||'#d2a9ff'):null),'#526a79');
-   const meta={alignmentName,operator,pipeline:isPipeline,pipelineId,pipelineColor,lineColor,road,roadEdge,roadName:/^(edge of road|road edge|edge of pavement|eop|road|roads)$/i.test(roadName)?'':roadName};
+   const meta={crossingLabel:crossingLayerLabel(p,set.name,label,operator),alignmentName,operator,pipeline:isPipeline,pipelineId,pipelineColor,lineColor,road,roadEdge,roadName:/^(edge of road|road edge|edge of pavement|eop|road|roads)$/i.test(roadName)?'':roadName};
 
    if(g.type==='Point'||g.type==='MultiPoint'){if(alignmentName||(!operator&&namedCL(label)))continue;for(const pos of g.type==='Point'?[g.coordinates]:g.coordinates)point(project(pos),label,meta);continue;}
    if(/LineString$/.test(g.type)){
@@ -3518,7 +3552,7 @@ const ttAlignment = (() => {
   }
   const cad=p=>p.e!=null?xy(p,k):project([p.lon,p.lat]);
   if(snapshot.cad.has('cl')&&state.cl.length>1&&source.type!=='cl')add([state.cl.map(cad)],false,'','PROJECT CENTERLINE',{lineColor:mapStroke(snapshot.cad.get('cl'),'#1be7ff')});
-  state.lines.forEach((line,i)=>{if(snapshot.cad.has('cad:'+i)&&(source.type!=='cad'||source.index!==i))add([line.map(cad)],false,'',line.name||'CAD LINE '+(i+1),{lineColor:mapStroke(snapshot.cad.get('cad:'+i),'#77f39b')});});
+  state.lines.forEach((line,i)=>{if(snapshot.cad.has('cad:'+i)&&(source.type!=='cad'||source.index!==i))add([line.map(cad)],false,'',line.name||'CAD LINE '+(i+1),{crossingLabel:crossingLayerLabel({LAYER:line.name||'CAD LINE '+(i+1)},'',''),lineColor:mapStroke(snapshot.cad.get('cad:'+i),'#77f39b')});});
   for(const p of state.points){const label=p.name||p.code||p.desc||'CAD POINT';if(!namedCL(label))point(cad(p),label);}
   return items;
  }

@@ -3430,6 +3430,17 @@ const ttAlignment = (() => {
   const keys=Object.keys(p).filter(key=>p[key]!=null&&String(p[key]).trim());
   return keys.some(key=>/^(owner(?:_?name|_?nm)?|land_?owner|prop_owner)$/i.test(key))&&keys.some(key=>/^(parcel_?id|prop_?id|geo_?id|account_?id|tract_?(?:no|number))$/i.test(key));
  }
+ // One ownership source per export: visible imported KML/KMZ first,
+ // otherwise visible parcels, otherwise a fresh Data Hub parcel-only search.
+ function alignmentOwnershipSource(sets,snapshot){
+  const visibleParcels=new Set(),importedParcels=new Set();
+  for(const set of sets)for(const f of set.features){
+   if(!snapshot.visible.has(f)||!alignmentParcelKind(set,f,true))continue;
+   visibleParcels.add(f);
+   if(!set.gisSource&&(/\.km[zl]$/i.test(set.name)||f.properties?._kmzLayer))importedParcels.add(f);
+  }
+  return importedParcels.size?{mode:'kml',features:importedParcels}:visibleParcels.size?{mode:'visible',features:visibleParcels}:{mode:'hub',features:new Set()};
+ }
  function collect(r,source,sets,k,row,snapshot){
   const visiblePipelines=snapshot.visible;
   const items=[],seen=new Set(),selected=r.pts,extent=bounds(selected);
@@ -3510,7 +3521,9 @@ const ttAlignment = (() => {
   }
   function point(p,label,extra={}){items.push({...extra,point:p,label,box:[p[0]-1,p[1]-1,p[0]+1,p[1]+1]});}
   for(const set of sets)for(const [featureIndex,f] of set.features.entries()){
-   const g=f.geometry,p=f.properties||{};if(!g?.coordinates||!visiblePipelines.has(f))continue;
+   const g=f.geometry,p=f.properties||{};
+   const fallbackParcel=set.hubFallback===true&&snapshot.ownership?.mode==='hub'&&snapshot.ownership.features.has(f)&&/Polygon$/.test(g?.type||'');
+   if(!g?.coordinates||(!visiblePipelines.has(f)&&!fallbackParcel))continue;
    if(typeof turf!=='undefined'&&!overlaps(geoBox,gisFeatureBounds(f)))continue;
    const cat=String(p._category||p._gisCategory||p._kmzLayer||p._layer||set.name||'').replace(/_/g,' ');
    const name=p.FULLNAME||p.ROAD_NAME||p.GNIS_NAME||p.name||p.Name||p.NAME||p.OPERATOR||p.FEATURE||p.DESCRIPTION||'';
@@ -3520,7 +3533,7 @@ const ttAlignment = (() => {
    // Never resurrect hidden/deleted linework from imported collections, libraries,
    // or corridor queries. Ownership polygons also require visible map geometry.
    const visibleOnMap=(set.referenceIndex!==undefined||set.livePreview)&&visiblePipelines.has(f);
-   if((/(?:LineString|Polygon)$/.test(g.type)||isPipeline)&&!visibleOnMap)continue;
+   if((/(?:LineString|Polygon)$/.test(g.type)||isPipeline)&&!visibleOnMap&&!fallbackParcel)continue;
    const pipelineId=String(p.PIPELINE_ID??p.LINE_ID??p.LINEID??p.NPMS_ID??p.PIPE_ID??'').trim().toUpperCase();
    // The imported/project map uses _color; local/company preview overlays use gold.
    const rawColor=(isPipeline?visiblePipelines.get(f):null)||set.previewColor||(p._color||'#d2a9ff');
@@ -3544,11 +3557,13 @@ const ttAlignment = (() => {
     continue;
    }
    if(!/Polygon$/.test(g.type))continue;
-   const parcel=alignmentParcelKind(set,f,visibleOnMap);
-   // Ownership and property crossing stations use only polygons actually visible.
-   if(!visibleOnMap)continue;
+   const parcel=alignmentParcelKind(set,f,visibleOnMap)||fallbackParcel;
+   // No cached/hidden parcel may enter the export. The sole exception is the
+   // freshly fetched, parcel-only Data Hub fallback when no visible parcels exist.
+   if(!visibleOnMap&&!fallbackParcel)continue;
+   if(parcel&&snapshot.ownership&&!snapshot.ownership.features.has(f))continue;
    if(alignmentName&&!parcel)continue;
-   const planOutline=visibleOnMap&&snapshot.outlines.has(f);
+   const planOutline=fallbackParcel||(visibleOnMap&&snapshot.outlines.has(f));
    const owner=parcel?ownershipDetails(f).owner:'';
    for(const poly of g.type==='Polygon'?[g.coordinates]:g.coordinates){
     add(poly.map(ring=>ring.map(project)),true,parcel?owner:'',label,{...meta,planOutline,road:!parcel&&road,parcelKey:parcel?String(p._ownershipKey||ownershipKey(f)):'',tract:p.TRACT_NO||p.TRACT_NUMBER||p.TRACT||p.PROP_ID||p.PARCEL_ID||p.parcel_id||'',parcel});
@@ -3597,7 +3612,8 @@ const ttAlignment = (() => {
   const dx=b[0]-a[0],dy=b[1]-a[1];
   return (dy<0?'S':'N')+' '+surveyDMS(Math.atan2(Math.abs(dx),Math.abs(dy))*180/Math.PI,0)+' '+(dx<0?'W':'E');
  }
- function surveyTables(r,sh,k,occupied){
+ function surveyTables(r,sh,k,occupied,protectedBox=null){
+  const tableScale=.90;
   const {a,b,f}=sh,points=[a,...r.chain.filter(d=>d>a+EPS&&d<b-EPS),b];
   const coordRows=points.map(d=>{const [e,n]=r.at(d),[lat,lon]=toLL({e:e/k,n:n/k});return [r.station(d),n.toFixed(2),e.toFixed(2),surveyDMS(lat),surveyDMS(lon)];});
   const lineRows=[],lineLabels=[];
@@ -3618,14 +3634,15 @@ const ttAlignment = (() => {
   // table is a hard constraint, not a cost that route clearance can outweigh.
   const gap=65;
   function positions(t){
-   const xs=[],ys=[],maxX=5828-t.w,maxY=2940-t.h;
+   const xs=[],ys=[],maxX=5828-t.w*tableScale,maxY=2940-t.h*tableScale;
    for(let x=185;x<=maxX;x+=135)xs.push(x);
    for(let y=1400;y<=maxY;y+=85)ys.push(y);
    if(maxX>=185&&!xs.includes(maxX))xs.push(maxX);
    if(maxY>=1400&&!ys.includes(maxY))ys.push(maxY);
    const options=[];
    for(const x of xs)for(const y of ys){
-    const box=[x,y,x+t.w,y+t.h],margin=[x-55,y-90,x+t.w+55,y+t.h+60];
+    const box=[x,y,x+t.w*tableScale,y+t.h*tableScale],margin=[x-55,y-90,x+t.w*tableScale+55,y+t.h*tableScale+60];
+    if(protectedBox&&rectOverlap([box[0]-15,box[1]-15,box[2]+15,box[3]+15],protectedBox)>0)continue;
     const blocked=occupied.reduce((sum,o)=>sum+rectOverlap(box,o),0),route=samples.filter(p=>p[0]>=margin[0]&&p[0]<=margin[2]&&p[1]>=margin[1]&&p[1]<=margin[3]).length;
     const score=blocked*100+route*1500000+(y-1400)*3+x*.1;
     options.push({x,y,box,score});
@@ -3648,7 +3665,7 @@ const ttAlignment = (() => {
   let html='';
   for(let ti=0;ti<specs.length;ti++){
    const t=specs[ti],{x,y,box}=pair[ti];occupied.push([box[0]-12,box[1]-12,box[2]+12,box[3]+12]);
-   let g='<g transform="translate('+x+' '+y+')"><rect width="'+t.w+'" height="'+t.h+'" fill="#fff" stroke="#18252c" stroke-width="3"/><rect width="'+t.w+'" height="'+(2*h)+'" fill="#c9dfe1"/>';
+   let g='<g transform="translate('+x+' '+y+') scale('+tableScale+')"><rect width="'+t.w+'" height="'+t.h+'" fill="#fff" stroke="#18252c" stroke-width="3"/><rect width="'+t.w+'" height="'+(2*h)+'" fill="#c9dfe1"/>';
    g+=fitted(t.w/2,40,t.title,42,t.w-20,mid+' font-weight="bold"');
    const values=[t.cols,...t.rows];
    for(let i=0;i<values.length;i++){
@@ -3787,9 +3804,9 @@ const ttAlignment = (() => {
   let html='';
   for(const s of picks){
    const anchor=proj(s.p);let best=null,fallback=null;
-   for(const radius of [410,380,350,320,290,260,230]){
+   for(const radius of [300]){
     let candidate=null;
-    for(let x=157+radius+18;x<=5857-radius-18;x+=45)for(let y=1377+radius+18;y<=2997-radius-18;y+=40){
+    for(let x=157+radius+18;x<=5857-radius-18;x+=30)for(let y=1377+radius+18;y<=2997-radius-18;y+=25){
      if(!occupied.every(o=>clearBox(x,y,radius,o)))continue;
      const q=[x,y],length=dist(q,anchor)||1,edge=[x+(anchor[0]-x)*radius/length,y+(anchor[1]-y)*radius/length];
      if(routeEdges.some(([a,b])=>pointSegment(q,a,b)<radius+28))continue;
@@ -3799,10 +3816,10 @@ const ttAlignment = (() => {
      const next={x,y,radius,edge,score,clearLeader,hits};
      if(!candidate||score<candidate.score)candidate=next;
     }
-    if(candidate){if(!fallback||candidate.score+(410-radius)*10<fallback.score+(410-fallback.radius)*10)fallback=candidate;if(candidate.hits===0&&candidate.clearLeader){best=candidate;break;}}
+    if(candidate){fallback=candidate;if(candidate.hits===0&&candidate.clearLeader){best=candidate;break;}}
    }
    best=best||fallback;
-   // Do not conceal annotations or the CL if no safe spot exists.
+   // Keep the same radius on every sheet; never shrink to conceal a collision.
    if(!best)continue;
    const {x,y,radius,edge,clearLeader}=best;
    occupied.push([x-radius,y-radius,x+radius,y+radius]);
@@ -3845,7 +3862,7 @@ const ttAlignment = (() => {
   const local=items.filter(item=>overlaps(item.box,f.box));
   const ranges=spans.filter(s=>s.a<b&&s.b>a);
   const subject=new Set(ranges.map(s=>s.item));
-  const occupied=[[5400,1390,5857,1840],[158,2680,2410,2995],[3650,2940,5840,2995]];
+  const occupied=[[5400,1390,5857,1840],[158,2710,2150,2995],[3650,2940,5840,2995]];
   for(const item of local){
    if(item.planOutline===false)continue;
    if(item.point){geometry.push([proj(item.point)]);const [x,y]=proj(item.point);plan.push('<circle cx="'+x+'" cy="'+y+'" r="7" fill="#334d60"/>');continue;}
@@ -3879,7 +3896,15 @@ const ttAlignment = (() => {
    tick(a,'',true);tick(b,'',true);const p=proj(r.at(a)),q=proj(r.at(b));
    for(const [v,dy,label] of [[p,-106,'BEGIN '+r.station(a)],[q,124,'END '+r.station(b)]]){const x=clamp(v[0],650,5350),y=v[1]+dy,w=label.length*42*.66/2+10;labels.push(txt(x,y,label,42,mid+' '+halo));occupied.push([x-w,y-48,x+w,y+14]);}
   }else{tick(a,(a?'MATCHLINE ':'BEGIN ')+r.station(a),true);tick(b,(b<r.total?'MATCHLINE ':'END ')+r.station(b),true);}
-  const survey=surveyTables(r,sh,k,occupied);
+  const beforeTables=occupied.slice();
+  let survey=surveyTables(r,sh,k,occupied),rowDetail=rowWidthBubble(r,sh,widths,occupied,geometry);
+  if(!rowDetail){
+   const firstBubble=beforeTables.slice(),retry=rowWidthBubble(r,sh,widths,firstBubble,geometry);
+   if(retry){
+    const retrySurvey=surveyTables(r,sh,k,firstBubble,firstBubble.at(-1));
+    occupied.splice(0,occupied.length,...firstBubble);survey=retrySurvey;rowDetail=retry;
+   }
+  }
   for(const l of survey.lineLabels){
    if(l.length<120)continue;
    const p=proj(r.at(l.d));
@@ -3927,7 +3952,7 @@ const ttAlignment = (() => {
   const p=r.at((a+b)/2),ll=toLL({e:p[0]/k,n:p[1]/k}),q=xy(toXY({lat:ll[0]+0.0001,lng:ll[1]}),k);
   const u=proj(p),v=proj(q),angle=Math.atan2(v[0]-u[0],u[1]-v[1])*180/Math.PI;
   const arrow='<g transform="translate(5635 1580)"><circle r="135" fill="white" fill-opacity=".88"/><g transform="rotate('+angle+')"><path d="M0 -100 L36 61 L0 37 L-36 61 Z" fill="white" stroke="#19262d" stroke-width="5"/><path d="M0 -100 L0 37 L-36 61 Z" fill="#19262d"/></g>'+txt(0,177,'TRUE NORTH',42,mid+' '+halo+' font-weight="bold"')+'</g>';
-  const contractor='<g transform="translate(168 2680)"><rect width="2240" height="306" fill="white" fill-opacity=".92"/>'+txt(1120,45,'NOTICE TO CONTRACTOR',40,mid+' font-weight="bold"')+[
+  const contractor='<g transform="translate(168 2716.72) scale(.88)"><rect width="2240" height="306" fill="white" fill-opacity=".92"/>'+txt(1120,45,'NOTICE TO CONTRACTOR',40,mid+' font-weight="bold"')+[
    'THE LOCATION OF ALL UNDERGROUND FACILITIES AS SHOWN, ARE BASED ON',
    'INFORMATION PROVIDED BY OTHERS AND ARE APPROXIMATE ONLY. IF THE ACTUAL',
    'LOCATION OF ANY OF THE UNDERGROUND FACILITIES SHOWN ARE CRITICAL TO THE',
@@ -3936,7 +3961,6 @@ const ttAlignment = (() => {
    'THE FACILITIES.'
   ].map((t,i)=>fitted(1120,85+39*i,t,36,2200,mid)).join('')+'</g>';
   const credit=sh.aerial?'<g><rect x="3650" y="2940" width="2190" height="54" fill="white" fill-opacity=".9"/>'+txt(5825,2979,'Imagery: Esri World Imagery and contributors',36,'text-anchor="end"')+'</g>':'';
-  const rowDetail=rowWidthBubble(r,sh,widths,occupied,geometry);
   return '<g clip-path="url(#planWindow)">'+plan.join('')+txt(3010,2880,'PRELIMINARY',118,mid+' fill="'+red+'" fill-opacity=".27" font-weight="900" letter-spacing="6"')+contractor+labels.join('')+arrow+credit+survey.html+rowDetail+'</g>';
  }
  // Workspace intervals use the same sheet-local detection as the bubble.
@@ -4373,7 +4397,7 @@ const ttAlignment = (() => {
    const overlay=state.stationingOverlay,same=sourceMatch(source,overlay?.source);
    const project=state.projectName,crs=state.crs,identity=state.reference,eqs=structuredClone(state.stationEquations||[]);
    const options='<label for="alignStart">Beginning station</label><input id="alignStart" value="'+formatStation(same?overlay.start:0,2)+'">'+(eqs.length?'<label><input id="alignEq" type="checkbox" style="width:auto" '+(same?'checked':'')+'> Apply project station equations ('+eqs.length+')</label>':'');
-   openModal('Preliminary alignment sheets','<p><b>'+esc(source.name||'Selected line')+'</b></p>'+options+'<label for="alignAFE">AFE number (optional)</label><input id="alignAFE" maxlength="30" placeholder="Enter project AFE number">'+pipeMaterialEditor()+'<label for="alignPermWidth">Permanent ROW total width (ft)</label><input type="number" min="0.01" step="any" id="alignPermWidth" value="50"><label for="alignTempWidth">Additional temporary ROW width (one side, ft)</label><input type="number" min="0" step="any" id="alignTempWidth" value="25"><p class="note">One ROW detail per sheet at the midpoint. Dimensions are user-defined only, not measured from the map. Permanent width is total (50 ft = 25 ft each side); temporary width is additional on one side only (50 ft permanent + 25 ft temporary = 75 ft total ROW). The detail is not to scale and does not add or alter map geometry. The workspace band uses the entered widths and follows TEMP station intervals on each rotated plan view, including side changes within a sheet. ATWS boxes stay in the plan view only; short isolated automatic reversals under 100 ft may be omitted to avoid mistaking ATWS fragments for TEMP. If no TEMP boundary is picked, visible parallel design lines near the entered outer ROW offset are checked automatically. Unmatched limits are left unhatched and flagged for review. The single bubble uses the side at the sheet midpoint when verified.</p><label><input type="checkbox" id="alignAerial" checked> Include aerial imagery in plan view</label><p class="note">'+types.map((t,i)=>t.name+': '+groups[i].length).join(' · ')+'</p><p class="note">24 × 36 in template · Larger labels for 11 × 17 reduced prints · Print buttons for both sizes · Up to 5,280 ft per sheet. The plan view includes coordinate and line bearing/distance tables (grid feet and WGS84). Dense vertex or tract sections may be shortened to fit. Tracts are numbered in route order; displayed feet and rods are the crossed length on each sheet. All linework and landowner polygons use only features currently displayed on the map when Generate is pressed. Hidden or unloaded landowners are excluded from tract bands, plan view and property crossings. VISIBLE MAP ONLY · v3. No background GIS searches, cached hidden parcels, or unchecked library datasets are used. Property-line labels within 2 feet of one another are consolidated. Road crossings between tracts use the two facing tract edges for edge-of-road stations. Point features within 1 ft of the route also appear in the band. Pipeline crossing edges within 10 ft with matching operator and parallel geometry are combined at their midpoint (different pipeline IDs stay separate).</p><div class="note" role="status" id="alignProgress"></div>',async()=>{
+   openModal('Preliminary alignment sheets','<p><b>'+esc(source.name||'Selected line')+'</b></p>'+options+'<label for="alignAFE">AFE number (optional)</label><input id="alignAFE" maxlength="30" placeholder="Enter project AFE number">'+pipeMaterialEditor()+'<label for="alignPermWidth">Permanent ROW total width (ft)</label><input type="number" min="0.01" step="any" id="alignPermWidth" value="50"><label for="alignTempWidth">Additional temporary ROW width (one side, ft)</label><input type="number" min="0" step="any" id="alignTempWidth" value="25"><p class="note">One ROW detail per sheet at the midpoint. Dimensions are user-defined only, not measured from the map. Permanent width is total (50 ft = 25 ft each side); temporary width is additional on one side only (50 ft permanent + 25 ft temporary = 75 ft total ROW). The detail is not to scale and does not add or alter map geometry. The workspace band uses the entered widths and follows TEMP station intervals on each rotated plan view, including side changes within a sheet. ATWS boxes stay in the plan view only; short isolated automatic reversals under 100 ft may be omitted to avoid mistaking ATWS fragments for TEMP. If no TEMP boundary is picked, visible parallel design lines near the entered outer ROW offset are checked automatically. Unmatched limits are left unhatched and flagged for review. The single bubble uses the side at the sheet midpoint when verified.</p><label><input type="checkbox" id="alignAerial" checked> Include aerial imagery in plan view</label><p class="note">'+types.map((t,i)=>t.name+': '+groups[i].length).join(' · ')+'</p><p class="note">24 × 36 in template · Larger labels for 11 × 17 reduced prints · Print buttons for both sizes · Up to 5,280 ft per sheet. The plan view includes coordinate and line bearing/distance tables (grid feet and WGS84). Dense vertex or tract sections may be shortened to fit. Tracts are numbered in route order; displayed feet and rods are the crossed length on each sheet. Visible landowner KML/KMZ takes priority for all ownership and property crossings; otherwise use visible parcel polygons. Only if neither is visible, and Search Cloudflare FlatGeobuf GIS is enabled, perform a fresh Data Hub land_parcels search for this route. Never combine KML/KMZ with GIS ownership; hidden cached parcels are excluded. Other linework remains visible-map only. OWNERSHIP FALLBACK · v4. Property-line labels within 2 feet of one another are consolidated. Road crossings between tracts use the two facing tract edges for edge-of-road stations. Point features within 1 ft of the route also appear in the band. Pipeline crossing edges within 10 ft with matching operator and parallel geometry are combined at their midpoint (different pipeline IDs stay separate).</p><div class="note" role="status" id="alignProgress"></div>',async()=>{
     const btn=$('modalOK'),progress=$('alignProgress');
     if(btn.disabled)return;
     const currentJob=++job;const valid=()=>allowed()&&currentJob===job&&chosen.id===window.ttEnterpriseCurrentProjectId?.()&&project===state.projectName&&crs===state.crs&&identity===state.reference&&progress.isConnected&&$('modalbg').classList.contains('show');
@@ -4392,9 +4416,26 @@ const ttAlignment = (() => {
      if(!pickedVisible(source,source.feature,mapSnapshot))throw Error('The selected CL is no longer visible on the map. Turn it back on or repick a visible centerline.');
      // Preserve reference/feature indices for CL exclusion; collect() requires
      // every input feature to be in the actual rendered-map snapshot.
-     const sets=state.reference.map((g,referenceIndex)=>({referenceIndex,name:g._sourceName||g.name||'',parcels:g._ownershipSearch,features:g.features||(g.type==='Feature'?[g]:[])}));
+     const sets=state.reference.map((g,referenceIndex)=>({referenceIndex,name:g._sourceName||g.name||'',parcels:g._ownershipSearch,gisSource:!!(g._terraGISSearch||g._ownershipSearch),features:g.features||(g.type==='Feature'?[g]:[])}));
      sets.push(...mapSnapshot.previews);
-     let sourceNote='Visible map only · v3',partial=false;
+     const ownership=mapSnapshot.ownership=alignmentOwnershipSource(sets,mapSnapshot);
+     let sourceNote=ownership.mode==='kml'?'Ownership: visible KML/KMZ only':ownership.mode==='visible'?'Ownership: visible map parcels':'Ownership: no visible parcels',partial=false;
+     if(ownership.mode==='hub'&&$('pythonGISEnabled')?.checked){
+      phase='gis';progress.textContent='No visible landowners · searching Data Hub parcels only…';
+      const shape=turf.lineString(pts.map(p=>{const [lat,lon]=toLL(p);return [lon,lat];}));
+      const fetched=[];
+      try{
+       const meta=await window.terraTracePythonGIS.query(shape,1100,(f,cat,origin)=>{
+        if(!valid()||!/Polygon$/.test(f?.geometry?.type||''))return;
+        const copy={...f,properties:{...f.properties,_ownershipParcel:true,_category:'land_parcels',_source:f.properties?._source||origin}};
+        fetched.push(copy);
+       },m=>{if(valid())progress.textContent=m;},100000,['land_parcels']);
+       if(!valid())return;
+       partial=!meta.complete;sourceNote='Ownership: fresh GIS Data Hub parcels (no visible landowners)';
+       ownership.features=new Set(fetched);
+       sets.push({name:'land_parcels',parcels:true,hubFallback:true,features:fetched});
+      }catch(e){if(!valid())return;throw Error('Data Hub landowner fallback failed: '+e.message+' · Load a landowner KML/KMZ or turn off Search Cloudflare FlatGeobuf GIS to generate without ownership.');}
+     }
      if(!valid())return;
      phase='geometry';progress.textContent='Calculating stations, parcel limits and crossings…';await new Promise(resolve=>setTimeout(resolve,0));if(!valid())return;
      const row=groups.flatMap((g,type)=>g.filter(o=>pickedVisible(o.source,o.feature,mapSnapshot)&&(!o.feature?.geometry||!/Polygon$/.test(o.feature.geometry.type)||mapSnapshot.outlines.has(o.feature))).map(o=>{const paths=o.paths.map(p=>p.map(q=>xy(q,k)));return {type,paths,name:[o.name,o.feature?.properties?.name,o.feature?.properties?.Name,o.feature?.properties?._kmzLayer,o.feature?.properties?._layer].filter(Boolean).join(' · '),color:mapStroke(mapSnapshot.visible.get(o.feature)||mapSnapshot.cad.get(o.source?.type==='cad'?'cad:'+o.source.index:o.source?.type)||o.feature?.properties?._color||o.color,types[type].color),box:bounds(paths.flat())};}));
@@ -4406,7 +4447,7 @@ const ttAlignment = (() => {
      const pages=sheets(r,tractGroups),widths={nominal:{perm,temp},row,items};
      phase='aerial';if(aerial){const cache=new Map();for(let i=0;i<pages.length;i++){if(!valid())return;const sh=pages[i],key=sh.a+':'+sh.b;const label='Sheet '+(i+1)+' of '+pages.length;progress.textContent=label+' · loading aerial imagery…';if(!cache.has(key)){try{cache.set(key,await aerialFor(sh,k,valid,msg=>{if(valid())progress.textContent=label+msg;}));}catch(e){if(!valid())return;throw Error('Aerial imagery unavailable on sheet '+(i+1)+' after tile retries. '+e.message+' Your selected lines are retained. Click Generate to retry, or uncheck Include aerial imagery to export without it.');}}sh.aerial=cache.get(key);}}
      if(!valid())return;
-     sourceNote+=(partial?' · PARTIAL GIS COVERAGE':'')+' · Linework and polygon outlines: displayed map only';
+     sourceNote+=(partial?' · PARTIAL GIS COVERAGE':'')+' · Other linework: displayed map only';
      if(!spans.length)sourceNote+=' · No intersecting ownership data';
      if(materialResult.skippedRoad)sourceNote+=' · REVIEW: '+materialResult.skippedRoad+' road-only color run(s) without mapped road crossing; default/other pipe used';
      const html=documentHtml(r,items,spans,k,source.name||'Selected alignment',sourceNote,pages,row,widths,tractGroups,afe);

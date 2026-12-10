@@ -3614,17 +3614,40 @@ const ttAlignment = (() => {
   // arrow, and notice. Reserve tables before placing ownership text.
   const samples=[];for(let d=a;d<b;d+=20)samples.push(f.map(r.at(d)));samples.push(f.map(r.at(b)));
   const rectOverlap=(p,q)=>Math.max(0,Math.min(p[2],q[2])-Math.max(p[0],q[0]))*Math.max(0,Math.min(p[3],q[3])-Math.max(p[1],q[1]));
-  let html='';
-  for(const t of specs){
-   let best=null;
-   for(let x=185;x+t.w<=5828;x+=135)for(let y=1400;y+t.h<=2940;y+=85){
+  // Place the coordinate and line tables as a pair. Collision with another
+  // table is a hard constraint, not a cost that route clearance can outweigh.
+  const gap=65;
+  function positions(t){
+   const xs=[],ys=[],maxX=5828-t.w,maxY=2940-t.h;
+   for(let x=185;x<=maxX;x+=135)xs.push(x);
+   for(let y=1400;y<=maxY;y+=85)ys.push(y);
+   if(maxX>=185&&!xs.includes(maxX))xs.push(maxX);
+   if(maxY>=1400&&!ys.includes(maxY))ys.push(maxY);
+   const options=[];
+   for(const x of xs)for(const y of ys){
     const box=[x,y,x+t.w,y+t.h],margin=[x-55,y-90,x+t.w+55,y+t.h+60];
     const blocked=occupied.reduce((sum,o)=>sum+rectOverlap(box,o),0),route=samples.filter(p=>p[0]>=margin[0]&&p[0]<=margin[2]&&p[1]>=margin[1]&&p[1]<=margin[3]).length;
     const score=blocked*100+route*1500000+(y-1400)*3+x*.1;
-    if(!best||score<best.score)best={x,y,box,score};
+    options.push({x,y,box,score});
    }
-   if(!best)continue;
-   const {x,y,box}=best;occupied.push(box);
+   return options.sort((p,q)=>p.score-q.score);
+  }
+  const separated=(p,q)=>p[2]+gap<=q[0]||q[2]+gap<=p[0]||p[3]+gap<=q[1]||q[3]+gap<=p[1];
+  const coords=positions(specs[0]),lines=positions(specs[1]);
+  let pair=null,bestScore=Infinity;
+  for(const p of coords){
+   if(!lines.length||p.score+lines[0].score>=bestScore)break;
+   for(const q of lines){
+    const score=p.score+q.score;if(score>=bestScore)break;
+    if(separated(p.box,q.box)){pair=[p,q];bestScore=score;break;}
+   }
+  }
+  // The existing per-sheet vertex cap keeps both tables small enough to fit
+  // side by side. Never emit a drawing with overlapping or omitted tables.
+  if(!pair)throw new Error('Survey tables cannot fit on this sheet without overlap. Shorten the alignment sheet.');
+  let html='';
+  for(let ti=0;ti<specs.length;ti++){
+   const t=specs[ti],{x,y,box}=pair[ti];occupied.push([box[0]-12,box[1]-12,box[2]+12,box[3]+12]);
    let g='<g transform="translate('+x+' '+y+')"><rect width="'+t.w+'" height="'+t.h+'" fill="#fff" stroke="#18252c" stroke-width="3"/><rect width="'+t.w+'" height="'+(2*h)+'" fill="#c9dfe1"/>';
    g+=fitted(t.w/2,40,t.title,42,t.w-20,mid+' font-weight="bold"');
    const values=[t.cols,...t.rows];

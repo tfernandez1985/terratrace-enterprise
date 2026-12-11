@@ -4590,6 +4590,31 @@ const ttAlignment = (() => {
  }
  // Keep chosen map strokes readable on reduced sheets without enlarging glyphs.
  function alignmentLineWeight(style,fallback){return style?.explicitSize?clamp(Number(style.size)*2.4,2,12):fallback;}
+ // Emphasize accepted pipe-material intervals on the selected CL only.
+ // Source linework is never redrawn here; the route supplies exact endpoints and bends.
+ function drawPipeChangePlan(r,sh,widths){
+  const materials=r.pipeMaterials,rules=materials?.schedule?.rules||[];
+  const runs=materials?.colorRuns||materials?.runs||[];
+  if(!runs.length||!rules.length)return '';
+  const baseWidth=alignmentLineWeight(widths?.clStyle,7);
+  const weight=Math.max(14,Math.min(24,baseWidth*2));
+  const halos=[],edges=[],lines=[];
+  for(const run of runs){
+   if(!Number.isInteger(run.rule)||run.rule<0||!rules[run.rule])continue;
+   const a=Math.max(sh.a,run.a),b=Math.min(sh.b,run.b);
+   if(!Number.isFinite(a)||!Number.isFinite(b)||b-a<=EPS)continue;
+   const color=mapStroke(rules[run.rule].color,null);if(!color)continue;
+   const d=path(r.part(a,b).map(sh.f.map));
+   const shape='d="'+d+'" fill="none" stroke-linecap="butt" stroke-linejoin="round"';
+   // Draw the casing for every run first so adjoining colors retain their common limit.
+   halos.push('<path class="tt-pipe-change-halo" '+shape+' stroke="#ffffff" stroke-width="'+(weight+6)+'"/>');
+   const rgb=pipeRGB(color),bright=rgb&&(.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]>180);
+   if(bright)edges.push('<path class="tt-pipe-change-edge" '+shape+' stroke="#34434b" stroke-width="'+(weight+3)+'"/>');
+   lines.push('<path class="tt-pipe-change-line" data-pipe-rule="'+run.rule+'" data-start-distance="'+a+'" data-end-distance="'+b+'" '+shape+' stroke="'+esc(color)+'" stroke-width="'+weight+'"/>');
+  }
+  return lines.length?'<g class="tt-pipe-changes" aria-label="Pipe material sections" pointer-events="none">'+halos.join('')+edges.join('')+lines.join('')+'</g>':'';
+ }
+
  function drawPlan(r,sh,items,spans,k,row,widths){
   const {a,b,f}=sh,proj=f.map,plan=[],labels=[],geometry=[],noticeExtras=[];
   if(sh.aerial)plan.push('<image x="157" y="1377" width="5700" height="1620" preserveAspectRatio="none" opacity="1" href="'+sh.aerial+'"/>');
@@ -4620,6 +4645,7 @@ const ttAlignment = (() => {
   for(const o of row){if(!overlaps(o.box,f.box))continue;const t=types[o.type],color=mapStroke(o.color,t.color),dash=t.dash?' stroke-dasharray="'+t.dash+'"':'';for(const pts of o.paths){const projected=pts.map(proj);geometry.push(projected);if(o.lineStyle?.managed){plan.push(TTSurveyLineTypes.svg(projected,{type:o.lineStyle.type,color:mapStroke(o.lineStyle.color,color),weight:5.5,strokeWidth:alignmentLineWeight(o.lineStyle,5.5),scale:4.6,bounds:[157,1377,5857,2997],halo:true}));}else{const d=path(projected);plan.push('<path d="'+d+'" fill="none" stroke="white" stroke-width="10"'+dash+'/><path d="'+d+'" fill="none" stroke="'+esc(color)+'" stroke-width="5.5"'+dash+'/>');}}}
   if(widths.clStyle?.managed){plan.push(TTSurveyLineTypes.svg(f.pts.map(proj),{type:widths.clStyle.type,color:mapStroke(widths.clStyle.color,widths.clColor||red),weight:7,strokeWidth:alignmentLineWeight(widths.clStyle,7),scale:4.6,bounds:[157,1377,5857,2997],halo:true}));}
   else plan.push('<path d="'+path(f.pts.map(proj))+'" fill="none" stroke="white" stroke-width="14"/><path d="'+path(f.pts.map(proj))+'" fill="none" stroke="'+red+'" stroke-width="7" stroke-linejoin="round"/>');
+  plan.push(drawPipeChangePlan(r,sh,widths));
   function tick(d,label,end){
    const p=proj(r.at(d)),v=proj(r.at(Math.min(r.total,d+1))),u=proj(r.at(Math.max(0,d-1))),den=dist(u,v)||1;
    let nx=(v[1]-u[1])/den,ny=(u[0]-v[0])/den;if(ny>0){nx=-nx;ny=-ny;}
@@ -5004,16 +5030,19 @@ const ttAlignment = (() => {
   }
   let skippedRoad=0;const eligible=runs.filter(v=>{if(!schedule.rules[v.rule].roadOnly)return true;const ok=roadStations.some(d=>d>=v.a-EPS&&d<=v.b+EPS);if(!ok)skippedRoad++;return ok;});
   const cuts=[0,r.total,...eligible.flatMap(v=>[v.a,v.b])].sort((a,b)=>a-b).filter((d,i,a)=>!i||d-a[i-1]>EPS);if(cuts.at(-1)<r.total)cuts.push(r.total);
-  const out=[];for(let i=1;i<cuts.length;i++){
+  const out=[],rawColorRuns=[];for(let i=1;i<cuts.length;i++){
    const a=cuts[i-1],b=cuts[i],m=(a+b)/2,all=eligible.filter(v=>m>=v.a&&m<=v.b),overlay=all.filter(v=>!v.base),active=overlay.length?overlay:all;
    // An overlay overrides the base CL. A more specific interval overrides a
    // longer background overlay; equal-length conflicting material rules require review.
    active.sort((x,y)=>(x.b-x.a)-(y.b-y.a)||x.rule-y.rule);const best=active[0];
    if(best&&active.some(v=>v.rule!==best.rule&&Math.abs((v.b-v.a)-(best.b-best.a))<=EPS&&schedule.rules[v.rule].description!==schedule.rules[best.rule].description))throw Error('Conflicting pipe colors overlap at STA '+r.station(m)+'. Hide the duplicate CL color or correct its material.');
    const rule=best?.rule??-1,description=rule<0?schedule.fallback:schedule.rules[rule].description,last=out.at(-1);
+   const colorLast=rawColorRuns.at(-1);
+   if(colorLast&&colorLast.rule===rule&&colorLast.description===description&&Math.abs(colorLast.b-a)<=EPS)colorLast.b=b;else rawColorRuns.push({a,b,rule,description});
    if(last&&last.description===description)last.b=b;else out.push({a,b,rule,description});
   }
-  return {runs:cleanPipeSeams(out),skippedRoad};
+  const cleaned=cleanPipeSeams(out);
+  return {runs:cleaned,colorRuns:pipeColorRuns(cleaned,rawColorRuns),skippedRoad};
  }
  // Sub-tenth-foot slivers at projected color joins are digitizing seams,
  // not separate pipe sections. Keep footage continuous and do not double-label.
@@ -5026,6 +5055,30 @@ const ttAlignment = (() => {
    else{const d=(v.a+v.b)/2;prev.b=d;next.a=d;out.splice(i,1);i=Math.max(1,i-1);}
   }
   return out;
+ }
+ // Preserve same-description color boundaries while respecting the existing
+ // sub-tenth-foot material seam normalization. These runs affect drawing only.
+ function pipeColorRuns(runs,raw){
+  const result=[];let cursor=0;
+  const add=(a,b,rule,description)=>{
+   if(!(b>a))return;const last=result.at(-1);
+   if(last&&last.rule===rule&&last.description===description&&Math.abs(last.b-a)<=EPS)last.b=b;
+   else result.push({a,b,rule,description});
+  };
+  for(const run of runs){
+   while(cursor<raw.length&&raw[cursor].b<=run.a)cursor++;
+   let pos=run.a,i=cursor;
+   while(pos<run.b){
+    while(i<raw.length&&raw[i].b<=pos)i++;
+    const color=raw[i];
+    if(!color||color.a>=run.b){add(pos,run.b,run.rule,run.description);break;}
+    if(color.a>pos){const end=Math.min(run.b,color.a);add(pos,end,run.rule,run.description);pos=end;continue;}
+    const end=Math.min(run.b,color.b),rule=color.description===run.description?color.rule:run.rule;
+    add(pos,end,rule,run.description);pos=end;
+   }
+   cursor=i;
+  }
+  return result;
  }
  function setPipeChangeEvents(r,runs){
   // Material runs are the sole source of PIPE CHANGE labels. Imported

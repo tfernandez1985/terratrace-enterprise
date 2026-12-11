@@ -230,6 +230,9 @@ body:has(#drawer.open) .leaflet-bottom.leaflet-left .tt-location-control{margin-
 #ttLayerManagerPanel .ttlm-preview{margin:12px 0 5px;padding:3px;background:#f4f7fa;border:1px solid #a4b8c6;border-radius:7px;overflow:hidden}
 #ttLayerManagerPanel .ttlm-preview svg{display:block;width:100%;height:58px}
 #ttLayerManagerPanel .ttlm-caption{margin-bottom:14px}
+#ttLayerManagerPanel .ttlm-size{display:grid;grid-template-columns:minmax(0,1fr) 82px;gap:10px;align-items:center}
+#ttLayerManagerPanel .ttlm-size input[type=range]{width:100%;min-width:0;height:40px;margin:0;padding:0;accent-color:#56d9ef;cursor:pointer}
+#ttLayerManagerPanel .ttlm-size input[type=number]{width:100%;min-width:0;height:40px;margin:0;text-align:center;font-size:14px}
 #ttLayerManagerPanel .ttlm-color{display:flex;gap:8px;align-items:center}
 #ttLayerManagerPanel .ttlm-color input[type=color]{width:60px;height:42px;flex:0 0 60px;padding:4px;cursor:pointer}
 #ttLayerManagerPanel .ttlm-color input[type=text]{width:0;flex:1;min-width:0;font-family:ui-monospace,monospace;letter-spacing:.06em}
@@ -276,7 +279,7 @@ body:has(#drawer.open) .leaflet-bottom.leaflet-left .tt-location-control{margin-
  </div>
 <div id="ttLocalGISList" style="margin:8px 0;font-size:11px"></div><div id="ttLocalGISPreviewStatus" class="note" role="status" style="margin:4px 0 10px"></div><button class="btn" id="loadCL" style="display:none">Import ordered CL CSV</button><button class="btn" id="loadProject">Open saved project JSON</button><button class="btn" id="saveProject">Save project JSON</button><label>Public or signed GeoJSON URL (optional)</label><input id="geoUrl" placeholder="https://.../project.geojson"><button class="btn" id="fetchGeo">Load URL layer</button><div class="note">Import local GIS files using the iPad Files picker, or a CORS-enabled GeoJSON URL. Large SHP/GDB/GPKG may need a server-side tile service.</div><h2>GIS DATA HUB / CORRIDOR</h2><div id="pythonGISPanel" style="background:#0a111b;border:1px solid #365367;border-radius:8px;padding:10px;margin:6px 0 14px"><div style="color:#46dbef;font-weight:750;letter-spacing:1px">☁ SHARED GIS DATA HUB · INDEXED FLATGEOBUF</div><div class="note" style="margin:5px 0">Search indexed FlatGeobuf files in Cloudflare R2 by GIS category and your selected corridor. No manual file selection or local GIS database required.</div><label style="display:none">GIS URL (server-managed)</label><input style="display:none" id="pythonGISURL" value="" spellcheck="false" autocomplete="off"><label style="display:none">GIS token (server-managed)</label><input style="display:none" id="pythonGISToken" type="password" placeholder="Enter the GIS Worker viewer/admin token" autocomplete="off" spellcheck="false"><div class="note">GIS is shared read-only across signed-in companies. The GIS source token stays inside your Enterprise Cloudflare Worker.</div><div class="flex"><button class="btn primary" id="pythonGISConnect" type="button">↻ LOAD SHARED GIS CATEGORIES</button></div><div class="note" id="pythonGISStatus">Connect GIS to load the available R2 FlatGeobuf categories.</div><div class="note" id="pythonGISSearchDetail" style="display:none;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px;border-top:1px solid #284254;padding-top:8px"></div><div id="pythonGISCategories"></div><label><input id="pythonGISEnabled" type="checkbox" checked> Search Cloudflare FlatGeobuf GIS</label><div class="note">Select categories, then tap one KMZ/CAD alignment or one area center. Search uses the entire selected line or circular area at your radius.</div></div><button class="btn primary" id="gisLibrary" style="display:none">＋ Load GIS files from iPad</button><label>Buffer radius (feet, on all sides)</label><input type="number" id="gisRadius" value="1000" min="1" step="any"><button class="btn mode" data-mode="gisPickLine">⌁ Pick Line → Buffer</button><button class="btn mode" data-mode="gisPickArea" style="display:none!important" aria-hidden="true" tabindex="-1">▧ Pick Area → Buffer</button><div class="note">Pick Line: tap any part of a project KMZ / CAD line to select its entire alignment. Pick Area: tap one location to search a circular area using the buffer radius. Select categories and search.</div><div style="display:none" id="gisCategoryList" class="note"></div><div style="display:none" id="gisDatasetList" class="note">No additional source files loaded.</div><button class="btn primary" id="gisExtract">SEARCH CHECKED GIS IN BUFFER</button><div id="gisLoadedCategories" style="margin:10px 0;padding:10px;background:#0c151b;border:1px solid #365367;border-radius:8px"><div style="color:#56d9ef;font-weight:750;letter-spacing:1px">LOADED GIS LAYERS</div><div class="note">Show, hide, or remove GIS results by category. This affects this project only, not your Cloudflare R2 source files.</div><div id="gisLoadedCategoryRows" class="note" style="margin-top:8px">No GIS search results loaded.</div></div><button class="btn" style="display:none" id="gisClearLibrary">Clear loaded GIS library</button><button class="btn" style="display:none" id="gisClearPackages">Remove registered regional ZIPs</button><h2>KMZ CENTERLINE / PI EXPORT</h2><button class="btn primary mode" data-mode="exportKmzCL">⌁ PICK KMZ-KML LINE</button><button class="btn" id="exportSelectedKmzCL">Export Selected KMZ CL CSV</button><button class="btn primary" id="exportCADPointsCSV">⌖ EXPORT CAD POINTS / VERTICES CSV</button><div class="note">Choose CAD Points to export all standalone CAD points, or Vertices and tap a CAD / CL / imported KMZ line to export every vertex on that line.</div><button class="btn primary" id="kmzBendSummary">⌁ BENDS — Calculate Bend Counts</button><div class="note">Select a KMZ centerline first. Counts bends by rounded-up angle: 0–30°, 31–45°, and 46–90°.</div><label>Starting station (feet)</label><input id="kmzCLStart" type="number" value="0" step="0.01"><div class="note" id="kmzCLInfo">Tap Export CL, then tap near the end you want as BEGIN. PI markers appear on the selected line only. Export includes coordinates, station, bearings, and bend angles.</div><h2>HDD / BORE DESIGN</h2><button class="btn primary" id="openHddCalculator" type="button">⌁ CALC HDD'S — Open HDD Calculator</button><div class="note">Opens the full HDD creek / ROW calculator without leaving your TerraTrace map.</div><h2>CAD</h2><label><input type="checkbox" id="showVertices"> Show Vertices (CL / CAD / KMZ)</label><button class="btn mode tt-cad-mode" data-mode="select">↖ Select / Drag CAD + KMZ Vertices</button><button class="btn mode tt-cad-mode" data-mode="delete">⌫ Delete Point / Line / Pin / Vertex</button><button class="btn mode tt-cad-mode" data-mode="addVertex">⊕ CALC: Insert Vertex on CL</button><button class="btn mode tt-cad-mode" data-mode="editLine">✎ Edit Polyline / Insert Vertex</button><button class="btn mode tt-cad-mode" data-mode="point">⊙ Drop CAD Point</button><button class="btn" id="keyinPoint">⌖ Key In Northing / Easting</button><button class="btn mode tt-cad-mode" data-mode="circle">◯ Draw Circle (center + radius)</button><button class="btn mode tt-cad-mode" data-mode="copyObject">⧉ Copy Whole Object</button><button class="btn mode tt-cad-mode" data-mode="moveObject">✥ Move Whole Object — Hold Vertex & Drag</button><button class="btn mode tt-cad-mode" data-mode="mirrorObject">⇋ Mirror Whole Object</button><label><input type="checkbox" id="snapEnabled" checked> Snap dragged vertices to nearest line / vertex</label><label>Snap tolerance (screen pixels)</label><input type="number" id="snapTolerance" value="16" min="2" max="60"><button class="btn mode tt-cad-mode" data-mode="photo">▣ Drop Photo Pin</button><button class="btn mode tt-cad-mode" data-mode="draw">⌁ Draw Polyline (Live Preview)</button><button class="btn mode tt-cad-mode" data-mode="offset">⇆ Offset Segment (CAD / KMZ)</button><label>Offset distance (project units)</label><input id="offsetDistance" type="number" min="0" step="any" value="25"><button class="btn mode tt-cad-mode" data-mode="trim">✂ Trim Line</button><button class="btn mode tt-cad-mode" data-mode="intersectLines">⌁ Intersect Lines — Auto Trim</button><button class="btn" id="finishIntersectLines">Finish Intersect Lines</button><button class="btn" id="finishLine">Finish Polyline</button><button class="btn mode tt-cad-mode" data-mode="inverse">↔ Inverse (Snap to PI / Vertex)</button><button class="btn" id="undo">↶ Undo last edit</button><button class="btn" id="resetCL">Restore original imported CL</button><h2>STATIONING</h2><label><input type="checkbox" id="showStationing" checked> Show Stationing</label><button class="btn mode tt-cad-mode" data-mode="stationPick">⌁ Pick CL for Stationing</button><label>Starting station</label><input id="stationingStart" value="0+00" placeholder="0+00"><div class="note" id="stationingInfo">Pick a centerline, then Set Stationing. Labels appear every 200 ft and at each PI. Station equations are applied.</div><div class="flex"><button class="btn primary" id="setStationing">Set Stationing</button><button class="btn" id="redoStationing">Redo Stationing</button></div><button class="btn" id="addEquation">＋ Add Station Equation</button><button class="btn" id="manageEquations">Manage Station Equations</button><div class="note">Enter BACK and AHEAD stations (e.g. 12+50 and 15+00). No map selection required. The BACK station locates the equation along the edited centerline; AHEAD sets downstream stationing.</div><h2>ANNOTATIONS</h2><button class="btn mode tt-cad-mode" data-mode="annotation">➤ Arrow Annotation / Text</button><button class="btn mode tt-cad-mode" data-mode="dimension">↔ Dimension — Pick 2 Points, Drag to Place</button><h2>LAYER MANAGER</h2>
 <div id="ttLayerManagerPanel">
- <p class="note">Choose a layer to change its color and line type. Fence, overhead and underground layer names automatically use the alignment legend.</p>
+ <p class="note">Choose a layer to change its color, line type and line size. KML/KMZ lines start at a thin 1.5 px. Fence, overhead and underground layer names automatically use the alignment legend.</p>
  <label for="ttLayerSearch">Find a layer</label>
  <input id="ttLayerSearch" type="search" placeholder="Fence, overhead, ROW…" autocomplete="off">
  <div class="ttlm-toolbar"><span class="note" id="ttLayerCount">0 layers</span><button class="btn" id="ttLayerRefresh" type="button">Refresh</button></div>
@@ -287,6 +290,9 @@ body:has(#drawer.open) .leaflet-bottom.leaflet-left .tt-location-control{margin-
   <p class="note" id="ttLayerSource"></p><p class="note ttlm-path" id="ttLayerPath"></p>
   <label for="ttLayerType">Line type</label>
   <select id="ttLayerType"><option id="ttLayerTypeAuto" value="auto">Auto · Continuous</option></select>
+  <label for="ttLayerSize">Line size (px)</label>
+  <div class="ttlm-size"><input id="ttLayerSizeSlider" type="range" min="0.5" max="8" step="0.25" value="1.5" aria-label="Line size slider"><input id="ttLayerSize" type="number" min="0.5" max="8" step="0.25" value="1.5" inputmode="decimal" aria-describedby="ttLayerSizeNote"></div>
+  <div class="ttlm-toolbar"><span class="note" id="ttLayerSizeNote">Default size · 1.5 px</span><button class="btn" id="ttLayerDefaultSize" type="button">Use default size</button></div>
   <div class="ttlm-preview" id="ttLayerPreview"></div>
   <div class="note ttlm-caption" id="ttLayerPreviewLabel"></div>
   <label for="ttLayerColor">Line color</label>
@@ -437,8 +443,16 @@ body:has(#drawer.open) .leaflet-bottom.leaflet-left .tt-location-control{margin-
     const o = options || {};
     const def = get(o.type || o.ttLineType);
     const scale = number(o.scale === undefined ? o.ttLineScale : o.scale, 1, 0.05, 1000);
-    const baseWeight = number(o.ttBaseWeight === undefined ? o.weight : o.ttBaseWeight, 2, 0.1, 40);
-    return { def, scale, baseWeight, weight: baseWeight * def.widthFactor,
+    // A selected Line Size is the maximum colored stroke, independent of the
+    // legend's historic width factors. Null/omitted values keep legacy behavior.
+    const rawStrokeWidth = o.strokeWidth === undefined ? o.ttStrokeWidth : o.strokeWidth;
+    const numericStrokeWidth = rawStrokeWidth === null || rawStrokeWidth === '' ? NaN : Number(rawStrokeWidth);
+    const strokeWidth = Number.isFinite(numericStrokeWidth) && numericStrokeWidth > 0 ? numericStrokeWidth : null;
+    const baseWeight = strokeWidth === null ? number(o.ttBaseWeight === undefined ? o.weight : o.ttBaseWeight, 2, 0.1, 40) : strokeWidth;
+    const weight = strokeWidth === null ? baseWeight * def.widthFactor :
+      (def.kind === 'heavywall' ? strokeWidth / def.blockFactor : strokeWidth);
+    const blockWeight = def.kind === 'heavywall' ? (strokeWidth === null ? weight * def.blockFactor : strokeWidth) : weight;
+    return { def, scale, baseWeight, strokeWidth, weight, blockWeight,
       color: safeColor(o.color), opacity: number(o.opacity, 1, 0, 1),
       halo: !!(o.halo || o.ttLineHalo), bounds: normalizeBounds(o.bounds || o.viewport),
       cap: def.cap || 'round',
@@ -451,9 +465,13 @@ body:has(#drawer.open) .leaflet-bottom.leaflet-left .tt-location-control{margin-
       color: s.color, weight: s.weight, opacity: s.opacity,
       dashArray: s.dash.length ? s.dash.join(' ') : null, dashOffset: '0',
       lineCap: s.cap, lineJoin: 'round', ttLineType: s.def.id,
-      ttBaseWeight: s.baseWeight, ttLineScale: s.scale, ttLineHalo: s.halo
+      ttBaseWeight: s.baseWeight, ttStrokeWidth: s.strokeWidth,
+      ttLineScale: s.scale, ttLineHalo: s.halo
     });
     delete result.type;
+    // Persist one canonical size key so changing a line type cannot revive a
+    // stale raw strokeWidth carried in a previously returned style object.
+    delete result.strokeWidth;
     return result;
   }
 
@@ -629,7 +647,7 @@ body:has(#drawer.open) .leaflet-bottom.leaflet-left .tt-location-control{margin-
         if (!visible(p, s)) continue;
         budget.remaining--;
         emit({ kind: 'line', points: slice(m, center - d.blockLength * scale / 2,
-          center + d.blockLength * scale / 2), weight: s.weight * d.blockFactor, cap: 'butt' });
+          center + d.blockLength * scale / 2), weight: s.blockWeight, cap: 'butt' });
       }
     }
   }
@@ -797,6 +815,9 @@ const ttLayerManager = (() => {
  const isLine=f=>/(?:LineString|Polygon)$/.test(f?.geometry?.type||'');
  const text=v=>typeof v==='string'||typeof v==='number'?String(v).trim():'';
  const validColor=v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v);
+ const DEFAULT_IMPORT_SIZE=1.5,MIN_SIZE=.5,MAX_SIZE=8;
+ const validSize=v=>typeof v==='number'&&Number.isFinite(v)&&v>=MIN_SIZE&&v<=MAX_SIZE;
+ const boundedSize=(v,fallback)=>Number.isFinite(Number(v))?Math.max(MIN_SIZE,Math.min(MAX_SIZE,Number(v))):fallback;
  let featureInfo=new WeakMap(),inventory=[],selectedKey='',query='',lastSignature='',renderer=null,refreshFrame=0,ready=false;
  function normalizedSettings(value){
   const clean={};
@@ -806,6 +827,7 @@ const ttLayerManager = (() => {
    const record={};
    if(validColor(value2.color))record.color=value2.color.toLowerCase();
    if(catalog.types.some(t=>t.id===value2.type))record.type=value2.type;
+   if(validSize(value2.size))record.size=value2.size;
    if(Object.keys(record).length)Object.defineProperty(clean,key,{value:record,writable:true,enumerable:true,configurable:true});
   }
   return clean;
@@ -843,13 +865,16 @@ const ttLayerManager = (() => {
   const old=featureInfo.get(f);if(old)return old;
   const name=sourceName||g?._sourceName||g?.name||'Imported GIS';
   const names=layerName(f,name),id=g?sourceId(g,state.reference.indexOf(g)):'preview:'+name;
-  const d={...names,key:'ref:'+id+':'+names.path,source:name,baseColor:f.properties?._color||'#d2a9ff',feature:f,collection:g||null,external:!g};
+  const kml=!!f.properties?._kmzLayer||/\.km[zl]$/i.test(name);
+  const fallbackSize=/(?:Polygon)$/.test(f.geometry?.type||'')?2:4;
+  const d={...names,key:'ref:'+id+':'+names.path,source:name,baseColor:f.properties?._color||'#d2a9ff',defaultSize:kml?DEFAULT_IMPORT_SIZE:boundedSize(Math.max(fallbackSize,Number(f.properties?._width)||fallbackSize),fallbackSize),kml,feature:f,collection:g||null,external:!g};
   featureInfo.set(f,d);return d;
  }
  function resolve(d){
   const saved=Object.hasOwn(settings(),d.key)?settings()[d.key]:{},type=catalog.types.some(t=>t.id===saved?.type)?saved.type:d.inferred||'solid';
   const overrideColor=validColor(saved?.color)?saved.color:null;
-  return {key:d.key,type,color:overrideColor||d.baseColor,baseColor:d.baseColor,overrideColor,explicitType:!!saved?.type,managed:!!overrideColor||!!saved?.type||(d.inferred&&d.inferred!=='solid')};
+  const explicitSize=validSize(saved?.size),defaultSize=boundedSize(d.defaultSize,DEFAULT_IMPORT_SIZE),size=explicitSize?saved.size:defaultSize;
+  return {key:d.key,type,color:overrideColor||d.baseColor,baseColor:d.baseColor,overrideColor,explicitType:!!saved?.type,size,explicitSize,defaultSize,managed:!!overrideColor||!!saved?.type||explicitSize||(d.inferred&&d.inferred!=='solid')};
  }
  function resolveFeature(f,sourceName){
   let info=featureInfo.get(f);
@@ -858,13 +883,13 @@ const ttLayerManager = (() => {
  }
  function cadDescriptor(key){
   const kind=key==='original'?'original':key==='cl'?'cl':'cad';
-  return {key:'cad:'+kind,name:kind==='original'?'Original centerline':kind==='cl'?'Edited centerline':'CAD lines',source:'Project geometry',inferred:'solid',baseColor:{original:'#f3a65b',cl:'#1be7ff',cad:'#77f39b'}[kind]};
+  return {key:'cad:'+kind,name:kind==='original'?'Original centerline':kind==='cl'?'Edited centerline':'CAD lines',source:'Project geometry',inferred:'solid',defaultSize:kind==='original'?3:4,baseColor:{original:'#f3a65b',cl:'#1be7ff',cad:'#77f39b'}[kind]};
  }
  function resolveCAD(key){return resolve(cadDescriptor(key));}
  function mapStyle(d,base){
   const resolved=resolve({...d,baseColor:base.color||d.baseColor}),color=resolved.color;
   // Explicit metadata lets quantity calculations read source colors after display recoloring.
-  const options={...base,ttSourceColor:base.color||d.baseColor,ttLineType:resolved.type,ttLineScale:1,ttBaseWeight:base.weight||3};
+  const options={...base,weight:resolved.size,ttSourceColor:base.color||d.baseColor,ttSourceWeight:base.weight||3,ttLineType:resolved.type,ttLineScale:1,ttBaseWeight:resolved.size,ttStrokeWidth:resolved.size};
   if(resolved.managed){Object.assign(options,catalog.leaflet(resolved.type,{...options,color}));}
   if(renderer)options.renderer=renderer;
   return options;
@@ -872,12 +897,13 @@ const ttLayerManager = (() => {
  function mapFeature(f,g,base,sourceName){
   if(!isLine(f))return base;
   const info=describe(f,g,sourceName);info.baseColor=base.color||info.baseColor;
+  if(!info.kml)info.defaultSize=boundedSize(base.weight,info.defaultSize);
   return mapStyle(info,base);
  }
  function mapCAD(key,base,highlight=false){
   const d=cadDescriptor(key),original={...base,color:d.baseColor};
   const opts=mapStyle(d,original);
-  if(highlight){opts.color=base.color;opts.weight=base.weight;}
+  if(highlight){opts.color=base.color;opts.weight=Math.max(opts.weight,base.weight);opts.ttStrokeWidth=opts.weight;opts.ttBaseWeight=opts.weight;}
   return opts;
  }
  function prepare(){
@@ -910,6 +936,7 @@ const ttLayerManager = (() => {
   for(const layer of externalLayers()){
    const d=describe(layer.feature,null,layer._ttAlignmentPreviewSource||'Map preview');
    d.baseColor=layer.options.ttSourceColor||layer.feature.properties?._color||layer.options.color||'#ffcc73';
+   if(!d.kml)d.defaultSize=boundedSize(layer._ttLayerStyleBase?.weight??layer.options.ttSourceWeight??layer.options.ttBaseWeight??layer.options.weight,1.5);
    add(d,d.baseColor,(layer.options.opacity??1)>.01);
   }
   inventory=[...groups.values()].sort((a,b)=>a.source.localeCompare(b.source)||a.name.localeCompare(b.name));
@@ -918,7 +945,7 @@ const ttLayerManager = (() => {
  function renderPreview(row,resolved){
   const sample=resolved.overrideColor||(row.colors.size===1?[...row.colors][0]:'#263e4c');
   const color=validColor(sample)?sample:'#263e4c';
-  $('ttLayerPreview').innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 290 58" role="img" aria-label="'+esc(catalog.get(resolved.type).label+' preview')+'">'+catalog.svg([[10,29],[280,29]],{type:resolved.type,color,weight:2.2,scale:1.1,halo:true})+'</svg>';
+  $('ttLayerPreview').innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 290 58" role="img" aria-label="'+esc(catalog.get(resolved.type).label+' preview')+'">'+catalog.svg([[10,29],[280,29]],{type:resolved.type,color,weight:resolved.size,strokeWidth:resolved.size,scale:1.1,halo:true})+'</svg>';
   $('ttLayerPreviewLabel').textContent=catalog.get(resolved.type).label+(resolved.explicitType?'':' · from layer name');
  }
  function drawEditor(){
@@ -929,6 +956,10 @@ const ttLayerManager = (() => {
   $('ttLayerPath').textContent=row.path&&row.path!==row.name?row.path:'';
   $('ttLayerTypeAuto').textContent='Auto · '+catalog.get(row.inferred||'solid').label;
   $('ttLayerType').value=value.explicitType?value.type:'auto';
+  $('ttLayerSize').value=String(value.size);$('ttLayerSizeSlider').value=String(value.size);
+  $('ttLayerSize').setCustomValidity('');
+  $('ttLayerSizeNote').textContent=(value.explicitSize?'Custom size':'Default size')+' · '+value.size+' px';
+  $('ttLayerDefaultSize').disabled=!value.explicitSize;
   $('ttLayerUseSource').checked=!value.overrideColor;
   $('ttLayerColor').value=validColor(value.color)?value.color:validColor(sourceColors[0])?sourceColors[0]:'#263e4c';
   $('ttLayerHex').value=value.overrideColor||'';
@@ -959,7 +990,7 @@ const ttLayerManager = (() => {
  function restyleExternal(){
   for(const layer of externalLayers()){
    if(!layer.setStyle)continue;
-   const base=layer._ttLayerStyleBase||(layer._ttLayerStyleBase={color:layer.options.ttSourceColor||layer.options.color||'#ffcc73',weight:layer.options.ttBaseWeight||layer.options.weight||1.5,dashArray:layer.options.dashArray||null,dashOffset:layer.options.dashOffset||null,lineCap:layer.options.lineCap,lineJoin:layer.options.lineJoin,opacity:layer.options.opacity??1,stroke:layer.options.stroke!==false});
+   const base=layer._ttLayerStyleBase||(layer._ttLayerStyleBase={color:layer.options.ttSourceColor||layer.options.color||'#ffcc73',weight:layer.options.ttSourceWeight||layer.options.ttBaseWeight||layer.options.weight||1.5,dashArray:layer.options.dashArray||null,dashOffset:layer.options.dashOffset||null,lineCap:layer.options.lineCap,lineJoin:layer.options.lineJoin,opacity:layer.options.opacity??1,stroke:layer.options.stroke!==false});
    layer.setStyle(mapFeature(layer.feature,null,base,layer._ttAlignmentPreviewSource));
   }
  }
@@ -982,7 +1013,7 @@ const ttLayerManager = (() => {
     if(!this._drawing||!layer._parts?.length||!layer.options.ttLineType||layer.options.stroke===false||(layer.options.opacity??1)<=0)return;
     const paths=layer._parts.map(part=>{const points=part.map(p=>[p.x,p.y]);if(closed&&points.length)points.push(points[0]);return points;});
     const ctx=this._ctx;ctx.save();ctx.setLineDash([]);
-    catalog.drawSymbols(ctx,paths,{type:layer.options.ttLineType,color:layer.options.color,weight:layer.options.weight,scale:layer.options.ttLineScale||1,opacity:layer.options.opacity??1});ctx.restore();
+    catalog.drawSymbols(ctx,paths,{type:layer.options.ttLineType,color:layer.options.color,weight:layer.options.weight,ttStrokeWidth:layer.options.ttStrokeWidth,scale:layer.options.ttLineScale||1,opacity:layer.options.opacity??1});ctx.restore();
    }
   });
   renderer=new SurveyCanvas({padding:.25});
@@ -995,6 +1026,12 @@ const ttLayerManager = (() => {
   $('ttLayerSearch').oninput=e=>{query=e.target.value.trim().toLowerCase();refresh(true);};
   $('ttLayerSelect').onchange=e=>{selectedKey=e.target.value;drawEditor();};
   $('ttLayerType').onchange=e=>change({type:e.target.value==='auto'?null:e.target.value});
+  const previewSize=value=>{const n=Number(value),row=selected();if(!row||!validSize(n))return;const resolved=resolve(row);$('ttLayerSizeNote').textContent=n+' px';renderPreview(row,{...resolved,size:n});};
+  $('ttLayerSizeSlider').oninput=e=>{$('ttLayerSize').value=e.target.value;$('ttLayerSize').setCustomValidity('');previewSize(e.target.value);};
+  $('ttLayerSizeSlider').onchange=e=>{const n=Number(e.target.value);if(validSize(n))change({size:n});};
+  $('ttLayerSize').oninput=e=>{e.target.setCustomValidity('');const n=Number(e.target.value);if(validSize(n)){$('ttLayerSizeSlider').value=String(n);previewSize(n);}};
+  $('ttLayerSize').onchange=e=>{const n=Number(e.target.value);if(!e.target.value.trim()||!validSize(n)){e.target.setCustomValidity('Choose a line size from 0.5 to 8 pixels.');e.target.reportValidity();return;}e.target.setCustomValidity('');change({size:n});};
+  $('ttLayerDefaultSize').onclick=()=>change({size:null});
   $('ttLayerColor').onchange=e=>change({color:e.target.value.toLowerCase()});
   $('ttLayerHex').onchange=e=>{const color=e.target.value.trim();if(!color)return change({color:null});if(!validColor(color)){e.target.setCustomValidity('Use a six-digit hex color, for example #00ff00.');e.target.reportValidity();return;}e.target.setCustomValidity('');change({color:color.toLowerCase()});};
   $('ttLayerHex').oninput=e=>e.target.setCustomValidity('');
@@ -4551,6 +4588,8 @@ const ttAlignment = (() => {
   // entire notice and its fixed size there rather than covering any linework.
   return {x:190,y:3660,outside:true};
  }
+ // Keep chosen map strokes readable on reduced sheets without enlarging glyphs.
+ function alignmentLineWeight(style,fallback){return style?.explicitSize?clamp(Number(style.size)*2.4,2,12):fallback;}
  function drawPlan(r,sh,items,spans,k,row,widths){
   const {a,b,f}=sh,proj=f.map,plan=[],labels=[],geometry=[],noticeExtras=[];
   if(sh.aerial)plan.push('<image x="157" y="1377" width="5700" height="1620" preserveAspectRatio="none" opacity="1" href="'+sh.aerial+'"/>');
@@ -4565,21 +4604,21 @@ const ttAlignment = (() => {
    const lineStyle=item.lineStyle;
    if(item.parcel||item.owner){
     // Preserve visible property-edge geometry and leave ownership fills out of the plan.
-    if(lineStyle?.managed&&lineStyle.explicitType){
-     for(const pts of parcelPlanParts(item,proj))plan.push(TTSurveyLineTypes.svg(pts,{type:lineStyle.type,color:mapStroke(lineStyle.overrideColor||item.lineColor,'#000000'),weight:5,scale:4.6,bounds:[157,1377,5857,2997],halo:false}));
+    if(lineStyle?.managed&&(lineStyle.explicitType||lineStyle.explicitSize)){
+     for(const pts of parcelPlanParts(item,proj))plan.push(TTSurveyLineTypes.svg(pts,{type:lineStyle.type,color:mapStroke(lineStyle.overrideColor,'#000000'),weight:5,strokeWidth:alignmentLineWeight(lineStyle,5),scale:4.6,bounds:[157,1377,5857,2997],halo:false}));
     }else{
      plan.push('<path d="'+parcelPlanPath(item,proj)+'" fill="none" stroke="'+esc(mapStroke(lineStyle?.overrideColor,'#000000'))+'" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>');
     }
    }else if(lineStyle?.managed){
-    for(const pts of item.paths){const projected=pts.map(proj);if(item.area&&projected.length>1&&dist(projected[0],projected.at(-1))>.001)projected.push(projected[0]);plan.push(TTSurveyLineTypes.svg(projected,{type:lineStyle.type,color:mapStroke(lineStyle.color,item.lineColor||item.pipelineColor||'#526a79'),weight:item.pipeline?5:3.5,scale:4.6,bounds:[157,1377,5857,2997],halo:false}));}
+    for(const pts of item.paths){const projected=pts.map(proj);if(item.area&&projected.length>1&&dist(projected[0],projected.at(-1))>.001)projected.push(projected[0]);plan.push(TTSurveyLineTypes.svg(projected,{type:lineStyle.type,color:mapStroke(lineStyle.color,item.lineColor||item.pipelineColor||'#526a79'),weight:item.pipeline?5:3.5,strokeWidth:alignmentLineWeight(lineStyle,item.pipeline?5:3.5),scale:4.6,bounds:[157,1377,5857,2997],halo:false}));}
    }else if(item.pipeline){
     plan.push('<path d="'+d+'" fill="none" stroke="'+esc(item.pipelineColor)+'" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>');
    }else{
     plan.push('<path d="'+d+'" fill="none" fill-rule="evenodd" stroke="'+esc(item.area?'#526a79':mapStroke(item.lineColor,'#526a79'))+'" stroke-width="3" '+(item.area?'':'stroke-dasharray="18 7"')+'/>');
    }
   }
-  for(const o of row){if(!overlaps(o.box,f.box))continue;const t=types[o.type],color=mapStroke(o.color,t.color),dash=t.dash?' stroke-dasharray="'+t.dash+'"':'';for(const pts of o.paths){const projected=pts.map(proj);geometry.push(projected);if(o.lineStyle?.managed){plan.push(TTSurveyLineTypes.svg(projected,{type:o.lineStyle.type,color:mapStroke(o.lineStyle.color,color),weight:5.5,scale:4.6,bounds:[157,1377,5857,2997],halo:true}));}else{const d=path(projected);plan.push('<path d="'+d+'" fill="none" stroke="white" stroke-width="10"'+dash+'/><path d="'+d+'" fill="none" stroke="'+esc(color)+'" stroke-width="5.5"'+dash+'/>');}}}
-  if(widths.clStyle?.managed){plan.push(TTSurveyLineTypes.svg(f.pts.map(proj),{type:widths.clStyle.type,color:mapStroke(widths.clStyle.color,widths.clColor||red),weight:7,scale:4.6,bounds:[157,1377,5857,2997],halo:true}));}
+  for(const o of row){if(!overlaps(o.box,f.box))continue;const t=types[o.type],color=mapStroke(o.color,t.color),dash=t.dash?' stroke-dasharray="'+t.dash+'"':'';for(const pts of o.paths){const projected=pts.map(proj);geometry.push(projected);if(o.lineStyle?.managed){plan.push(TTSurveyLineTypes.svg(projected,{type:o.lineStyle.type,color:mapStroke(o.lineStyle.color,color),weight:5.5,strokeWidth:alignmentLineWeight(o.lineStyle,5.5),scale:4.6,bounds:[157,1377,5857,2997],halo:true}));}else{const d=path(projected);plan.push('<path d="'+d+'" fill="none" stroke="white" stroke-width="10"'+dash+'/><path d="'+d+'" fill="none" stroke="'+esc(color)+'" stroke-width="5.5"'+dash+'/>');}}}
+  if(widths.clStyle?.managed){plan.push(TTSurveyLineTypes.svg(f.pts.map(proj),{type:widths.clStyle.type,color:mapStroke(widths.clStyle.color,widths.clColor||red),weight:7,strokeWidth:alignmentLineWeight(widths.clStyle,7),scale:4.6,bounds:[157,1377,5857,2997],halo:true}));}
   else plan.push('<path d="'+path(f.pts.map(proj))+'" fill="none" stroke="white" stroke-width="14"/><path d="'+path(f.pts.map(proj))+'" fill="none" stroke="'+red+'" stroke-width="7" stroke-linejoin="round"/>');
   function tick(d,label,end){
    const p=proj(r.at(d)),v=proj(r.at(Math.min(r.total,d+1))),u=proj(r.at(Math.max(0,d-1))),den=dist(u,v)||1;

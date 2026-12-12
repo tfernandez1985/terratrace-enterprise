@@ -275,25 +275,28 @@ body:has(#drawer.open) .leaflet-bottom.leaflet-left .tt-location-control{margin-
 .tt-point-size-controls input[type=range]{height:38px;padding:0;accent-color:#56d9ef;cursor:pointer}
 .tt-point-size-controls input[type=number]{text-align:center;height:38px}
 .tt-point-size-controls span{font-size:11px;color:#b4c9d6}
+.tt-point-color-controls{display:grid;grid-template-columns:48px minmax(0,1fr);gap:8px;align-items:center}
+.tt-point-color-controls input[type=color]{width:48px;height:38px;padding:3px;margin:0;cursor:pointer}
+.tt-point-color-controls .btn{margin:0;padding:8px;min-height:38px}
 #ttPointImportDialog{position:fixed;inset:0;z-index:8500;display:flex;align-items:center;justify-content:center;padding:18px;background:#000b;color:#e4eef5}
 #ttPointImportDialog *{box-sizing:border-box}
-#ttPointImportDialog .tt-point-dialog{display:flex;flex-direction:column;width:min(1080px,100%);max-height:94vh;background:#101923;border:1px solid #47677b;border-radius:11px;box-shadow:0 20px 80px #0009;overflow:hidden}
-#ttPointImportDialog .tt-point-dialog-head{display:flex;align-items:flex-start;gap:15px;padding:16px 18px;border-bottom:1px solid #304656}
-#ttPointImportDialog .tt-point-dialog-head h3{margin:0;color:#61ddf2;font-size:18px}
+#ttPointImportDialog .tt-point-dialog{display:flex;flex-direction:column;width:min(740px,100%);max-height:min(78vh,680px);min-height:0;background:#101923;border:1px solid #47677b;border-radius:9px;box-shadow:0 20px 80px #0009;overflow:hidden}
+#ttPointImportDialog .tt-point-dialog-head{position:static;inset:auto;transform:none;z-index:auto;flex:0 0 auto;display:flex;align-items:flex-start;gap:10px;width:auto;height:auto;min-height:0;padding:12px 14px;border-bottom:1px solid #304656;background:none}
+#ttPointImportDialog .tt-point-dialog-head h3{margin:0;color:#61ddf2;font-size:16px}
 #ttPointImportDialog .tt-point-dialog-head p{margin:5px 0 0;color:#b8cad6;font-size:12px;overflow-wrap:anywhere}
 #ttPointImportDialog .tt-point-dialog-head .btn{margin:0 0 0 auto;flex:none;width:auto}
-#ttPointImportDialog .tt-point-dialog-body{overflow:auto;padding:15px 18px}
-#ttPointImportDialog .tt-point-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#ttPointImportDialog .tt-point-dialog-body{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;-webkit-overflow-scrolling:touch;padding:12px 14px}
+#ttPointImportDialog .tt-point-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
 #ttPointImportDialog .tt-point-grid input,#ttPointImportDialog .tt-point-grid select{width:100%;min-width:0;margin:0}
 #ttPointImportDialog label{display:block;font-size:12px;color:#c0d3df;margin:0 0 5px}
-#ttPointImportDialog select,#ttPointImportDialog input{font:inherit;color:#e8f1f6;background:#0a131c;border:1px solid #436071;border-radius:5px;padding:8px}
-#ttPointImportDialog .tt-point-section-heading{font-size:13px;font-weight:750;color:#61ddf2;margin:17px 0 9px}
+#ttPointImportDialog select,#ttPointImportDialog input{font:inherit;font-size:12px;color:#e8f1f6;background:#0a131c;border:1px solid #436071;border-radius:5px;padding:7px}
+#ttPointImportDialog .tt-point-section-heading{font-size:13px;font-weight:750;color:#61ddf2;margin:13px 0 7px}
 #ttPointImportDialog .tt-point-hint{font-size:12px;line-height:1.5;color:#b8cad6;margin:8px 0}
-#ttPointImportDialog .tt-point-label-list{display:flex;gap:8px;flex-wrap:wrap;max-height:165px;overflow:auto;padding:5px 0}
+#ttPointImportDialog .tt-point-label-list{display:flex;gap:6px;flex-wrap:wrap;max-height:130px;overflow:auto;padding:4px 0}
 #ttPointImportDialog .tt-point-label-list label{display:flex;align-items:center;gap:7px;background:#1a2c3a;padding:7px 9px;border:1px solid #3d596c;border-radius:5px;margin:0;max-width:100%;overflow-wrap:anywhere;cursor:pointer}
 #ttPointImportDialog input[type=checkbox]{width:17px;height:17px;flex:none;margin:0;accent-color:#56d9ef}
 #ttPointImportDialog .tt-point-check{display:flex;gap:8px;align-items:center;margin:10px 0;padding:9px;border:1px solid #d79c46;border-radius:5px;background:#33281a;color:#ffe1a3}
-#ttPointImportDialog .tt-point-table-wrap{overflow:auto;max-height:260px;border:1px solid #365367;border-radius:5px}
+#ttPointImportDialog .tt-point-table-wrap{overflow:auto;max-height:190px;border:1px solid #365367;border-radius:5px}
 #ttPointImportDialog table{border-collapse:collapse;width:100%;font-size:12px;line-height:1.35}
 #ttPointImportDialog th,#ttPointImportDialog td{text-align:left;padding:8px;border:1px solid #304656;white-space:pre-wrap;min-width:95px;max-width:240px;overflow-wrap:anywhere}
 #ttPointImportDialog th{position:sticky;top:0;z-index:1;background:#1b2f3f;color:#c9f2f9}
@@ -302,7 +305,7 @@ body:has(#drawer.open) .leaflet-bottom.leaflet-left .tt-location-control{margin-
 #ttPointImportDialog .tt-point-error{color:#ffb4a6;background:#3d2025;border:1px solid #995259;border-radius:6px;padding:9px;margin:8px 0;font-size:12px;line-height:1.45;white-space:pre-line}
 #ttPointImportDialog .tt-point-warning{color:#f8d58a;background:#30291c;border:1px solid #735b32;border-radius:6px;padding:8px;margin:8px 0;font-size:12px;line-height:1.45;white-space:pre-line}
 #ttPointImportDialog #ttPointImportSummary{font-size:13px;font-weight:700;color:#b6edce;margin:10px 0}
-#ttPointImportDialog .tt-point-dialog-footer{display:flex;gap:10px;justify-content:flex-end;padding:12px 18px;border-top:1px solid #304656;background:#101923}
+#ttPointImportDialog .tt-point-dialog-footer{position:static;inset:auto;transform:none;z-index:auto;flex:0 0 auto;display:flex;gap:8px;justify-content:flex-end;width:auto;height:auto;min-height:0;padding:10px 14px;border-top:1px solid #304656;background:#101923}
 #ttPointImportDialog .tt-point-dialog-footer .btn{width:auto;min-width:140px;margin:0}
 #ttPointImportDialog .tt-point-label-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #ttPointImportDialog .tt-point-label-actions .btn{width:auto;padding:6px 10px;font-size:12px;margin:0}
@@ -312,7 +315,33 @@ body:has(#drawer.open) .leaflet-bottom.leaflet-left .tt-location-control{margin-
 .tt-point-popup{max-height:310px;overflow:auto;max-width:350px;overflow-wrap:anywhere}
 .tt-point-popup table{border-collapse:collapse;font-size:11px;width:100%;margin-top:8px}
 .tt-point-popup th,.tt-point-popup td{padding:4px 6px;text-align:left;border-bottom:1px solid #d2dce3;white-space:pre-wrap}
-@media(max-width:700px){#ttPointImportDialog{padding:6px}#ttPointImportDialog .tt-point-dialog{max-height:98vh}#ttPointImportDialog .tt-point-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#ttPointImportDialog .tt-point-dialog-body{padding:12px}#ttPointImportDialog .tt-point-dialog-head{padding:12px}#ttPointImportDialog .tt-point-dialog-footer .btn{min-width:0;flex:1}}
+.tt-point-popup-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+.tt-point-popup-actions button{min-height:30px;padding:5px 8px;border:1px solid #8ba3b4;border-radius:5px;cursor:pointer;background:#eaf3fa;color:#12384f}
+.tt-point-popup-actions .tt-point-delete{background:#fff0f0;color:#a11e27;border-color:#dbb1b5}
+@media(max-width:700px){#ttPointImportDialog{padding:8px}#ttPointImportDialog .tt-point-dialog{max-height:82vh}#ttPointImportDialog .tt-point-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#ttPointImportDialog .tt-point-dialog-body{padding:10px}#ttPointImportDialog .tt-point-dialog-head{padding:10px}#ttPointImportDialog .tt-point-dialog-footer .btn{min-width:0;flex:1}}
+
+</style>
+<style id="ttObjectAppearanceStyles">
+#ttObjectAppearanceDialog[hidden],#ttObjectAppearanceDialog [hidden]{display:none!important}
+#ttObjectAppearanceDialog{position:fixed;inset:0;z-index:8700;display:flex;align-items:center;justify-content:center;background:#0009;padding:16px;color:#e8f1f5}
+#ttObjectAppearanceDialog *{box-sizing:border-box}
+#ttObjectAppearanceDialog .tt-object-card{width:min(420px,100%);max-height:min(82vh,650px);overflow-y:auto;overscroll-behavior:contain;background:#101923;border:1px solid #476b80;border-radius:10px;box-shadow:0 16px 55px #0009;padding:17px}
+#ttObjectAppearanceDialog .tt-object-head{display:flex;gap:10px;align-items:center;margin-bottom:14px}
+#ttObjectAppearanceDialog h3{font-size:16px;line-height:1.3;letter-spacing:0;color:#60dcef;margin:0;overflow-wrap:anywhere}
+#ttObjectAppearanceDialog .tt-object-close{margin:0 0 0 auto;width:auto;padding:6px 9px;flex:none}
+#ttObjectAppearanceDialog label{display:block;font-size:12px;color:#c5d8e4;margin:10px 0 6px}
+#ttObjectAppearanceDialog input,#ttObjectAppearanceDialog select{background:#09131d;color:#e7f0f5;border:1px solid #436273;border-radius:5px;padding:9px;width:100%;min-width:0;font:inherit;margin:0}
+#ttObjectAppearanceDialog .tt-object-colors{display:grid;grid-template-columns:58px 1fr;align-items:center;gap:9px}
+#ttObjectAppearanceDialog input[type=color]{height:40px;padding:4px;cursor:pointer}
+#ttObjectAppearanceDialog #ttObjectColorHex{text-transform:uppercase;font-family:ui-monospace,monospace;letter-spacing:.06em}
+#ttObjectAppearanceDialog .tt-object-check{display:flex;align-items:center;gap:8px;cursor:pointer;margin:12px 0}
+#ttObjectAppearanceDialog input[type=checkbox]{width:17px;height:17px;flex:none;padding:0;accent-color:#56d9ef}
+#ttObjectAppearanceDialog .tt-object-note{font-size:12px;color:#b6ccd9;line-height:1.5;margin:8px 0;overflow-wrap:anywhere}
+#ttObjectAppearanceDialog .tt-object-error{color:#ffb9ad;background:#3d2228;border:1px solid #995159;border-radius:5px;padding:8px;font-size:12px;margin:8px 0}
+#ttObjectAppearanceDialog .tt-object-actions{display:flex;gap:8px;margin-top:17px}
+#ttObjectAppearanceDialog .tt-object-actions .btn{margin:0;flex:1;min-width:0}
+#ttObjectAppearanceDialog #ttObjectAppearanceDelete{width:100%;margin-top:14px;background:#40232a;border-color:#88505a;color:#ffc6be}
+@media(max-width:600px){#ttObjectAppearanceDialog{padding:9px}#ttObjectAppearanceDialog .tt-object-card{max-height:85vh}}
 
 </style>
 </head><body><div id="map"></div><img id="ttLogoOverlay" alt="Project logo" hidden><header><button id="menuBtn" class="btn">☰ Commands</button><h1>TerraTrace <b>Field Software</b></h1><span class="tt-powered">Powered by Integrity Positions LLC</span><form id="ttLandownerSearchBar" role="search" autocomplete="off"><div class="tt-owner-search-controls"><input id="ttLandownerQuery" name="landowner" type="search" autocomplete="off" spellcheck="false" aria-label="Search landowner name" placeholder="Search landowner name…" minlength="2"><button id="ttLandownerGo" type="submit" aria-label="Find landowner" title="Search landowner">⌕ Search</button></div></form><div class="status" id="status">READY</div></header><div id="ttLandownerResults" class="tt-owner-results" role="listbox" aria-label="Landowner matches" hidden></div><aside class="drawer open" id="drawer"><section id="etDrawerProjects" hidden aria-label="Enterprise Cloud Projects">
@@ -340,6 +369,9 @@ body:has(#drawer.open) .leaflet-bottom.leaflet-left .tt-location-control{margin-
  <label for="ttPointSize">Point size — all points</label>
  <div class="tt-point-size-controls"><input id="ttPointSizeRange" type="range" min="4" max="48" step="1" value="14" aria-label="Size of all point markers"><input id="ttPointSize" type="number" min="4" max="48" step="1" value="14" aria-label="Point size in pixels"><span>px</span></div>
  <p class="note" id="ttPointSizeStatus">Applies to imported and ordinary CAD points.</p>
+ <label for="ttPointColor">Point color — all points</label>
+ <div class="tt-point-color-controls"><input id="ttPointColor" type="color" value="#ff0000" aria-label="Color for all point markers"><button class="btn" id="ttApplyPointColor" type="button">Apply to all points</button></div>
+ <p class="note" id="ttPointColorStatus">Imported points start as red circles with an X.</p>
  <p class="note" id="ttPointImportStatus" role="status" aria-live="polite"></p>
 </section>
 
@@ -396,7 +428,7 @@ body:has(#drawer.open) .leaflet-bottom.leaflet-left .tt-location-control{margin-
   <div class="ttlm-toolbar"><span class="note" id="ttLayerSizeNote">Default size · 1.5 px</span><button class="btn" id="ttLayerDefaultSize" type="button">Use default size</button></div>
   <div class="ttlm-preview" id="ttLayerPreview"></div>
   <div class="note ttlm-caption" id="ttLayerPreviewLabel"></div>
-  <label for="ttLayerColor">Line color</label>
+  <label for="ttLayerColor">Layer color</label>
   <div class="ttlm-color"><input id="ttLayerColor" type="color" value="#263e4c" aria-label="Choose layer color"><input id="ttLayerHex" type="text" placeholder="#rrggbb" aria-label="Layer color hex code" maxlength="7" spellcheck="false"></div>
   <label class="ttlm-check"><input id="ttLayerUseSource" type="checkbox" checked> Keep imported colors</label>
   <div class="note" id="ttLayerColorNote"></div>
@@ -1142,7 +1174,7 @@ function projectSnapshot(){const {history,mode,drawing,inverse,selectedLine,trim
 function saveCurrent(){const name=state.projectName;memoryProjects.set(name,structuredClone(projectSnapshot()));if(!knownProjects.includes(name))knownProjects.push(name);projectList();status('Project in memory — use Save Project or Backup ZIP to keep it');return true}
 async function refreshProjects(){knownProjects=await dbNames();projectList()}
 async function loadNamed(name){try{const obj=await dbGet(name);if(!obj)throw Error('Project not found');applyProject(obj,name);status('Opened '+name)}catch(e){alert(e.message)}}
-function applyProject(obj,name){ttPointImport.reset();ttCadSymbols.reset();ttSelectedNotes.clear();queueMicrotask(()=>window.ttUpdateTractProgress?.());$('showVertices').checked=false;kmzSelectedCL=null;stationingSelection=null;for(const k of ['crs','cl','original','points','photos','lines','reference','gisLibrary','annotations','stationEquations','stationingOverlay','stationingVisible','dimensions','counter','gisHiddenCategories','ownershipTracts','ownershipRows','ownershipRoute','tractFolders','tractDocuments','googleTractFolders','tractNotes','deletedTractNotes','buildSheets','ownershipSettings','layerStyles'])state[k]=obj[k]??({counter:1,crs:'',stationingOverlay:null,stationingVisible:true,ownershipTracts:{},ownershipRoute:null,ownershipSettings:{},layerStyles:{},tractFolders:{},tractDocuments:{},googleTractFolders:{}}[k]??[]);state.projectName=name||obj.projectName||'Untitled Project';
+function applyProject(obj,name){ttObjectAppearance.close();ttPointImport.reset();ttCadSymbols.reset();ttSelectedNotes.clear();queueMicrotask(()=>window.ttUpdateTractProgress?.());$('showVertices').checked=false;kmzSelectedCL=null;stationingSelection=null;for(const k of ['crs','cl','original','points','photos','lines','reference','gisLibrary','annotations','stationEquations','stationingOverlay','stationingVisible','dimensions','counter','gisHiddenCategories','ownershipTracts','ownershipRows','ownershipRoute','tractFolders','tractDocuments','googleTractFolders','tractNotes','deletedTractNotes','buildSheets','ownershipSettings','layerStyles'])state[k]=obj[k]??({counter:1,crs:'',stationingOverlay:null,stationingVisible:true,ownershipTracts:{},ownershipRoute:null,ownershipSettings:{},layerStyles:{},tractFolders:{},tractDocuments:{},googleTractFolders:{}}[k]??[]);state.projectName=name||obj.projectName||'Untitled Project';
  // Restore legacy and current note formats; ownershipTracts is the canonical cloud-backed record.
  state.tractNotes=state.tractNotes&&typeof state.tractNotes==='object'&&!Array.isArray(state.tractNotes)?state.tractNotes:{};
  state.deletedTractNotes=state.deletedTractNotes&&typeof state.deletedTractNotes==='object'&&!Array.isArray(state.deletedTractNotes)?state.deletedTractNotes:{};
@@ -1181,7 +1213,7 @@ function zoomToProject(){
     }
   }catch(err){console.warn('Project auto-zoom skipped:',err)}
 }
-function init(){map=L.map('map',{zoomControl:false,preferCanvas:true}).setView([29.45,-97.9],12);L.control.zoom({position:'bottomright'}).addTo(map);const tiles={Aerial:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',Street:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',Topo:'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png'};function basemap(k){if(base)map.removeLayer(base);base=L.tileLayer(tiles[k],{maxZoom:19,maxNativeZoom:k==='Topo'?17:19,attribution:k==='Aerial'?'Imagery © Esri and contributors':k==='Topo'?'Map data © OpenStreetMap contributors · Map style © OpenTopoMap (CC-BY-SA)':'© OpenStreetMap contributors'}).addTo(map)}basemap('Aerial');window.ttMapForCompanyLayers=map;window.ttOriginalBasemapSelect=basemap;$('aerial').onclick=()=>basemap('Aerial');$('street').onclick=()=>basemap('Street');$('topo').onclick=()=>basemap('Topo');originalLayer=L.layerGroup().addTo(map);clLayer=L.layerGroup().addTo(map);vertexLayer=L.layerGroup().addTo(map);pointLayer=L.layerGroup().addTo(map);photoLayer=L.layerGroup().addTo(map);lineLayer=L.layerGroup().addTo(map);refLayer=L.layerGroup().addTo(map);gisPreview=L.layerGroup().addTo(map);map.createPane("kmzPIPane");map.getPane("kmzPIPane").style.zIndex="750";map.getPane("kmzPIPane").style.pointerEvents="none";kmzPILayer=L.layerGroup().addTo(map);drawLayer=L.layerGroup().addTo(map);annotationLayer=L.layerGroup().addTo(map);gpsLayer=L.layerGroup().addTo(map);setupGPSControl();stationLayer=L.layerGroup().addTo(map);setupStorageUI();setupPolygonHold();installCADHoldMove();$('showVertices').checked=false;setupImportedLayersUI();ttLayerManager.init();ttCadSymbols.init();ttPointImport.init();knownProjects=[];projectList();render();map.on('click',onMapClick);map.on('click',onCADObjectMapClick);map.on('mousemove',e=>{dimensionMove(e.latlng);if(state.mode==='draw'&&state.drawing.length)ttDrawPreview(e.latlng)});
+function init(){map=L.map('map',{zoomControl:false,preferCanvas:true}).setView([29.45,-97.9],12);L.control.zoom({position:'bottomright'}).addTo(map);const tiles={Aerial:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',Street:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',Topo:'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png'};function basemap(k){if(base)map.removeLayer(base);base=L.tileLayer(tiles[k],{maxZoom:19,maxNativeZoom:k==='Topo'?17:19,attribution:k==='Aerial'?'Imagery © Esri and contributors':k==='Topo'?'Map data © OpenStreetMap contributors · Map style © OpenTopoMap (CC-BY-SA)':'© OpenStreetMap contributors'}).addTo(map)}basemap('Aerial');window.ttMapForCompanyLayers=map;window.ttOriginalBasemapSelect=basemap;$('aerial').onclick=()=>basemap('Aerial');$('street').onclick=()=>basemap('Street');$('topo').onclick=()=>basemap('Topo');originalLayer=L.layerGroup().addTo(map);clLayer=L.layerGroup().addTo(map);vertexLayer=L.layerGroup().addTo(map);pointLayer=L.layerGroup().addTo(map);photoLayer=L.layerGroup().addTo(map);lineLayer=L.layerGroup().addTo(map);refLayer=L.layerGroup().addTo(map);gisPreview=L.layerGroup().addTo(map);map.createPane("kmzPIPane");map.getPane("kmzPIPane").style.zIndex="750";map.getPane("kmzPIPane").style.pointerEvents="none";kmzPILayer=L.layerGroup().addTo(map);drawLayer=L.layerGroup().addTo(map);annotationLayer=L.layerGroup().addTo(map);gpsLayer=L.layerGroup().addTo(map);setupGPSControl();stationLayer=L.layerGroup().addTo(map);setupStorageUI();setupPolygonHold();installCADHoldMove();$('showVertices').checked=false;setupImportedLayersUI();ttLayerManager.init();ttCadSymbols.init();ttPointImport.init();ttObjectAppearance.init();knownProjects=[];projectList();render();map.on('click',onMapClick);map.on('click',onCADObjectMapClick);map.on('mousemove',e=>{dimensionMove(e.latlng);if(state.mode==='draw'&&state.drawing.length)ttDrawPreview(e.latlng)});
  const mapEl=map.getContainer();
   mapEl.addEventListener('pointermove',e=>{if(state.mode==='draw'&&state.drawing.length&&e.pointerType==='touch'){const r=mapEl.getBoundingClientRect();ttDrawPreview(map.containerPointToLatLng([e.clientX-r.left,e.clientY-r.top]))}},{passive:true});
  mapEl.addEventListener('touchstart',e=>{if(state.mode==='dimension'&&state.dimensionStart.length===2){dimensionTouchMoved=false;map.dragging.disable()}},{passive:true});
@@ -1190,18 +1222,222 @@ function init(){map=L.map('map',{zoomControl:false,preferCanvas:true}).setView([
 map.on('zoomend',render);$('newProject').onclick=()=>{const name=prompt('New project name');if(!name?.trim())return;const n=name.trim();if(projectNames().includes(n))return alert('Project name already exists');if(!saveCurrent())return;Object.assign(state,{projectName:n,crs:'',cl:[],original:[],points:[],photos:[],lines:[],reference:[],gisLibrary:[],annotations:[],stationEquations:[],stationingOverlay:null,stationingVisible:true,dimensions:[],ownershipTracts:{},ownershipRows:[],ownershipRoute:null,tractFolders:{},tractDocuments:{},googleTractFolders:{},tractNotes:{},deletedTractNotes:{},buildSheets:{},ownershipSettings:{},layerStyles:{},annotationStart:null,dimensionStart:[],counter:1,history:[],drawing:[],inverse:[],selectedLine:null,trimTarget:null});stationingSelection=null;$('stationingStart').value='0+00';$('showStationing').checked=true;$('proj').value='';$('epsg').value='';render();saveCurrent()};$('openLocalProject').onclick=()=>{const n=$('projectSelect').value;if(!n){$('fileProject').click();return;}saveCurrent();loadNamed(n)};$('saveLocalProject').onclick=()=>download(state.projectName.replace(/[^a-z0-9_-]/gi,'_')+'_TerraTrace.json',new Blob([JSON.stringify(projectSnapshot(),null,2)],{type:'application/json'}));$('renameProject').onclick=async()=>{const old=state.projectName,n=prompt('Rename project',old)?.trim();if(!n||n===old)return;if(projectNames().includes(n))return alert('Name already exists');try{const data=await dbGet(old)||projectSnapshot();data.projectName=n;await dbSet(n,data);await dbDelete(old);state.projectName=n;await refreshProjects();status('Renamed '+old+' to '+n);}catch(e){alert(e.message)}};$('deleteProject').onclick=async()=>{const n=$('projectSelect').value;if(!n||!confirm('Delete local project '+n+'? Export a ZIP backup first.'))return;try{await dbDelete(n);await refreshProjects();const names=projectNames();if(names.length)await loadNamed(names[0]);else{Object.assign(state,{projectName:'Untitled Project',crs:'',cl:[],original:[],points:[],photos:[],lines:[],reference:[],gisLibrary:[],annotations:[],stationEquations:[],stationingOverlay:null,stationingVisible:true,dimensions:[],ownershipTracts:{},ownershipRows:[],ownershipRoute:null,tractFolders:{},tractDocuments:{},googleTractFolders:{},tractNotes:{},deletedTractNotes:{},buildSheets:{},ownershipSettings:{},layerStyles:{},annotationStart:null,dimensionStart:[],counter:1,history:[]});render();saveCurrent()}}catch(e){alert(e.message)}};$('menuBtn').onclick=()=>toggle();$('closeMenu').onclick=()=>toggle(false);$('epsg').onchange=()=>{const def=EPSG_DEFS[$('epsg').value];if(def){$('proj').value=def;try{proj4(def,WGS,[0,0]);state.crs=def;render();persist();status('EPSG:'+ $('epsg').value+' selected')}catch(e){alert(e.message)}}};$('saveCrs').onclick=()=>{try{const v=$('proj').value.trim();if(!v)throw Error('Enter a PROJ4 definition.');proj4(v,WGS,[0,0]);state.crs=v;render();persist();status('CRS applied')}catch(e){alert(e.message)}};$('gps').onclick=()=>stopGPS();$('gpsCenter').onclick=locateGPS;setupGISUI();$('loadCL').onclick=()=>$('fileCL').click();$('loadProject').onclick=()=>$('fileProject').click();$('fileCL').onchange=e=>importCL(e.target.files[0]);$('fileGIS').onchange=e=>importGIS(e.target.files[0]);$('fileProject').onchange=async e=>{try{await openProject(e.target.files[0])}finally{e.target.value=''}};$('saveProject').onclick=()=>download((state.projectName.replace(/[^a-z0-9_-]/gi,'_')+'_TerraTrace_Field_Software.json'),new Blob([JSON.stringify(projectSnapshot(),null,2)],{type:'application/json'}));$('fetchGeo').onclick=async()=>{try{const r=await fetch($('geoUrl').value);if(!r.ok)throw Error('HTTP '+r.status);addGeoJSON(await r.json());status('GeoJSON loaded')}catch(e){alert('Could not load URL: '+e.message+' (check CORS and permissions)')}};document.querySelectorAll('.mode').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));$('finishLine').onclick=finishLine;$('finishIntersectLines').onclick=ttFinishIntersect;updateUndoButton();$('undo').onclick=()=>{if(!state.history.length){status('No earlier edits to undo');return;}const previous=JSON.parse(state.history.pop());for(const key of Object.keys(previous))state[key]=previous[key];kmzSelectedCL=null;state.selectedLine=null;state.trimTarget=null;state.drawing=[];render();persist();updateUndoButton();status('Edit undone — '+state.history.length+' earlier edit(s) available');};$('resetCL').onclick=()=>{if(!confirm('Restore original CL geometry?'))return;remember();state.cl=structuredClone(state.original);state.stationEquations=[];render();persist()};$('showOriginal').onchange=render;$('showCad').onchange=render;$('showVertices').onchange=()=>render();$('showRef').onchange=render;$('showAnnotations').onchange=render;$('keyinPoint').onclick=keyInSurveyPoint;$('photoReport').onclick=()=>beginPhotoReportPick('html');$('kmz').onclick=openKmzExportDialog;$('dxf').onclick=openDxfExportDialog;$('ttDxfCrsHelper').onclick=ttDownloadCivilCRSHelper;$('exportSelectedKmzCL').onclick=exportSelectedKMZCL;$('exportCADPointsCSV').onclick=beginCADPointsCSVExport;$('kmzBendSummary').onclick=showKMZBendSummary;$('showStationing').onchange=()=>{state.stationingVisible=$('showStationing').checked;render();persist()};$('setStationing').onclick=()=>setMapStationing(false);$('redoStationing').onclick=()=>setMapStationing(true);$('addEquation').onclick=()=>editStationEquation();$('manageEquations').onclick=manageStationEquations;$('modalCancel').onclick=()=>{closeModal();$('modalOK').style.display='';};setMode('select')};function toggle(v){$('drawer').classList.toggle('open',v===undefined?!$('drawer').classList.contains('open'):v)}function setMode(m){ttClearIntersectSelection();cadOperation=null;if(ttRubberBand){map.removeLayer(ttRubberBand);ttRubberBand=null}state.mode=m;ttCadSymbols.modeChanged(m);if(m!=='alignmentPick')window.dispatchEvent(new Event('tt-alignment-mode-exit'));if(gisPreview)gisPreview.clearLayers();gisArea=[];gisRoute=null;state.inverse=[];state.selectedLine=null;ttOffsetSelection=null;ttDrawCursor=null;state.trimTarget=null;state.annotationStart=null;state.dimensionStart=[];dimensionPreview=null;if(map)map.dragging.enable();document.querySelectorAll('.mode').forEach(b=>b.classList.toggle('active',b.dataset.mode===m));$('modeText').textContent=m.toUpperCase();status(m==='exportSurveyVertices'?'Tap the line to export ALL its vertices to CSV':m==='photoReportPick'?'Tap the imported KMZ/KML line near the START end to generate photo report with stations':m==='exportKmzCL'?'Tap a line imported from KMZ/KML to display its PI vertices and export coordinates':m==='delete'?'Tap a CAD point, photo pin, line or vertex to delete':m==='addVertex'?'Tap an imported KMZ/KML line or the edited centerline to insert a vertex':m==='editLine'?'Tap a CAD line or centerline segment to insert a vertex; switch to Select to drag it':m==='stationEquation'?'Tap a centerline vertex to enter BACK and AHEAD stations':m==='dimension'?'Tap first point, second point, then tap where to place the dimension line':m==='annotation'?'Tap the arrow tip (target), then tap where its text should appear':m==='photo'?'Tap map to place a photo pin':m==='gisPickLine'?'Tap any part of a KMZ or CAD line; its FULL length will be buffered':m==='gisPickArea'?'Tap ONE map position to search a circle at your entered buffer radius':m==='inverse'?'Tap first position on any line or map, then tap second position to calculate distance and bearing':m==='intersectLines'?'INTERSECT: tap a segment on the first CAD/KMZ line, then tap the second. Endpoints meet at the corner. Finish to exit':m==='offset'?'Tap a CAD/KMZ segment between two vertices, then tap the offset side':m==='trim'?'TRIM: Tap the cutting line first, then tap the section of another line to remove':m==='draw'?'Pick starting point, move pointer to preview next segment, tap to place; Finish Polyline':m.toUpperCase());render()}
 function deleteItem(kind,i,j){if(!confirm('Delete '+kind+'?'))return;remember();if(kind==='CL vertex'){if(state.cl.length<=2)return alert('A centerline needs at least two vertices');state.cl.splice(i,1);state.stationEquations=(state.stationEquations||[]).filter(x=>x.vertex!==i).map(x=>({...x,vertex:x.vertex>i?x.vertex-1:x.vertex}))}else if(kind==='line vertex'){if(state.lines[i].length<=2)return alert('A polyline needs at least two vertices. Delete the line instead.');state.lines[i].splice(j,1)}else if(kind==='CAD line')state.lines.splice(i,1);else if(kind==='CAD point')state.points.splice(i,1);else if(kind==='photo pin')state.photos.splice(i,1);else if(kind==='annotation')state.annotations.splice(i,1);else if(kind==='dimension')state.dimensions.splice(i,1);render();persist()}
 
+// A shared object editor for native geometry and loaded GIS/KML features.
+const ttObjectAppearance = (() => {
+ const validColor=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
+ let current=null,expected=null,focusBefore=null,ready=false;
+ function object(target){
+  if(!target)return null;
+  if(target.type==='point')return state.points[target.index]||null;
+  if(target.type==='line')return state.lines[target.index]||null;
+  if(target.type==='cl')return state.cl;
+  if(target.type==='original')return state.original;
+  if(target.type==='feature'){
+   for(const group of state.reference){const features=group.type==='FeatureCollection'?group.features||[]:group.type==='Feature'?[group]:[];if(features.includes(target.feature))return target.feature;}
+  }
+  return null;
+ }
+ function isPoint(target){return target?.type==='point'||(target?.type==='feature'&&target.feature?.geometry?.type==='Point');}
+ function name(target){
+  const value=object(target);if(!value)return 'Object';
+  if(target.type==='point')return value.name||value._ttSymbol?.type||'CAD point';
+  if(target.type==='line')return value.name||'CAD line '+(target.index+1);
+  if(target.type==='cl')return 'Edited centerline';
+  if(target.type==='original')return 'Original centerline';
+  return value.properties?.name||value.properties?.Name||value.properties?.CAD_LAYER||'Imported feature';
+ }
+ function close(){
+  if(!ready)return;$('ttObjectAppearanceDialog').hidden=true;current=null;expected=null;
+  focusBefore?.focus?.();focusBefore=null;
+ }
+ function layerEntries(){return ttObjectStyles.layers();}
+ function setError(message){$('ttObjectAppearanceError').hidden=!message;$('ttObjectAppearanceError').textContent=message;}
+ function selectedLayer(){return layerEntries().find(layer=>layer.key===$('ttObjectLayer').value);}
+ function previewColor(){
+  $('ttObjectNewLayerField').hidden=$('ttObjectLayer').value!=='__new__';
+  if($('ttObjectUseLayerColor').checked){
+   const layer=selectedLayer(),saved=layer&&state.layerStyles?.[layer.key];
+   const color=validColor(saved?.color)?saved.color:validColor(layer?.baseColor)?layer.baseColor:ttObjectStyles.get(current)?.color;
+   if(validColor(color)){$('ttObjectColor').value=color;$('ttObjectColorHex').value=color;}
+  }
+  $('ttObjectColorMode').textContent=$('ttObjectUseLayerColor').checked?'Color follows the selected layer.':'Custom color for this object.';
+ }
+ function customColor(value){
+  if(!validColor(value))return;
+  $('ttObjectColor').value=value;$('ttObjectColorHex').value=value;
+  $('ttObjectUseLayerColor').checked=false;previewColor();setError('');
+ }
+ function edit(target){
+  if(!ready||!object(target))return false;
+  current={...target};expected=object(current);focusBefore=document.activeElement;
+  const details=ttObjectStyles.get(current),selector=$('ttObjectLayer');selector.replaceChildren();
+  const groups=new Map();
+  const entries=layerEntries();
+  if(details.layer&&!entries.some(entry=>entry.key===details.layer.key))entries.push(details.layer);
+  for(const layer of entries){
+   const source=layer.source||'Project layers';let group=groups.get(source);
+   if(!group){group=document.createElement('optgroup');group.label=source;groups.set(source,group);selector.append(group);}
+   group.append(new Option(layer.name,layer.key));
+  }
+  selector.append(new Option('＋ New layer…','__new__'));selector.value=details.layer?.key||entries[0]?.key||'__new__';
+  $('ttObjectNewLayer').value='';$('ttObjectAppearanceTitle').textContent='Layer & color — '+name(current);
+  $('ttObjectColor').value=validColor(details.color)?details.color:'#ff0000';$('ttObjectColorHex').value=$('ttObjectColor').value;
+  $('ttObjectUseLayerColor').checked=!validColor(details.customColor);
+  $('ttObjectAppearanceDelete').hidden=!isPoint(current);setError('');previewColor();
+  map.closePopup();$('ttObjectAppearanceDialog').hidden=false;$('ttObjectLayer').focus();return true;
+ }
+ function handle(target,event){
+  if(state.mode!=='select'||!object(target))return false;
+  // A filled property polygon may be above visible linework in the canvas.
+  // Resolve the nearby point or line before using the polygon as a fallback.
+  if(target.type==='feature'&&/Polygon$/.test(target.feature?.geometry?.type||'')&&event?.latlng){
+   target=pickAt(map.latLngToContainerPoint(event.latlng))||target;
+  }
+  const native=event?.originalEvent||event;
+  native?.preventDefault?.();native?.stopPropagation?.();native?.stopImmediatePropagation?.();
+  if(event?.originalEvent)L.DomEvent.stopPropagation(event);
+  if(event)event._stopped=true;
+  return edit(target);
+ }
+ function apply(){
+  if(!current||object(current)!==expected){close();return;}
+  const raw=$('ttObjectColorHex').value.trim();
+  if(!validColor(raw)){setError('Enter a six-digit color such as #FF0000.');return;}
+  const choice=$('ttObjectLayer').value,newName=$('ttObjectNewLayer').value.trim();
+  if(choice==='__new__'&&!newName){setError('Enter a name for the new layer.');$('ttObjectNewLayer').focus();return;}
+  if(newName.length>120){setError('Use a layer name of 120 characters or fewer.');return;}
+  const changes={color:$('ttObjectUseLayerColor').checked?null:raw.toLowerCase()};
+  if(choice==='__new__')changes.layerName=newName;else changes.layerKey=choice;
+  const target=current,label=name(current);
+  try{
+   remember();ttObjectStyles.set(target,changes);close();render();persist();
+   status(label+' layer and color updated.');
+  }catch(e){setError(e.message);}
+ }
+ function remove(){
+  if(!current||object(current)!==expected)return close();
+  const target=current;
+  if(target.type==='point'){
+   const record=object(target);deleteItem('CAD point',target.index);
+   if(!state.points.includes(record))close();
+  }else if(target.type==='feature'&&target.feature.geometry?.type==='Point'){
+   const index=state.reference.findIndex(g=>(g.type==='FeatureCollection'?g.features||[]:g.type==='Feature'?[g]:[]).includes(target.feature));
+   if(index>=0){deleteGISFeature(index,target.feature);if(!object(target))close();}
+  }
+ }
+ function targetForLayer(layer){
+  if(layer._ttPointRecord){const index=state.points.indexOf(layer._ttPointRecord);if(index>=0)return {type:'point',index};}
+  if(layer._ttSymbolPoint){const index=state.points.indexOf(layer._ttSymbolPoint);if(index>=0)return {type:'point',index};}
+  if(layer._ttAlignmentCADKey==='cl')return {type:'cl'};
+  if(/^cad:\d+$/.test(layer._ttAlignmentCADKey||''))return {type:'line',index:Number(layer._ttAlignmentCADKey.split(':')[1])};
+  if(originalLayer?.hasLayer(layer)&&typeof layer.getLatLngs==='function')return {type:'original'};
+  if(layer.feature&&object({type:'feature',feature:layer.feature}))return {type:'feature',feature:layer.feature};
+  return null;
+ }
+ function bindLayers(){
+  if(!ready||!map)return;
+  map.eachLayer(layer=>{
+   const target=targetForLayer(layer);if(!target)return;
+   layer._ttAppearanceTarget=target;
+   if(layer._ttAppearanceContextHandled)return;
+   layer._ttAppearanceContextHandled=true;
+   layer.on('contextmenu',e=>handle(layer._ttAppearanceTarget,e));
+  });
+ }
+ function pickAt(screen){
+  let best=null,distance=14,polygon=null;
+  const segment=(a,b)=>{
+   const x=b.x-a.x,y=b.y-a.y,den=x*x+y*y;
+   const t=den?Math.max(0,Math.min(1,((screen.x-a.x)*x+(screen.y-a.y)*y)/den)):0;
+   return Math.hypot(screen.x-a.x-t*x,screen.y-a.y-t*y);
+  };
+  const offer=(target,d,priority)=>{if(d<distance||(d===distance&&priority)){distance=d;best=target;}};
+  map.eachLayer(layer=>{
+   const target=layer._ttAppearanceTarget;if(!target||!object(target))return;
+   const visibleStroke=(layer.options?.opacity??1)>.001,visibleFill=(layer.options?.fillOpacity??0)>.001;
+   if(!visibleStroke&&!visibleFill)return;
+   if(typeof layer.getLatLng==='function'){
+    const p=map.latLngToContainerPoint(layer.getLatLng()),d=screen.distanceTo(p);
+    const size=Number(layer.options.ttPointSize||layer.options.icon?.options?.iconSize?.[0]||12);
+    if(d<=Math.max(10,size/2+4))offer(target,Math.max(0,d-2),true);
+   }else if(typeof layer.getLatLngs==='function'){
+    const visit=values=>{
+     if(!Array.isArray(values))return;
+     if(values[0]?.lat!==undefined){
+      if(!visibleStroke)return;
+      for(let i=1;i<values.length;i++)offer(target,segment(map.latLngToContainerPoint(values[i-1]),map.latLngToContainerPoint(values[i])),false);
+      if(layer instanceof L.Polygon&&values.length>2)offer(target,segment(map.latLngToContainerPoint(values.at(-1)),map.latLngToContainerPoint(values[0])),false);
+     }else for(const value of values)visit(value);
+    };
+    visit(layer.getLatLngs());
+    if(visibleFill&&target.type==='feature'&&/Polygon$/.test(target.feature.geometry?.type||'')){
+     try{const ll=map.containerPointToLatLng(screen);if(turf.booleanPointInPolygon(turf.point([ll.lng,ll.lat]),target.feature))polygon=target;}catch(e){}
+    }
+   }
+  });
+  return best||polygon;
+ }
+ function refresh(){
+  if(current&&object(current)!==expected)close();bindLayers();
+ }
+ function pointColor(p){
+  const fallback=p?._ttPointImport?'#ff0000':p?._ttSymbol?(window.TTCADSymbols?.details?.(p._ttSymbol.type)?.color||'#ffffff'):'#23d7f3';
+  return ttObjectStyles.resolvePoint(p,fallback);
+ }
+ function init(){
+  if(ready)return;ready=true;
+  const overlay=document.createElement('div');overlay.id='ttObjectAppearanceDialog';overlay.hidden=true;
+  overlay.innerHTML=`<div class="tt-object-card" role="dialog" aria-modal="true" aria-labelledby="ttObjectAppearanceTitle">
+   <div class="tt-object-head"><h3 id="ttObjectAppearanceTitle">Layer &amp; color</h3><button id="ttObjectAppearanceClose" class="btn tt-object-close" type="button" aria-label="Close layer and color editor">✕</button></div>
+   <label for="ttObjectLayer">Layer</label><select id="ttObjectLayer"></select>
+   <div id="ttObjectNewLayerField" hidden><label for="ttObjectNewLayer">New layer name</label><input id="ttObjectNewLayer" maxlength="120" placeholder="For example: Fence, Intake Pad, Survey Points"></div>
+   <label for="ttObjectColor">Color</label><div class="tt-object-colors"><input id="ttObjectColor" type="color" value="#ff0000"><input id="ttObjectColorHex" value="#FF0000" maxlength="7" aria-label="Hex color" spellcheck="false"></div>
+   <label class="tt-object-check"><input id="ttObjectUseLayerColor" type="checkbox">Use layer color</label>
+   <p id="ttObjectColorMode" class="tt-object-note"></p><p class="tt-object-note">Assign this object to an existing layer or create a new one. Choosing a color sets an individual override.</p>
+   <div id="ttObjectAppearanceError" class="tt-object-error" role="status" hidden></div>
+   <div class="tt-object-actions"><button id="ttObjectAppearanceCancel" class="btn" type="button">Cancel</button><button id="ttObjectAppearanceApply" class="btn primary" type="button">Apply</button></div>
+   <button id="ttObjectAppearanceDelete" class="btn" type="button" hidden>Delete this point</button>
+  </div>`;
+  document.body.append(overlay);
+  $('ttObjectLayer').onchange=previewColor;$('ttObjectUseLayerColor').onchange=previewColor;
+  for(const type of ['input','change'])$('ttObjectColor').addEventListener(type,e=>customColor(e.target.value));
+  $('ttObjectColorHex').onchange=e=>{const value=e.target.value.trim();customColor(value.startsWith('#')?value:'#'+value);};
+  $('ttObjectAppearanceClose').onclick=close;$('ttObjectAppearanceCancel').onclick=close;
+  $('ttObjectAppearanceApply').onclick=apply;$('ttObjectAppearanceDelete').onclick=remove;
+  overlay.addEventListener('keydown',e=>{
+   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}
+   if(e.key==='Tab'){
+    const nodes=[...overlay.querySelectorAll('button:not(:disabled),input,select')].filter(node=>!node.closest('[hidden]'));
+    if(!nodes.length)return;
+    if(e.shiftKey&&document.activeElement===nodes[0]){e.preventDefault();nodes.at(-1).focus();}
+    else if(!e.shiftKey&&document.activeElement===nodes.at(-1)){e.preventDefault();nodes[0].focus();}
+   }
+  });
+  window.ttObjectAppearance={edit,handle,editPoint:index=>edit({type:'point',index}),contextPoint:(index,e)=>handle({type:'point',index},e),pointColor,close};
+  refresh();
+ }
+ return {init,refresh,edit,handle,pickAt,pointColor,close};
+})();
+
+
 // CSV/XLSX rows remain ordinary project points, with their source attributes and display choices.
 const ttPointImport = (() => {
  const parser=window.TTCADPointImport;
  const FIELDS=['name','northing','easting','elevation','latitude','longitude','description'];
  const fieldId=field=>'ttPointImport'+field[0].toUpperCase()+field.slice(1);
  const finite=v=>typeof v==='number'&&Number.isFinite(v);
+ const validColor=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
  const sizeValue=value=>Math.round(Math.max(4,Math.min(48,Number(value)||14)));
- let ready=false,session=null,loadSerial=0,defaultSize=14,liveSizing=false,previousFocus=null;
+ let ready=false,session=null,loadSerial=0,defaultSize=14,defaultColor='#ff0000',liveSizing=false,previousFocus=null;
  const markers=new Set();
  const ordinary=p=>p&&!p._ttSymbol;
  const imported=p=>!!p?._ttPointImport;
  const sizeFor=p=>sizeValue(p?._ttPointStyle?.size ?? (imported(p)?14:16));
+ function colorFor(p){
+  const fallback=validColor(p?._ttPointStyle?.color)?p._ttPointStyle.color:(imported(p)?'#ff0000':'#23d7f3');
+  const resolved=window.ttObjectAppearance?.pointColor?.(p)??ttObjectStyles.resolvePoint(p,fallback);
+  return (validColor(resolved)?resolved:fallback).toLowerCase();
+ }
  const pointRecords=()=>state.points.filter(ordinary);
  const validPosition=ll=>ll&&finite(ll.lat)&&finite(ll.lng)&&Math.abs(ll.lat)<=90&&Math.abs(ll.lng)<=180;
  const table=()=>session?.sheets?.[Number($('ttPointImportSheet')?.value)||0];
@@ -1320,7 +1556,7 @@ const ttPointImport = (() => {
   previousFocus?.focus?.();previousFocus=null;
  }
  function reset(){
-  liveSizing=false;defaultSize=14;
+  liveSizing=false;defaultSize=14;defaultColor='#ff0000';
   if(ready)close();else{loadSerial++;session=null;}
  }
  async function openFile(file){
@@ -1344,6 +1580,7 @@ const ttPointImport = (() => {
    $('ttPointImportHeaders').value='auto';crsOptions();
    $('ttPointImportFileName').textContent=file.name;
    $('ttPointImportDialog').hidden=false;configureSheet();
+   $('ttPointImportDialog').querySelector('.tt-point-dialog-body').scrollTop=0;
    $('ttPointImportStatus').textContent='Review the columns and labels, then import the points.';
    $('ttPointImportCoordinates').focus();
   }catch(e){if(serial!==loadSerial)return;$('ttPointImportStatus').textContent='Import failed: '+e.message;alert('Point import: '+e.message);}
@@ -1403,9 +1640,9 @@ const ttPointImport = (() => {
   }).filter(Boolean);
  }
  function pointSVG(p,size){
-  const cross=imported(p)||p._ttPointStyle?.shape==='circle-x';
+  const cross=imported(p)||p._ttPointStyle?.shape==='circle-x',color=colorFor(p);
   return '<svg xmlns="http://www.w3.org/2000/svg" width="'+size+'" height="'+size+'" viewBox="0 0 16 16" aria-hidden="true">'+
-   (cross?'<g fill="none" stroke-linecap="round"><circle cx="8" cy="8" r="6" stroke="#ffffff" stroke-width="2.5"/><path d="M3.76 3.76L12.24 12.24M3.76 12.24L12.24 3.76" stroke="#ffffff" stroke-width="2.5"/><circle cx="8" cy="8" r="6" stroke="#13bce0" stroke-width="1.3"/><path d="M3.76 3.76L12.24 12.24M3.76 12.24L12.24 3.76" stroke="#13bce0" stroke-width="1.3"/></g>':'<circle cx="8" cy="8" r="6" fill="#23d7f3" stroke="#ffffff" stroke-width="2"/>')+'</svg>';
+   (cross?'<g fill="none" stroke-linecap="round"><circle cx="8" cy="8" r="6" stroke="#ffffff" stroke-width="2.5"/><path d="M3.76 3.76L12.24 12.24M3.76 12.24L12.24 3.76" stroke="#ffffff" stroke-width="2.5"/><circle cx="8" cy="8" r="6" stroke="'+color+'" stroke-width="1.3"/><path d="M3.76 3.76L12.24 12.24M3.76 12.24L12.24 3.76" stroke="'+color+'" stroke-width="1.3"/></g>':'<circle cx="8" cy="8" r="6" fill="'+color+'" stroke="#ffffff" stroke-width="2"/>')+'</svg>';
  }
  function iconFor(p){
   const size=sizeFor(p),text=labels(p);
@@ -1415,11 +1652,11 @@ const ttPointImport = (() => {
   const meta=p._ttPointImport;
   return '<div class="tt-point-popup"><b>'+esc(p.name||'CAD point')+'</b>'+(meta?'<div style="margin-top:5px;font-size:11px">'+esc(meta.file)+(meta.sheet&&meta.sheet!=='CSV'?' · '+esc(meta.sheet):'')+' · row '+esc(meta.row)+'</div>':'')+
    (meta?'<table>'+Object.entries(meta.attributes||{}).map(([key,value])=>'<tr><th>'+esc(key)+'</th><td>'+esc(value)+'</td></tr>').join('')+'</table>':'')+
-   '<p><button type="button" onclick="window.vectorEditPoint('+i+')">Rename point</button></p></div>';
+   '<div class="tt-point-popup-actions"><button type="button" class="tt-point-edit-appearance" data-point-index="'+i+'" onclick="window.ttObjectAppearance?.editPoint('+i+')">Layer / Color</button><button type="button" class="tt-point-rename" data-point-index="'+i+'" onclick="window.vectorEditPoint('+i+')">Rename</button><button type="button" class="tt-point-delete" data-point-index="'+i+'" onclick="window.ttPointImport.deletePoint('+i+')">Delete point</button></div></div>';
  }
  function renderPoint(p,i){
-  if(!ordinary(p)||(!imported(p)&&!p._ttPointStyle))return false;
-  const marker=L.marker(coords(p),{icon:iconFor(p),draggable:state.mode==='select',keyboard:true,title:p.name||'Survey point',ttImportedPoint:imported(p),ttPointIndex:i,ttPointSize:sizeFor(p)}).addTo(pointLayer);
+  if(!ordinary(p))return false;
+  const marker=L.marker(coords(p),{icon:iconFor(p),draggable:state.mode==='select',keyboard:true,title:p.name||'Survey point',ttImportedPoint:imported(p),ttPointIndex:i,ttPointSize:sizeFor(p),ttPointColor:colorFor(p)}).addTo(pointLayer);
   marker._ttPointRecord=p;markers.add(marker);
   marker.on('click',e=>{
    L.DomEvent.stopPropagation(e);
@@ -1429,6 +1666,11 @@ const ttPointImport = (() => {
    if(state.mode!=='select'){onMapClick(e);return;}
    marker.bindPopup(popup(p,state.points.indexOf(p)),{maxWidth:370}).openPopup();
   });
+  marker.on('contextmenu',e=>{
+   L.DomEvent.stopPropagation(e);L.DomEvent.preventDefault(e.originalEvent||e);
+   window.ttObjectAppearance?.contextPoint?.(state.points.indexOf(p),e);
+  });
+  marker._ttAppearanceContextHandled=true;
   marker.on('dragstart',()=>{remember();marker.closePopup();});
   marker.on('dragend',()=>{
    try{const ll=marker.getLatLng();if(!validPosition(ll))throw Error('Invalid point position.');
@@ -1437,6 +1679,24 @@ const ttPointImport = (() => {
    }catch(e){alert(e.message);render();}
   });
   return true;
+ }
+ function deletePoint(index){
+  const i=Number(index);
+  if(!Number.isInteger(i)||i<0||i>=state.points.length||!ordinary(state.points[i]))return;
+  deleteItem('CAD point',i);
+ }
+ function recolor(value){
+  if(!validColor(value))return;
+  const color=value.toLowerCase(),points=pointRecords();defaultColor=color;
+  const changed=points.some(p=>!validColor(p._ttPointStyle?.color)||p._ttPointStyle.color.toLowerCase()!==color);
+  if(changed){
+   // One saved edit covers the entire group, including points currently using layer colors.
+   remember();
+   for(const p of points)p._ttPointStyle={...p._ttPointStyle,shape:p._ttPointStyle?.shape||(imported(p)?'circle-x':'cadpin'),color};
+   render();persist();
+   status('Changed '+points.length.toLocaleString()+' point'+(points.length===1?'':'s')+' to '+color.toUpperCase()+'. Undo restores the previous colors.');
+  }
+  refresh();
  }
  function resize(value,preview=false){
   const size=sizeValue(value),points=pointRecords();defaultSize=size;
@@ -1457,12 +1717,17 @@ const ttPointImport = (() => {
   if(sizes.length===1)defaultSize=sizes[0];
   $('ttPointSize').value=defaultSize;$('ttPointSizeRange').value=defaultSize;
   $('ttPointSizeStatus').textContent=points.length?points.length.toLocaleString()+' point'+(points.length===1?'':'s')+' · '+(sizes.length>1?'mixed sizes — move the slider to resize all':defaultSize+' px for all points'):'Applies to imported and ordinary CAD points. New imports use this size.';
+  const colors=[...new Set(points.map(colorFor))];
+  if(colors.length===1)defaultColor=colors[0];
+  $('ttPointColor').value=defaultColor;
+  $('ttApplyPointColor').disabled=!points.length;
+  $('ttPointColorStatus').textContent=points.length?(colors.length>1?'Mixed colors — apply one color to all points.':colors[0].toUpperCase()+' for all points.'):'Imported points start as red circles with an X.';
  }
  function init(){
   if(ready)return;ready=true;
   const overlay=document.createElement('div');overlay.id='ttPointImportDialog';overlay.hidden=true;
   overlay.innerHTML=`<section class="tt-point-dialog" role="dialog" aria-modal="true" aria-labelledby="ttPointImportTitle">
-   <header class="tt-point-dialog-head"><div><h3 id="ttPointImportTitle">Import survey points</h3><p id="ttPointImportFileName"></p></div><button id="ttPointImportClose" class="btn" type="button" aria-label="Close point import">✕ Close</button></header>
+   <div class="tt-point-dialog-head"><div><h3 id="ttPointImportTitle">Import survey points</h3><p id="ttPointImportFileName"></p></div><button id="ttPointImportClose" class="btn" type="button" aria-label="Close point import">✕ Close</button></div>
    <div class="tt-point-dialog-body"><div class="tt-point-grid">
     <div id="ttPointImportSheetField"><label for="ttPointImportSheet">Excel worksheet</label><select id="ttPointImportSheet"></select></div>
     <div><label for="ttPointImportHeaders">Column headers</label><select id="ttPointImportHeaders"><option value="auto">Auto-detect headers</option><option value="yes">First nonempty row has headers</option><option value="no">No header row</option></select></div>
@@ -1479,7 +1744,7 @@ const ttPointImport = (() => {
    <div id="ttPointImportWarnings" class="tt-point-warning" hidden></div><div id="ttPointImportSummary" role="status" aria-live="polite"></div>
    <div id="ttPointImportErrors" class="tt-point-error" hidden></div><label id="ttPointImportSkipInvalidRow" class="tt-point-check" hidden><input id="ttPointImportSkipInvalid" type="checkbox"><span id="ttPointImportSkipInvalidText"></span></label>
    <div class="tt-point-table-wrap"><table><thead id="ttPointImportTableHead"></thead><tbody id="ttPointImportTableBody"></tbody></table></div><p class="tt-point-hint" id="ttPointImportPreviewNote"></p>
-   </div><footer class="tt-point-dialog-footer"><button class="btn" id="ttPointImportCancel" type="button">Cancel</button><button class="btn primary" id="ttPointImportCommit" type="button" disabled>Import points</button></footer>
+   </div><div class="tt-point-dialog-footer"><button class="btn" id="ttPointImportCancel" type="button">Cancel</button><button class="btn primary" id="ttPointImportCommit" type="button" disabled>Import points</button></div>
   </section>`;
   document.body.append(overlay);
   $('ttImportPointsButton').onclick=()=>$('ttPointFile').click();
@@ -1489,6 +1754,8 @@ const ttPointImport = (() => {
   for(const id of ['ttPointImportCoordinates','ttPointImportCRS','ttPointImportSkipInvalid',...FIELDS.map(fieldId)])$(id).onchange=updateValidation;
   $('ttPointImportNoLabels').onclick=()=>{for(const input of $('ttPointImportLabels').querySelectorAll('input'))input.checked=false;renderTable();};
   $('ttPointImportCommit').onclick=commit;
+  $('ttPointColor').oninput=e=>{if(validColor(e.target.value))defaultColor=e.target.value.toLowerCase();};
+  $('ttApplyPointColor').onclick=()=>recolor($('ttPointColor').value);
   $('ttPointSize').onchange=e=>resize(e.target.value);
   $('ttPointSizeRange').oninput=e=>resize(e.target.value,true);
   $('ttPointSizeRange').onchange=e=>resize(e.target.value,false);
@@ -1501,9 +1768,9 @@ const ttPointImport = (() => {
     if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
    }
   });
-  refresh();window.ttPointImport={openFile,close,refresh};
+  refresh();window.ttPointImport={openFile,close,refresh,deletePoint};
  }
- return {init,refresh,renderPoint,iconFor,labels,sizeFor,resize,openFile,reset};
+ return {init,refresh,renderPoint,iconFor,labels,sizeFor,colorFor,resize,recolor,openFile,reset,deletePoint};
 })();
 
 
@@ -1540,11 +1807,18 @@ const ttCadSymbols = (() => {
    html:catalog().svg(value.type,{...value,showGrip:grip,gripColor:'#36c9ff'}),
    iconSize:[value.size,value.size],iconAnchor:[value.size/2,value.size/2],popupAnchor:[0,-value.size/2]});
  }
+ function displayMeta(p) {
+  const meta=clean(p._ttSymbol),descriptor=ttObjectStyles.pointDescriptor(p);
+  const assigned=ttObjectStyles.clean(p._ttAppearance).layer;
+  const layerColor=state.layerStyles?.[descriptor.key]?.color;
+  if(validColor(meta.color)||assigned||validColor(layerColor))meta.color=ttObjectStyles.resolvePoint(p,catalog()?.get(meta.type)?.color||'#ffffff');
+  return meta;
+ }
  function refreshGrips() {
   for(const marker of markerSet){
    const p = marker._ttSymbolPoint;
    if(!map.hasLayer(marker)){markerSet.delete(marker);continue;}
-   if(isSymbol(p))marker.setIcon(iconFor(p._ttSymbol,state.mode === 'select' && p === selected()));
+   if(isSymbol(p))marker.setIcon(iconFor(displayMeta(p),state.mode === 'select' && p === selected()));
   }
  }
  function openPanel() {
@@ -1556,22 +1830,23 @@ const ttCadSymbols = (() => {
  function refresh() {
   if(!ready)return;
   invalidate();
-  const p = selected(), meta = settings(), type = catalog()?.get(meta.type);
+  const p = selected(), meta = settings(), type = catalog()?.get(meta.type), displayed=p?displayMeta(p):meta;
   for(const b of $('ttCadSymbolGrid').querySelectorAll('[data-tt-symbol]')){
    const pressed = b.dataset.ttSymbol === meta.type;
    b.classList.toggle('active',pressed);b.setAttribute('aria-pressed',String(pressed));
   }
   $('ttCadSymbolSize').value = meta.size;
   $('ttCadSymbolRotation').value = meta.rotation;
-  $('ttCadSymbolColor').value = meta.color || (validColor(type?.color)?type.color:'#ffffff');
+  $('ttCadSymbolColor').value = displayed.color || (validColor(type?.color)?type.color:'#ffffff');
   $('ttCadSymbolOriginalColor').disabled = !meta.color;
+  $('ttCadSymbolOriginalColor').textContent=p&&(ttObjectStyles.clean(p._ttAppearance).layer||validColor(state.layerStyles?.[ttObjectStyles.pointDescriptor(p).key]?.color))?'Use layer color':'Use original colors';
   $('ttCadSymbolSelectedActions').hidden = !p;
   $('ttCadSymbolDone').hidden = state.mode !== 'symbol';
   $('ttCadSymbolStatus').textContent = state.mode === 'symbol'
    ? (type?.label || meta.type)+' selected. Click or tap the map to place its center. Esc cancels.'
    : p ? (p.name || type?.label || meta.type)+' selected. Drag the blue center grip to move it.'
    : 'Choose a symbol, then click or tap its center location on the map.';
-  $('ttCadSymbolColorStatus').textContent = meta.color ? 'Custom color' : 'Original block colors';
+  $('ttCadSymbolColorStatus').textContent = meta.color ? 'Custom color' : displayed.color ? 'Layer color' : 'Original block colors';
   refreshGrips();
  }
  function buildSnapIndex() {
@@ -1685,10 +1960,11 @@ const ttCadSymbols = (() => {
  }
  function renderPoint(p,i) {
   if(!isSymbol(p))return false;
-  const m = L.marker(coords(p),{icon:iconFor(p._ttSymbol,state.mode === 'select' && p === selected()),
+  const displayed=displayMeta(p);
+  const m = L.marker(coords(p),{icon:iconFor(displayed,state.mode === 'select' && p === selected()),
    draggable:state.mode === 'select',keyboard:true,title:p.name || p._ttSymbol.type,
-   ttCadSymbol:true,ttSymbolIndex:i,zIndexOffset:300}).addTo(pointLayer);
-  m._ttSymbolPoint=p;markerSet.add(m);
+   ttCadSymbol:true,ttSymbolIndex:i,ttPointIndex:i,ttPointColor:displayed.color||null,zIndexOffset:300}).addTo(pointLayer);
+  m._ttSymbolPoint=p;m._ttPointRecord=p;markerSet.add(m);
   m.bindTooltip(esc(p.name || p._ttSymbol.type),{direction:'top'});
   m.on('click',e=>{
    stopEvent(e);
@@ -1762,10 +2038,134 @@ const ttCadSymbols = (() => {
 
 
 // Layer styles are display settings. Survey geometry and source material colors stay intact.
+// Object appearance is display metadata. Source coordinates, names and material colors remain original.
+const ttObjectStyles = (() => {
+ const validColor=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
+ const text=value=>typeof value==='string'||typeof value==='number'?String(value).trim():'';
+ function cleanLayer(value){
+  if(!value||typeof value!=='object'||!text(value.key)||!text(value.name))return null;
+  const layer={key:text(value.key).slice(0,4096),name:text(value.name).slice(0,200),source:text(value.source).slice(0,300)||'Project layers'};
+  if(window.TTSurveyLineTypes?.types.some(t=>t.id===value.inferred))layer.inferred=value.inferred;
+  if(validColor(value.baseColor))layer.baseColor=value.baseColor.toLowerCase();
+  if(Number.isFinite(value.defaultSize)&&value.defaultSize>=.5&&value.defaultSize<=8)layer.defaultSize=value.defaultSize;
+  return layer;
+ }
+ function clean(value){
+  const out={};if(!value||typeof value!=='object')return out;
+  const layer=cleanLayer(value.layer);if(layer)out.layer=layer;
+  if(validColor(value.color))out.color=value.color.toLowerCase();
+  return out;
+ }
+ function lineFor(key){
+  if(key==='cl')return state.cl;
+  if(key==='original')return state.original;
+  const index=/^cad:\d+$/.test(String(key))?Number(String(key).slice(4)):-1;
+  return state.lines[index]||null;
+ }
+ function lineAppearance(line){
+  if(!Array.isArray(line))return {};
+  for(const point of line){const value=clean(point?._ttAppearance);if(Object.keys(value).length)return value;}
+  return {};
+ }
+ function cadAppearance(key){return lineAppearance(lineFor(key));}
+ function decorate(base,appearance,point=false){
+  const value=clean(appearance),layer=value.layer;
+  if(!layer)return {...base,objectColor:point?null:value.color||null};
+  return {...base,key:layer.key,name:layer.name,path:layer.name,source:layer.source,
+   inferred:layer.inferred||window.TTSurveyLineTypes.infer(layer.name),
+   defaultSize:layer.defaultSize||base.defaultSize,assignedBaseColor:layer.baseColor||base.baseColor,
+   objectColor:point?null:value.color||null};
+ }
+ function pointBase(p){
+  if(p?._ttSymbol)return {key:'point:symbols',name:'CAD symbols',source:'Project geometry',inferred:'solid',defaultSize:1.5,baseColor:window.TTCADSymbols?.get?.(p._ttSymbol.type)?.color||'#ffffff',pointLayer:true};
+  if(p?._ttPointImport){
+   const file=text(p._ttPointImport.file)||'Imported points',batch=text(p._ttPointImport.batchId)||file;
+   return {key:'point:import:'+encodeURIComponent(batch),name:file,source:'Imported points',inferred:'solid',defaultSize:1.5,baseColor:'#ff0000',pointLayer:true};
+  }
+  return {key:'point:cad',name:'CAD points',source:'Project geometry',inferred:'solid',defaultSize:1.5,baseColor:'#23d7f3',pointLayer:true};
+ }
+ function pointDescriptor(p){return decorate(pointBase(p),p?._ttAppearance,true);}
+ function resolvePoint(p,fallback){
+  const direct=p?._ttSymbol?.color||p?._ttPointStyle?.color;
+  if(validColor(direct))return direct.toLowerCase();
+  const d=pointDescriptor(p),layerColor=state.layerStyles?.[d.key]?.color;
+  if(validColor(layerColor))return layerColor.toLowerCase();
+  return d.assignedBaseColor||fallback||d.baseColor;
+ }
+ function targetObject(target){
+  if(target?.type==='point'){const p=state.points[target.index];if(!p)throw Error('This point is no longer available.');return p;}
+  if(target?.type==='feature'){if(!target.feature?.geometry)throw Error('This feature is no longer available.');return target.feature;}
+  const key=target?.type==='line'?'cad:'+target.index:target?.type;
+  const line=lineFor(key);if(!line?.length)throw Error('This line is no longer available.');return line;
+ }
+ function descriptor(target,original=false){
+  const object=targetObject(target);
+  if(target.type==='point')return original?pointBase(object):pointDescriptor(object);
+  if(target.type==='feature')return ttLayerManager.objectDescriptor(target.feature,original);
+  return ttLayerManager.cadDescriptor(target.type==='line'?'cad:'+target.index:target.type,original);
+ }
+ function get(target){
+  const object=targetObject(target),d=descriptor(target),original=descriptor(target,true);
+  let customColor,appearance,color;
+  if(target.type==='point'){
+   appearance=clean(object._ttAppearance);customColor=object._ttSymbol?.color||object._ttPointStyle?.color;
+   color=resolvePoint(object,original.baseColor);
+  }else{
+   appearance=clean(target.type==='feature'?object.properties?._ttAppearance:lineAppearance(object));
+   customColor=appearance.color;
+   color=target.type==='feature'?ttLayerManager.resolveFeature(object).color:ttLayerManager.resolveCAD(target.type==='line'?'cad:'+target.index:target.type).color;
+  }
+  return {layer:cleanLayer(d),baseLayer:cleanLayer(original),assignedLayer:appearance.layer||null,
+   color:validColor(color)?color:'#23d7f3',customColor:validColor(customColor)?customColor.toLowerCase():null};
+ }
+ function layers(){return ttLayerManager.objectLayerOptions();}
+ function writeLine(line,appearance){
+  for(const point of line){if(Object.keys(appearance).length)point._ttAppearance=structuredClone(appearance);else delete point._ttAppearance;}
+ }
+ function copyLineAppearance(from,to){writeLine(to,lineAppearance(from));return to;}
+ function set(target,patch={}){
+  const object=targetObject(target),before=get(target);
+  let appearance=clean(target.type==='point'?object._ttAppearance:target.type==='feature'?object.properties?._ttAppearance:lineAppearance(object));
+  if(Object.hasOwn(patch,'layerName')&&text(patch.layerName)){
+   const name=text(patch.layerName).slice(0,200),key='user:'+encodeURIComponent(name.toLowerCase());
+   const existing=layers().find(layer=>layer.key===key);
+   appearance.layer=existing?cleanLayer(existing):{key,name,source:'Project layers',inferred:window.TTSurveyLineTypes.infer(name),defaultSize:1.5,baseColor:before.color};
+  }else if(Object.hasOwn(patch,'layerKey')){
+   if(!patch.layerKey||patch.layerKey===before.baseLayer.key)delete appearance.layer;
+   else{
+    const found=layers().find(layer=>layer.key===patch.layerKey);
+    if(!found)throw Error('Choose a layer from the list or enter a new layer name.');
+    appearance.layer=cleanLayer(found);
+   }
+  }
+  if(Object.hasOwn(patch,'color')){
+   const color=patch.color===null?null:validColor(patch.color)?patch.color.toLowerCase():undefined;
+   if(color===undefined)throw Error('Choose a valid color.');
+   if(target.type==='point'){
+    const field=object._ttSymbol?'_ttSymbol':'_ttPointStyle';object[field]={...(object[field]||{})};
+    if(color===null)delete object[field].color;else object[field].color=color;
+    delete appearance.color;
+   }else if(color===null)delete appearance.color;else appearance.color=color;
+  }
+  if(target.type==='point'){
+   if(Object.keys(appearance).length)object._ttAppearance=appearance;else delete object._ttAppearance;
+  }else if(target.type==='feature'){
+   object.properties=object.properties||{};
+   if(Object.keys(appearance).length)object.properties._ttAppearance=appearance;else delete object.properties._ttAppearance;
+  }else writeLine(object,appearance);
+  ttLayerManager.invalidateObjectStyles();
+  return get(target);
+ }
+ return {validColor,clean,cleanLayer,lineAppearance,cadAppearance,decorate,pointBase,pointDescriptor,resolvePoint,get,set,layers,copyLineAppearance};
+})();
+
+
 const ttLayerManager = (() => {
  const catalog=window.TTSurveyLineTypes;
  const featuresOf=g=>g?.type==='FeatureCollection'?g.features||[]:g?.type==='Feature'?[g]:[];
  const isLine=f=>/(?:LineString|Polygon)$/.test(f?.geometry?.type||'');
+ const isPoint=f=>/Point$/.test(f?.geometry?.type||'');
+ const isManaged=f=>isLine(f)||isPoint(f);
  const text=v=>typeof v==='string'||typeof v==='number'?String(v).trim():'';
  const validColor=v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v);
  const DEFAULT_IMPORT_SIZE=1.5,MIN_SIZE=.5,MAX_SIZE=8;
@@ -1820,38 +2220,44 @@ const ttLayerManager = (() => {
   const names=layerName(f,name),id=g?sourceId(g,state.reference.indexOf(g)):'preview:'+name;
   const kml=!!f.properties?._kmzLayer||/\.km[zl]$/i.test(name);
   const fallbackSize=/(?:Polygon)$/.test(f.geometry?.type||'')?2:4;
-  const d={...names,key:'ref:'+id+':'+names.path,source:name,baseColor:f.properties?._color||'#d2a9ff',defaultSize:kml?DEFAULT_IMPORT_SIZE:boundedSize(Math.max(fallbackSize,Number(f.properties?._width)||fallbackSize),fallbackSize),kml,feature:f,collection:g||null,external:!g};
+  const base={...names,key:'ref:'+id+':'+names.path,source:name,baseColor:f.properties?._color||'#d2a9ff',defaultSize:kml?DEFAULT_IMPORT_SIZE:boundedSize(Math.max(fallbackSize,Number(f.properties?._width)||fallbackSize),fallbackSize),kml,feature:f,collection:g||null,external:!g,pointLayer:isPoint(f)};
+  const d={...ttObjectStyles.decorate(base,f.properties?._ttAppearance),defaultDescriptor:base};
   featureInfo.set(f,d);return d;
  }
  function resolve(d){
   const saved=Object.hasOwn(settings(),d.key)?settings()[d.key]:{},type=catalog.types.some(t=>t.id===saved?.type)?saved.type:d.inferred||'solid';
-  const overrideColor=validColor(saved?.color)?saved.color:null;
+  const layerOverrideColor=validColor(saved?.color)?saved.color:null;
+  const objectOverrideColor=validColor(d.objectColor)?d.objectColor:null;
+  const overrideColor=objectOverrideColor||layerOverrideColor;
   const explicitSize=validSize(saved?.size),defaultSize=boundedSize(d.defaultSize,DEFAULT_IMPORT_SIZE),size=explicitSize?saved.size:defaultSize;
-  return {key:d.key,type,color:overrideColor||d.baseColor,baseColor:d.baseColor,overrideColor,explicitType:!!saved?.type,size,explicitSize,defaultSize,managed:!!overrideColor||!!saved?.type||explicitSize||(d.inferred&&d.inferred!=='solid')};
+  return {key:d.key,type,color:overrideColor||d.assignedBaseColor||d.baseColor,baseColor:d.baseColor,overrideColor,layerOverrideColor,objectOverrideColor,explicitType:!!saved?.type,size,explicitSize,defaultSize,managed:!!overrideColor||!!d.assignedBaseColor||!!saved?.type||explicitSize||(d.inferred&&d.inferred!=='solid')};
  }
  function resolveFeature(f,sourceName){
   let info=featureInfo.get(f);
   if(!info){const collection=state.reference.find(g=>featuresOf(g).includes(f));info=describe(f,collection,sourceName);}
   return resolve(info);
  }
- function cadDescriptor(key){
+ function cadDescriptor(key,original=false){
   const kind=key==='original'?'original':key==='cl'?'cl':'cad';
-  return {key:'cad:'+kind,name:kind==='original'?'Original centerline':kind==='cl'?'Edited centerline':'CAD lines',source:'Project geometry',inferred:'solid',defaultSize:kind==='original'?3:4,baseColor:{original:'#f3a65b',cl:'#1be7ff',cad:'#77f39b'}[kind]};
+  const base={key:'cad:'+kind,name:kind==='original'?'Original centerline':kind==='cl'?'Edited centerline':'CAD lines',source:'Project geometry',inferred:'solid',defaultSize:kind==='original'?3:4,baseColor:{original:'#f3a65b',cl:'#1be7ff',cad:'#77f39b'}[kind]};
+  return original?base:ttObjectStyles.decorate(base,ttObjectStyles.cadAppearance(key));
  }
  function resolveCAD(key){return resolve(cadDescriptor(key));}
  function mapStyle(d,base){
   const resolved=resolve({...d,baseColor:base.color||d.baseColor}),color=resolved.color;
   // Explicit metadata lets quantity calculations read source colors after display recoloring.
-  const options={...base,weight:resolved.size,ttSourceColor:base.color||d.baseColor,ttSourceWeight:base.weight||3,ttLineType:resolved.type,ttLineScale:1,ttBaseWeight:resolved.size,ttStrokeWidth:resolved.size};
+  const options={...base,color,weight:resolved.size,ttSourceColor:base.color||d.baseColor,ttSourceWeight:base.weight||3,ttLineType:resolved.type,ttLineScale:1,ttBaseWeight:resolved.size,ttStrokeWidth:resolved.size};
   if(resolved.managed){Object.assign(options,catalog.leaflet(resolved.type,{...options,color}));}
   if(renderer)options.renderer=renderer;
   return options;
  }
  function mapFeature(f,g,base,sourceName){
-  if(!isLine(f))return base;
+  if(!isManaged(f))return base;
   const info=describe(f,g,sourceName);info.baseColor=base.color||info.baseColor;
-  if(!info.kml)info.defaultSize=boundedSize(base.weight,info.defaultSize);
-  return mapStyle(info,base);
+  if(!info.kml&&!info.assignedBaseColor)info.defaultSize=boundedSize(base.weight,info.defaultSize);
+  const result=mapStyle(info,base);
+  if(isPoint(f)||(validColor(info.objectColor)&&/Polygon$/.test(f.geometry?.type||'')))result.fillColor=result.color;
+  return result;
  }
  function mapCAD(key,base,highlight=false){
   const d=cadDescriptor(key),original={...base,color:d.baseColor};
@@ -1862,26 +2268,27 @@ const ttLayerManager = (() => {
  function prepare(){
   featureInfo=new WeakMap();
   for(const [i,g] of state.reference.entries()){
-   if(!featuresOf(g).some(isLine))continue;
+   if(!featuresOf(g).some(isManaged))continue;
    sourceId(g,i);
-   for(const f of featuresOf(g))if(isLine(f))describe(f,g);
+   for(const f of featuresOf(g))if(isManaged(f))describe(f,g);
   }
  }
  function externalLayers(){
   const result=[];if(!map)return result;
-  map.eachLayer(layer=>{if(layer._ttAlignmentPreviewSource!==undefined&&isLine(layer.feature))result.push(layer);});return result;
+  map.eachLayer(layer=>{if(layer._ttAlignmentPreviewSource!==undefined&&isManaged(layer.feature))result.push(layer);});return result;
  }
  function rebuildInventory(){
   const groups=new Map();
   const add=(d,color,visible)=>{
-   let row=groups.get(d.key);if(!row){row={...d,count:0,visibleCount:0,colors:new Set()};groups.set(d.key,row);}
-   row.count++;if(visible)row.visibleCount++;row.colors.add(color||d.baseColor);
+   let row=groups.get(d.key);if(!row){row={...d,objectColor:null,count:0,lineCount:0,pointCount:0,visibleCount:0,colors:new Set()};groups.set(d.key,row);}
+   row.count++;if(d.pointLayer)row.pointCount++;else row.lineCount++;row.pointOnly=row.lineCount===0;if(visible)row.visibleCount++;row.colors.add(color||d.baseColor);
   };
   if(state.original.length>1)add(cadDescriptor('original'),'#f3a65b',$('showOriginal').checked);
   if(state.cl.length>1)add(cadDescriptor('cl'),'#1be7ff',$('showCad').checked);
-  for(const line of state.lines)if(line.length>1)add(cadDescriptor('cad'),'#77f39b',$('showCad').checked);
+  state.lines.forEach((line,index)=>{if(line.length>1)add(cadDescriptor('cad:'+index),'#77f39b',$('showCad').checked);});
+  for(const point of state.points){const d=ttObjectStyles.pointDescriptor(point);add(d,d.baseColor,$('showCad').checked);}
   for(const g of state.reference)for(const f of featuresOf(g)){
-   if(!isLine(f))continue;
+   if(!isManaged(f))continue;
    const d=describe(f,g),p=f.properties||{};
    const visible=$('showRef').checked&&g._visible!==false&&p._kmzHidden!==true&&!alignmentGISHidden(g,f);
    add(d,d.baseColor,visible);
@@ -1894,10 +2301,31 @@ const ttLayerManager = (() => {
   }
   inventory=[...groups.values()].sort((a,b)=>a.source.localeCompare(b.source)||a.name.localeCompare(b.name));
  }
+ function objectDescriptor(f,original=false){
+  let d=featureInfo.get(f);
+  if(!d){const group=state.reference.find(g=>featuresOf(g).includes(f));d=describe(f,group);}
+  return original?d.defaultDescriptor:d;
+ }
+ function objectLayerOptions(){
+  rebuildInventory();const found=new Map();
+  const add=d=>{const layer=ttObjectStyles.cleanLayer({...d,baseColor:d.assignedBaseColor||d.baseColor});if(layer&&!found.has(layer.key))found.set(layer.key,layer);};
+  for(const row of inventory)add(row);
+  if(state.cl.length>1)add(cadDescriptor('cl',true));
+  if(state.original.length>1)add(cadDescriptor('original',true));
+  if(state.lines.some(line=>line.length>1))add(cadDescriptor('cad',true));
+  for(const point of state.points)add(ttObjectStyles.pointBase(point));
+  for(const group of state.reference)for(const feature of featuresOf(group))if(isManaged(feature))add(objectDescriptor(feature,true));
+  return [...found.values()].sort((a,b)=>a.source.localeCompare(b.source)||a.name.localeCompare(b.name));
+ }
+ function invalidateObjectStyles(){featureInfo=new WeakMap();lastSignature='';}
  function selected(){return inventory.find(x=>x.key===selectedKey);}
  function renderPreview(row,resolved){
-  const sample=resolved.overrideColor||(row.colors.size===1?[...row.colors][0]:'#263e4c');
+  const sample=resolved.overrideColor||row.assignedBaseColor||(row.colors.size===1?[...row.colors][0]:'#263e4c');
   const color=validColor(sample)?sample:'#263e4c';
+  if(row.pointOnly){
+   $('ttLayerPreview').innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 290 58" aria-label="Point marker color"><g fill="none" stroke="'+color+'" stroke-width="2"><circle cx="145" cy="29" r="12"/><path d="M136.5 20.5L153.5 37.5M136.5 37.5L153.5 20.5"/></g></svg>';
+   $('ttLayerPreviewLabel').textContent='Point markers · change point size in Data / Import';return;
+  }
   $('ttLayerPreview').innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 290 58" role="img" aria-label="'+esc(catalog.get(resolved.type).label+' preview')+'">'+catalog.svg([[10,29],[280,29]],{type:resolved.type,color,weight:resolved.size,strokeWidth:resolved.size,scale:1.1,halo:true})+'</svg>';
   $('ttLayerPreviewLabel').textContent=catalog.get(resolved.type).label+(resolved.explicitType?'':' · from layer name');
  }
@@ -1905,6 +2333,7 @@ const ttLayerManager = (() => {
   const row=selected();$('ttLayerEditor').hidden=!row;
   if(!row)return;
   const value=resolve(row),sourceColors=[...row.colors];
+  for(const id of ['ttLayerType','ttLayerSize','ttLayerSizeSlider'])$(id).disabled=!!row.pointOnly;
   $('ttLayerSource').textContent=row.source+' · '+row.count+' '+(row.count===1?'feature':'features')+' · '+(row.visibleCount?'visible':'hidden on map');
   $('ttLayerPath').textContent=row.path&&row.path!==row.name?row.path:'';
   $('ttLayerTypeAuto').textContent='Auto · '+catalog.get(row.inferred||'solid').label;
@@ -1912,12 +2341,12 @@ const ttLayerManager = (() => {
   $('ttLayerSize').value=String(value.size);$('ttLayerSizeSlider').value=String(value.size);
   $('ttLayerSize').setCustomValidity('');
   $('ttLayerSizeNote').textContent=(value.explicitSize?'Custom size':'Default size')+' · '+value.size+' px';
-  $('ttLayerDefaultSize').disabled=!value.explicitSize;
+  $('ttLayerDefaultSize').disabled=!!row.pointOnly||!value.explicitSize;
   $('ttLayerUseSource').checked=!value.overrideColor;
   $('ttLayerColor').value=validColor(value.color)?value.color:validColor(sourceColors[0])?sourceColors[0]:'#263e4c';
   $('ttLayerHex').value=value.overrideColor||'';
   $('ttLayerHex').placeholder=sourceColors.length>1?'Mixed imported colors':(validColor(sourceColors[0])?sourceColors[0]:'#rrggbb');
-  $('ttLayerColorNote').textContent=value.overrideColor?'One color for this layer':sourceColors.length>1?sourceColors.length+' imported colors preserved':'Using the original line color';
+  $('ttLayerColorNote').textContent=value.overrideColor?'One color for this layer':sourceColors.length>1?sourceColors.length+' imported colors preserved':'Using the original feature colors';
   $('ttLayerReset').disabled=!Object.hasOwn(settings(),row.key);
   renderPreview(row,value);
  }
@@ -1937,7 +2366,7 @@ const ttLayerManager = (() => {
   selector.value=selectedKey;selector.disabled=!filtered.length;
   $('ttLayerCount').textContent=filtered.length+' of '+inventory.length+' layers';
   $('ttLayerEmpty').hidden=!!filtered.length;
-  $('ttLayerEmpty').textContent=inventory.length?'No layers match your search.':'Import KML/KMZ or GIS linework, or draw a CAD line to begin.';
+  $('ttLayerEmpty').textContent=inventory.length?'No layers match your search.':'Import points or KML/KMZ/GIS, or draw a CAD line to begin.';
   drawEditor();
  }
  function restyleExternal(){
@@ -1994,7 +2423,7 @@ const ttLayerManager = (() => {
   ready=true;map.on('layeradd layerremove',scheduleRefresh);prepare();refresh(true);
  }
  window.ttLayerStyling={mapFeature:(f,base,sourceName)=>mapFeature(f,null,base,sourceName),refresh:scheduleRefresh};
- return {init,prepare,refresh,scheduleRefresh,normalizedSettings,mapFeature,mapCAD,resolveFeature,resolveCAD,restyleExternal};
+ return {init,prepare,refresh,scheduleRefresh,normalizedSettings,mapFeature,mapCAD,resolveFeature,resolveCAD,restyleExternal,cadDescriptor,objectDescriptor,objectLayerOptions,invalidateObjectStyles};
 })();
 
 function setupImportedLayersUI(){
@@ -2154,18 +2583,7 @@ function setupPolygonHold(){
   hoverFrame=requestAnimationFrame(()=>{hoverFrame=0;const b=el.getBoundingClientRect();showHover(L.point(x-b.left,y-b.top))});
  },{passive:true});
  el.addEventListener('pointerleave',clearHover,{passive:true});
- const edit=f=>{
-  const p=f.properties||(f.properties={});
-  const isPolygon=/Polygon/.test(f.geometry?.type||'');
-  const name=p.name||p.Name||p.CAD_LAYER||p._kmzLayer||'KMZ feature';
-  $('modalTitle').textContent='KMZ COLOR — '+name;
-  const current=p._fillColor||p._color||'#28c72e';
-  const hex=/^#[0-9a-f]{6}$/i.test(current)?current:'#28c72e';
-  $('modalBody').innerHTML='<label>Feature color</label><input type="color" id="kmzFeatureColor" value="'+hex+'" style="width:100%;height:52px;background:#132331;border:1px solid #406073"><p class="note">Changes this feature only, not the whole imported layer. Original KMZ attributes remain intact.</p>';
-  $('modalOK').style.display='';
-  $('modalOK').onclick=()=>{remember();p._color=$('kmzFeatureColor').value;if(isPolygon){p._fillColor=p._color;p._fillOpacity=Math.max(.45,p._fillOpacity??.45)}render();persist();closeModal();status('KMZ feature color updated')};
-  $('modalbg').classList.add('show');
- };
+ const edit=f=>ttObjectAppearance.edit({type:'feature',feature:f});
 
  function kmzAttributeRows(properties){
   return Object.entries(cleanKMZAttributes(properties)).filter(([k])=>k.toLowerCase()!=='name');
@@ -2278,9 +2696,13 @@ function openTractNoteEditor(key,onSaved){
  el.addEventListener('pointerdown',e=>{cancel();triggered=false;if(state.mode!=='select'||e.pointerType!=='touch'||!e.isPrimary)return;origin={x:e.clientX,y:e.clientY};const box=el.getBoundingClientRect(),pos=L.point(e.clientX-box.left,e.clientY-box.top);timer=setTimeout(()=>{timer=null;const f=pickFeature(pos);if(f){clearHover();triggered=true;suppressTapUntil=Date.now()+900;map.closePopup();edit(f)}},650)},{passive:true});
  el.addEventListener('pointermove',e=>{if(origin&&Math.hypot(e.clientX-origin.x,e.clientY-origin.y)>11)cancel()},{passive:true});
  el.addEventListener('pointerup',cancel,{passive:true});el.addEventListener('pointercancel',cancel,{passive:true});
- el.addEventListener('contextmenu',e=>{if(state.mode!=='select')return;const box=el.getBoundingClientRect(),f=pickFeature(L.point(e.clientX-box.left,e.clientY-box.top));if(f){e.preventDefault();cancel();clearHover();suppressTapUntil=Date.now()+900;map.closePopup();edit(f)}});
+ el.addEventListener('contextmenu',e=>{
+  if(state.mode!=='select'||e.defaultPrevented)return;
+  const box=el.getBoundingClientRect(),screen=L.point(e.clientX-box.left,e.clientY-box.top),target=ttObjectAppearance.pickAt(screen);
+  if(target){cancel();clearHover();suppressTapUntil=Date.now()+900;map.closePopup();ttObjectAppearance.handle(target,{originalEvent:e,latlng:map.containerPointToLatLng(screen)});}
+ });
 }
-function render(){window.ttUpdateTractProgress?.();if(typeof ownershipApplyColors==='function')ownershipApplyColors();ttLayerManager.prepare();refreshImportedLayersUI();for(const collection of state.reference){const fs=collection.type==='FeatureCollection'?collection.features:collection.type==='Feature'?[collection]:[];for(const f of fs){if(/Polygon/.test(f.geometry?.type||'')&&f.properties?._fillColor==='#d2a9ff'&&f.properties?._color==='#d2a9ff'){f.properties._fillColor='#28c72e';f.properties._color='#111111';f.properties._fillOpacity=0.5;}}}if(kmzPILayer)kmzPILayer.clearLayers();for(const g of [originalLayer,clLayer,vertexLayer,pointLayer,photoLayer,lineLayer,refLayer,drawLayer,annotationLayer])g.clearLayers();if($('showOriginal').checked&&state.original.length>1)L.polyline(state.original.map(coords),ttLayerManager.mapCAD('original',{color:'#f3a65b',weight:3,dashArray:'9 7'})).addTo(originalLayer).on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='alignmentPick'){L.DomEvent.stopPropagation(e);ttAlignment.accept({type:'original',name:'Original centerline'},e.latlng,state.original.map(p=>p.e!=null?p:toXY({lat:p.lat,lng:p.lon})));}});if($('showCad').checked){if(state.cl.length>1){const clObj=L.polyline(state.cl.map(coords),ttLayerManager.mapCAD('cl',{color:'#1be7ff',weight:4})).addTo(clLayer);clObj._ttAlignmentCADKey='cl';clObj.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='exportSurveyVertices'){L.DomEvent.stopPropagation(e);exportProjectLineVertices(state.cl,'Edited Centerline');return}if(isCADTransformMode(state.mode)){L.DomEvent.stopPropagation(e);handleCADObjectSelection({type:'cl'},e.latlng);return}if(state.mode==='stationPick'||state.mode==='alignmentPick'){L.DomEvent.stopPropagation(e);selectStationingSource({type:'cl',name:'Edited centerline'},e.latlng);return}if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='intersectLines'){L.DomEvent.stopPropagation(e);ttPickIntersect(state.cl,'cad',e.latlng,'Edited Centerline');return}if(state.mode==='offset'){L.DomEvent.stopPropagation(e);if(ttOffsetSelection)ttFinishOffset(e.latlng);else ttSelectOffset(state.cl.map(coords),e.latlng,'Centerline');return}if(state.mode==='gisPickLine'){L.DomEvent.stopPropagation(e);chooseGISRoute(state.cl.map(coords));return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='editLine'){L.DomEvent.stopPropagation(e);insertOnLine(state.cl,e.latlng,'centerline')}else if(state.mode==='trim'){L.DomEvent.stopPropagation(e);trimLineClick('cl',e.latlng)}})}if(state.mode!=='trim'&&$('showVertices').checked)state.cl.forEach((p,i)=>{const m=L.marker(coords(p),{icon:icon('vertex'),draggable:state.mode==='select'}).addTo(vertexLayer);m.bindTooltip(`CL ${i+1}`,{direction:'top'});if((state.stationEquations||[]).some(eq=>eq.vertex===i))m.bindTooltip(`CL ${i+1} · STATION EQUATION`,{direction:'top'});m.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='stationPick'||state.mode==='alignmentPick'){L.DomEvent.stopPropagation(e);selectStationingSource({type:'cl',name:'Edited centerline'},e.latlng);return}if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='stationEquation'){L.DomEvent.stopPropagation(e);editStationEquation(i)}else if(state.mode==='delete'){L.DomEvent.stopPropagation(e);deleteItem('CL vertex',i)}});m.on('dragstart',remember);m.on('dragend',e=>{try{state.cl[i]=toXY(snapCADLatLng(e.target.getLatLng(),{type:'cl',index:i}));render();persist()}catch(err){alert(err.message);render()}})});state.lines.forEach((line,i)=>{if(line.length>1){const obj=L.polyline(line.map(coords),ttLayerManager.mapCAD('cad:'+i,{color:state.trimTarget==='cad:'+i?'#ffcf66':state.selectedLine===i?'#ffcf66':'#77f39b',weight:state.trimTarget==='cad:'+i||state.selectedLine===i?6:4},state.trimTarget==='cad:'+i||state.selectedLine===i)).addTo(lineLayer);obj._ttAlignmentCADKey='cad:'+i;obj.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='exportSurveyVertices'){L.DomEvent.stopPropagation(e);exportProjectLineVertices(line,'CAD Line '+(i+1));return}if(isCADTransformMode(state.mode)){L.DomEvent.stopPropagation(e);handleCADObjectSelection({type:'line',index:i},e.latlng);return}if(state.mode==='stationPick'||state.mode==='alignmentPick'){L.DomEvent.stopPropagation(e);selectStationingSource({type:'cad',index:i,name:'CAD line '+(i+1)},e.latlng);return}if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='gisPickLine'){L.DomEvent.stopPropagation(e);chooseGISRoute(line.map(coords));return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='delete'){L.DomEvent.stopPropagation(e);deleteItem('CAD line',i)}else if(state.mode==='editLine'){L.DomEvent.stopPropagation(e);insertOnLine(state.lines[i],e.latlng,`CAD line ${i+1}`)}else if(state.mode==='trim'){L.DomEvent.stopPropagation(e);trimLineClick('cad:'+i,e.latlng)}else if(state.mode==='intersectLines'){L.DomEvent.stopPropagation(e);ttPickIntersect(state.lines[i],'cad',e.latlng,'CAD Line '+(i+1))}else if(state.mode==='offset'){L.DomEvent.stopPropagation(e);cadLineClick(i,e.latlng)}})}if(state.mode!=='trim'&&$('showVertices').checked)line.forEach((p,j)=>{const vm=L.marker(coords(p),{icon:icon('vertex'),draggable:state.mode==='select'}).addTo(vertexLayer);vm.bindTooltip(`Line ${i+1} · ${j+1}`);vm.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='stationPick'||state.mode==='alignmentPick'){L.DomEvent.stopPropagation(e);selectStationingSource({type:'cad',index:i,name:'CAD line '+(i+1)},e.latlng);return}if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='delete'){L.DomEvent.stopPropagation(e);deleteItem('line vertex',i,j)}});vm.on('dragstart',remember);vm.on('dragend',e=>{try{state.lines[i][j]=toXY(snapCADLatLng(e.target.getLatLng(),{type:'line',line:i,index:j}));render();persist()}catch(err){alert(err.message);render()}})})});state.points.forEach((p,i)=>{if(ttCadSymbols.renderPoint(p,i))return;if(ttPointImport.renderPoint(p,i))return;const m=L.marker(coords(p),{icon:icon('cadpin'),draggable:state.mode==='select'}).addTo(pointLayer);m.bindPopup(`<b>${esc(p.name)}</b><p><button onclick="window.vectorEditPoint(${i})">Rename CAD point</button></p>`);m.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='delete'){L.DomEvent.stopPropagation(e);deleteItem('CAD point',i)}});m.on('dragstart',remember);m.on('dragend',e=>{try{Object.assign(p,toXY(e.target.getLatLng()));render();persist()}catch(err){alert(err.message);render()}})});state.photos.forEach((p,i)=>{const m=L.marker(coords(p),{icon:photoPriorityIcon(p.priority),draggable:state.mode==='select'}).addTo(photoLayer);m.bindPopup(`<b>${esc(p.name)}</b><p><b>Priority: ${esc(priorityLabel(p.priority))}</b></p><p>${esc(p.note||'')}</p>${p.image?`<img src="${p.image}" style="max-width:200px;max-height:160px">`:''}<p><button onclick="window.vectorEditPhoto(${i})">Edit photo pin</button></p>`);m.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='delete'){L.DomEvent.stopPropagation(e);deleteItem('photo pin',i)}});m.on('dragstart',remember);m.on('dragend',e=>{try{Object.assign(p,toXY(e.target.getLatLng()));render();persist()}catch(err){alert(err.message);render()}})})}if($('showRef').checked)state.reference.forEach((g,gi)=>{if(g._visible===false)return;try{L.geoJSON(g,{filter:f=>f.properties?._kmzHidden!==true&&!alignmentGISHidden(g,f),style:f=>{const p=f.properties||{},polygon=/Polygon/.test(f.geometry?.type||'');return ttLayerManager.mapFeature(f,g,{color:p._color||'#d2a9ff',weight:polygon?Math.max(1,Number(p._width)||2):Math.max(4,Number(p._width)||3),opacity:p._outlineEnabled===false?0:(p._strokeOpacity??1),fillColor:p._fillColor||p._color||'#d2a9ff',fillOpacity:polygon?(p._ownershipStyled===true?0.5:((g._terraGISSearch&&String(p._category||p._gisCategory||'').toLowerCase().replace(/[\s_-]+/g,'')==='wetlands'||['texas_counties'].includes(String(p._category||p._gisCategory||'').toLowerCase()))?0:(p._fillEnabled===false?0:(p._fillOpacity??0.3)))):0,interactive:!polygon||(g._terraGISSearch&&String(p._category||p._gisCategory||'').toLowerCase()==='texas_counties')})},pointToLayer:(f,ll)=>{const p=f.properties||{},cat=String(p._category||p._gisCategory||'').toLowerCase().replace(/[\s_-]+/g,'');if(g._terraGISSearch&&cat==='wells'){return L.marker(ll,{icon:L.divIcon({className:'tt-well-marker',html:'<svg width=18 height=18 viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2 L16 15 H2 Z" fill="#ffcc3e" stroke="#161b22" stroke-width="2"/></svg>',iconSize:[18,18],iconAnchor:[9,9]})});}return L.circleMarker(ll,{radius:5,color:p._color||'#d2a9ff'})},onEachFeature:(f,layer)=>{
+function render(){window.ttUpdateTractProgress?.();if(typeof ownershipApplyColors==='function')ownershipApplyColors();ttLayerManager.prepare();refreshImportedLayersUI();for(const collection of state.reference){const fs=collection.type==='FeatureCollection'?collection.features:collection.type==='Feature'?[collection]:[];for(const f of fs){if(/Polygon/.test(f.geometry?.type||'')&&f.properties?._fillColor==='#d2a9ff'&&f.properties?._color==='#d2a9ff'){f.properties._fillColor='#28c72e';f.properties._color='#111111';f.properties._fillOpacity=0.5;}}}if(kmzPILayer)kmzPILayer.clearLayers();for(const g of [originalLayer,clLayer,vertexLayer,pointLayer,photoLayer,lineLayer,refLayer,drawLayer,annotationLayer])g.clearLayers();if($('showOriginal').checked&&state.original.length>1)L.polyline(state.original.map(coords),ttLayerManager.mapCAD('original',{color:'#f3a65b',weight:3,dashArray:'9 7'})).addTo(originalLayer).on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='alignmentPick'){L.DomEvent.stopPropagation(e);ttAlignment.accept({type:'original',name:'Original centerline'},e.latlng,state.original.map(p=>p.e!=null?p:toXY({lat:p.lat,lng:p.lon})));}});if($('showCad').checked){if(state.cl.length>1){const clObj=L.polyline(state.cl.map(coords),ttLayerManager.mapCAD('cl',{color:'#1be7ff',weight:4})).addTo(clLayer);clObj._ttAlignmentCADKey='cl';clObj.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='exportSurveyVertices'){L.DomEvent.stopPropagation(e);exportProjectLineVertices(state.cl,'Edited Centerline');return}if(isCADTransformMode(state.mode)){L.DomEvent.stopPropagation(e);handleCADObjectSelection({type:'cl'},e.latlng);return}if(state.mode==='stationPick'||state.mode==='alignmentPick'){L.DomEvent.stopPropagation(e);selectStationingSource({type:'cl',name:'Edited centerline'},e.latlng);return}if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='intersectLines'){L.DomEvent.stopPropagation(e);ttPickIntersect(state.cl,'cad',e.latlng,'Edited Centerline');return}if(state.mode==='offset'){L.DomEvent.stopPropagation(e);if(ttOffsetSelection)ttFinishOffset(e.latlng);else ttSelectOffset(state.cl.map(coords),e.latlng,'Centerline');return}if(state.mode==='gisPickLine'){L.DomEvent.stopPropagation(e);chooseGISRoute(state.cl.map(coords));return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='editLine'){L.DomEvent.stopPropagation(e);insertOnLine(state.cl,e.latlng,'centerline')}else if(state.mode==='trim'){L.DomEvent.stopPropagation(e);trimLineClick('cl',e.latlng)}})}if(state.mode!=='trim'&&$('showVertices').checked)state.cl.forEach((p,i)=>{const m=L.marker(coords(p),{icon:icon('vertex'),draggable:state.mode==='select'}).addTo(vertexLayer);m.bindTooltip(`CL ${i+1}`,{direction:'top'});if((state.stationEquations||[]).some(eq=>eq.vertex===i))m.bindTooltip(`CL ${i+1} · STATION EQUATION`,{direction:'top'});m.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='stationPick'||state.mode==='alignmentPick'){L.DomEvent.stopPropagation(e);selectStationingSource({type:'cl',name:'Edited centerline'},e.latlng);return}if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='stationEquation'){L.DomEvent.stopPropagation(e);editStationEquation(i)}else if(state.mode==='delete'){L.DomEvent.stopPropagation(e);deleteItem('CL vertex',i)}});m.on('dragstart',remember);m.on('dragend',e=>{try{state.cl[i]={...state.cl[i],...toXY(snapCADLatLng(e.target.getLatLng(),{type:'cl',index:i}))};render();persist()}catch(err){alert(err.message);render()}})});state.lines.forEach((line,i)=>{if(line.length>1){const obj=L.polyline(line.map(coords),ttLayerManager.mapCAD('cad:'+i,{color:state.trimTarget==='cad:'+i?'#ffcf66':state.selectedLine===i?'#ffcf66':'#77f39b',weight:state.trimTarget==='cad:'+i||state.selectedLine===i?6:4},state.trimTarget==='cad:'+i||state.selectedLine===i)).addTo(lineLayer);obj._ttAlignmentCADKey='cad:'+i;obj.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='exportSurveyVertices'){L.DomEvent.stopPropagation(e);exportProjectLineVertices(line,'CAD Line '+(i+1));return}if(isCADTransformMode(state.mode)){L.DomEvent.stopPropagation(e);handleCADObjectSelection({type:'line',index:i},e.latlng);return}if(state.mode==='stationPick'||state.mode==='alignmentPick'){L.DomEvent.stopPropagation(e);selectStationingSource({type:'cad',index:i,name:'CAD line '+(i+1)},e.latlng);return}if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='gisPickLine'){L.DomEvent.stopPropagation(e);chooseGISRoute(line.map(coords));return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='delete'){L.DomEvent.stopPropagation(e);deleteItem('CAD line',i)}else if(state.mode==='editLine'){L.DomEvent.stopPropagation(e);insertOnLine(state.lines[i],e.latlng,`CAD line ${i+1}`)}else if(state.mode==='trim'){L.DomEvent.stopPropagation(e);trimLineClick('cad:'+i,e.latlng)}else if(state.mode==='intersectLines'){L.DomEvent.stopPropagation(e);ttPickIntersect(state.lines[i],'cad',e.latlng,'CAD Line '+(i+1))}else if(state.mode==='offset'){L.DomEvent.stopPropagation(e);cadLineClick(i,e.latlng)}})}if(state.mode!=='trim'&&$('showVertices').checked)line.forEach((p,j)=>{const vm=L.marker(coords(p),{icon:icon('vertex'),draggable:state.mode==='select'}).addTo(vertexLayer);vm.bindTooltip(`Line ${i+1} · ${j+1}`);vm.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='stationPick'||state.mode==='alignmentPick'){L.DomEvent.stopPropagation(e);selectStationingSource({type:'cad',index:i,name:'CAD line '+(i+1)},e.latlng);return}if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='delete'){L.DomEvent.stopPropagation(e);deleteItem('line vertex',i,j)}});vm.on('dragstart',remember);vm.on('dragend',e=>{try{state.lines[i][j]={...state.lines[i][j],...toXY(snapCADLatLng(e.target.getLatLng(),{type:'line',line:i,index:j}))};render();persist()}catch(err){alert(err.message);render()}})})});state.points.forEach((p,i)=>{if(ttCadSymbols.renderPoint(p,i))return;if(ttPointImport.renderPoint(p,i))return;const m=L.marker(coords(p),{icon:icon('cadpin'),draggable:state.mode==='select'}).addTo(pointLayer);m.bindPopup(`<b>${esc(p.name)}</b><p><button onclick="window.vectorEditPoint(${i})">Rename CAD point</button></p>`);m.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='delete'){L.DomEvent.stopPropagation(e);deleteItem('CAD point',i)}});m.on('dragstart',remember);m.on('dragend',e=>{try{Object.assign(p,toXY(e.target.getLatLng()));render();persist()}catch(err){alert(err.message);render()}})});state.photos.forEach((p,i)=>{const m=L.marker(coords(p),{icon:photoPriorityIcon(p.priority),draggable:state.mode==='select'}).addTo(photoLayer);m.bindPopup(`<b>${esc(p.name)}</b><p><b>Priority: ${esc(priorityLabel(p.priority))}</b></p><p>${esc(p.note||'')}</p>${p.image?`<img src="${p.image}" style="max-width:200px;max-height:160px">`:''}<p><button onclick="window.vectorEditPhoto(${i})">Edit photo pin</button></p>`);m.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='delete'){L.DomEvent.stopPropagation(e);deleteItem('photo pin',i)}});m.on('dragstart',remember);m.on('dragend',e=>{try{Object.assign(p,toXY(e.target.getLatLng()));render();persist()}catch(err){alert(err.message);render()}})})}if($('showRef').checked)state.reference.forEach((g,gi)=>{if(g._visible===false)return;try{L.geoJSON(g,{filter:f=>f.properties?._kmzHidden!==true&&!alignmentGISHidden(g,f),style:f=>{const p=f.properties||{},polygon=/Polygon/.test(f.geometry?.type||'');return ttLayerManager.mapFeature(f,g,{color:p._color||'#d2a9ff',weight:polygon?Math.max(1,Number(p._width)||2):Math.max(4,Number(p._width)||3),opacity:p._outlineEnabled===false?0:(p._strokeOpacity??1),fillColor:p._fillColor||p._color||'#d2a9ff',fillOpacity:polygon?(p._ownershipStyled===true?0.5:((g._terraGISSearch&&String(p._category||p._gisCategory||'').toLowerCase().replace(/[\s_-]+/g,'')==='wetlands'||['texas_counties'].includes(String(p._category||p._gisCategory||'').toLowerCase()))?0:(p._fillEnabled===false?0:(p._fillOpacity??0.3)))):0,interactive:!polygon||(g._terraGISSearch&&String(p._category||p._gisCategory||'').toLowerCase()==='texas_counties')})},pointToLayer:(f,ll)=>{const p=f.properties||{},cat=String(p._category||p._gisCategory||'').toLowerCase().replace(/[\s_-]+/g,'');if(g._terraGISSearch&&cat==='wells'){const appearance=ttLayerManager.mapFeature(f,g,{color:p._color||'#ffcc3e',weight:2});return L.marker(ll,{color:appearance.color,ttSourceColor:appearance.ttSourceColor,icon:L.divIcon({className:'tt-well-marker',html:'<svg width=18 height=18 viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2 L16 15 H2 Z" fill="'+esc(appearance.color)+'" stroke="#161b22" stroke-width="2"/></svg>',iconSize:[18,18],iconAnchor:[9,9]})});}return L.circleMarker(ll,ttLayerManager.mapFeature(f,g,{radius:5,color:p._color||'#d2a9ff',fillColor:p._fillColor||p._color||'#d2a9ff'}))},onEachFeature:(f,layer)=>{
  // No automatic KML/GIS information popup: command clicks must reach the active tool.
  layer.on('click',e=>{if(ttCadSymbols.handleClick(e))return;
   L.DomEvent.stopPropagation(e);
@@ -2288,7 +2710,7 @@ function render(){window.ttUpdateTractProgress?.();if(typeof ownershipApplyColor
   if(state.mode==='select'){const chosen=ttPickImportedFeature?.(map.latLngToContainerPoint(e.latlng))||f;if(window.ttGoogleLinkMode){if(/Polygon/.test(chosen?.geometry?.type||''))window.ttGoogleTractPick?.(chosen);return;}if(window.ttEgnyteLinkMode){if(/Polygon/.test(chosen?.geometry?.type||''))window.ttEgnyteTractPick?.(chosen);return;}if(!ttImportedTapSuppressed()&&ttShowImportedAttributes)ttShowImportedAttributes(chosen,e.latlng);return;}
   routeImportedFeatureClick(f,e);
  });
- }}).addTo(refLayer);L.geoJSON(g,{filter:f=>f.properties?._kmzHidden!==true&&!alignmentGISHidden(g,f)&&/LineString/.test(f.geometry?.type||''),style:()=>({color:'#ffffff',weight:24,opacity:0.001,interactive:true}),onEachFeature:(f,hit)=>hit.on('click',e=>{if(ttCadSymbols.handleClick(e))return;L.DomEvent.stopPropagation(e);if(state.mode==='delete')deleteGISFeature(gi,f);else if(state.mode==='select'){if(!ttImportedTapSuppressed()&&ttShowImportedAttributes){const chosen=ttPickImportedFeature?.(map.latLngToContainerPoint(e.latlng))||f;ttShowImportedAttributes(chosen,e.latlng)};}else routeImportedFeatureClick(f,e)})}).addTo(refLayer)}catch(e){console.warn('GIS rendering',e)}});showKMZPIs();if($('showAnnotations').checked)(state.annotations||[]).forEach((a,i)=>{try{const tip=coords(a.tip),label=coords(a.label);const arrowParts=annotationGeometry(a.tip,a.label);L.polyline(arrowParts.shaft.map(coords),{color:'#f8df65',weight:3,interactive:false}).addTo(annotationLayer);arrowParts.head.forEach(seg=>L.polyline(seg.map(coords),{color:'#f8df65',weight:3,interactive:false}).addTo(annotationLayer));const lm=L.marker(label,{icon:L.divIcon({className:'',html:map.getZoom()<14?'':`<div class="annotation-label" style="${map.getZoom()<16?'transform:scale(.55);transform-origin:top left;':''}">${esc(a.text)}</div>`,iconSize:[0,0],iconAnchor:[0,0]}),draggable:state.mode==='select'}).addTo(annotationLayer);lm.on('click',e=>{if(ttCadSymbols.handleClick(e))return;L.DomEvent.stopPropagation(e);if(state.mode==='delete')deleteItem('annotation',i);else if(state.mode==='select')editAnnotation(i)});lm.on('dragstart',remember);lm.on('dragend',e=>{try{a.label=toXY(e.target.getLatLng());render();persist()}catch(err){alert(err.message);render()}});const tm=L.marker(tip,{icon:L.divIcon({className:'',html:'<div class="annotation-target"></div>',iconSize:[12,12],iconAnchor:[6,6]}),draggable:state.mode==='select'}).addTo(annotationLayer);tm.on('click',e=>{if(ttCadSymbols.handleClick(e))return;L.DomEvent.stopPropagation(e);if(state.mode==='delete')deleteItem('annotation',i);else if(state.mode==='select')editAnnotation(i)});tm.on('dragstart',remember);tm.on('dragend',e=>{try{a.tip=toXY(e.target.getLatLng());render();persist()}catch(err){alert(err.message);render()}})}catch(e){console.warn('Annotation render:',e)}});if($('showAnnotations').checked)(state.dimensions||[]).forEach((d,i)=>{try{const g=dimGeometry(d);if(!g)return;const col='#36d9f3';L.polyline([coords(g.c),coords(g.e)],{color:col,weight:2,interactive:false}).addTo(annotationLayer);g.extensions.forEach(seg=>L.polyline(seg.map(coords),{color:col,weight:1.5,interactive:false}).addTo(annotationLayer));const arrowLen=Math.min(g.len*.14,Math.max(g.len*.035,3));const ux=(g.e.e-g.c.e)/g.len,uy=(g.e.n-g.c.n)/g.len;for(const [tip,dir] of [[g.c,1],[g.e,-1]]){const back={e:tip.e+ux*arrowLen*dir,n:tip.n+uy*arrowLen*dir};for(const sign of [-1,1]){L.polyline([coords(tip),coords({e:back.e-uy*arrowLen*.25*sign,n:back.n+ux*arrowLen*.25*sign})],{color:col,weight:2,interactive:false}).addTo(annotationLayer)}}const label=map.getZoom()>=17?L.marker(coords(g.mid),{icon:dimensionLabelIcon(d,g),draggable:state.mode==='select'}).addTo(annotationLayer):null;if(label){label.on('click',e=>{if(ttCadSymbols.handleClick(e))return;L.DomEvent.stopPropagation(e);if(state.mode==='delete')deleteItem('dimension',i);else if(state.mode==='select'){const prefix=prompt('Dimension text prefix (optional)',d.prefix||'');if(prefix!==null){remember();d.prefix=prefix;render();persist()}}});label.on('dragstart',remember);label.on('dragend',e=>{try{d.offset=dimOffset(d.a,d.b,toXY(e.target.getLatLng()));render();persist()}catch(err){alert(err.message);render()}});}if(map.getZoom()>=16)for(const key of ['a','b']){const marker=L.marker(coords(d[key]),{icon:L.divIcon({className:'',html:'<div class="dimension-handle"></div>',iconSize:[13,13],iconAnchor:[6,6]}),draggable:state.mode==='select'}).addTo(annotationLayer);marker.on('click',e=>{if(ttCadSymbols.handleClick(e))return;L.DomEvent.stopPropagation(e);if(state.mode==='delete')deleteItem('dimension',i)});marker.on('dragstart',remember);marker.on('dragend',e=>{try{d[key]=toXY(e.target.getLatLng());render();persist()}catch(err){alert(err.message);render()}})}}catch(e){console.warn('Dimension render:',e)}});if(state.dimensionStart?.length){state.dimensionStart.forEach(p=>L.circleMarker(coords(p),{radius:5,color:'#36d9f3'}).addTo(drawLayer));if(state.dimensionStart.length===2){L.polyline(state.dimensionStart.map(coords),{color:'#36d9f3',dashArray:'4 4',interactive:false}).addTo(drawLayer);renderDimensionPreview()}};if(state.annotationStart){L.circleMarker(coords(state.annotationStart),{radius:5,color:'#f8df65'}).addTo(drawLayer)};if(state.drawing.length)L.polyline(state.drawing.map(coords),{color:'#a5ff89',dashArray:'5 5'}).addTo(drawLayer);$('measure').textContent=state.cl.length>1?'CL: '+length(state.cl).toFixed(2)+' CRS units':'CL: —';renderStationingOverlay();ttLayerManager.restyleExternal();ttLayerManager.refresh();ttCadSymbols.refresh();ttPointImport.refresh()}
+ }}).addTo(refLayer);L.geoJSON(g,{filter:f=>f.properties?._kmzHidden!==true&&!alignmentGISHidden(g,f)&&/LineString/.test(f.geometry?.type||''),style:()=>({color:'#ffffff',weight:24,opacity:0.001,interactive:true}),onEachFeature:(f,hit)=>hit.on('click',e=>{if(ttCadSymbols.handleClick(e))return;L.DomEvent.stopPropagation(e);if(state.mode==='delete')deleteGISFeature(gi,f);else if(state.mode==='select'){if(!ttImportedTapSuppressed()&&ttShowImportedAttributes){const chosen=ttPickImportedFeature?.(map.latLngToContainerPoint(e.latlng))||f;ttShowImportedAttributes(chosen,e.latlng)};}else routeImportedFeatureClick(f,e)})}).addTo(refLayer)}catch(e){console.warn('GIS rendering',e)}});showKMZPIs();if($('showAnnotations').checked)(state.annotations||[]).forEach((a,i)=>{try{const tip=coords(a.tip),label=coords(a.label);const arrowParts=annotationGeometry(a.tip,a.label);L.polyline(arrowParts.shaft.map(coords),{color:'#f8df65',weight:3,interactive:false}).addTo(annotationLayer);arrowParts.head.forEach(seg=>L.polyline(seg.map(coords),{color:'#f8df65',weight:3,interactive:false}).addTo(annotationLayer));const lm=L.marker(label,{icon:L.divIcon({className:'',html:map.getZoom()<14?'':`<div class="annotation-label" style="${map.getZoom()<16?'transform:scale(.55);transform-origin:top left;':''}">${esc(a.text)}</div>`,iconSize:[0,0],iconAnchor:[0,0]}),draggable:state.mode==='select'}).addTo(annotationLayer);lm.on('click',e=>{if(ttCadSymbols.handleClick(e))return;L.DomEvent.stopPropagation(e);if(state.mode==='delete')deleteItem('annotation',i);else if(state.mode==='select')editAnnotation(i)});lm.on('dragstart',remember);lm.on('dragend',e=>{try{a.label=toXY(e.target.getLatLng());render();persist()}catch(err){alert(err.message);render()}});const tm=L.marker(tip,{icon:L.divIcon({className:'',html:'<div class="annotation-target"></div>',iconSize:[12,12],iconAnchor:[6,6]}),draggable:state.mode==='select'}).addTo(annotationLayer);tm.on('click',e=>{if(ttCadSymbols.handleClick(e))return;L.DomEvent.stopPropagation(e);if(state.mode==='delete')deleteItem('annotation',i);else if(state.mode==='select')editAnnotation(i)});tm.on('dragstart',remember);tm.on('dragend',e=>{try{a.tip=toXY(e.target.getLatLng());render();persist()}catch(err){alert(err.message);render()}})}catch(e){console.warn('Annotation render:',e)}});if($('showAnnotations').checked)(state.dimensions||[]).forEach((d,i)=>{try{const g=dimGeometry(d);if(!g)return;const col='#36d9f3';L.polyline([coords(g.c),coords(g.e)],{color:col,weight:2,interactive:false}).addTo(annotationLayer);g.extensions.forEach(seg=>L.polyline(seg.map(coords),{color:col,weight:1.5,interactive:false}).addTo(annotationLayer));const arrowLen=Math.min(g.len*.14,Math.max(g.len*.035,3));const ux=(g.e.e-g.c.e)/g.len,uy=(g.e.n-g.c.n)/g.len;for(const [tip,dir] of [[g.c,1],[g.e,-1]]){const back={e:tip.e+ux*arrowLen*dir,n:tip.n+uy*arrowLen*dir};for(const sign of [-1,1]){L.polyline([coords(tip),coords({e:back.e-uy*arrowLen*.25*sign,n:back.n+ux*arrowLen*.25*sign})],{color:col,weight:2,interactive:false}).addTo(annotationLayer)}}const label=map.getZoom()>=17?L.marker(coords(g.mid),{icon:dimensionLabelIcon(d,g),draggable:state.mode==='select'}).addTo(annotationLayer):null;if(label){label.on('click',e=>{if(ttCadSymbols.handleClick(e))return;L.DomEvent.stopPropagation(e);if(state.mode==='delete')deleteItem('dimension',i);else if(state.mode==='select'){const prefix=prompt('Dimension text prefix (optional)',d.prefix||'');if(prefix!==null){remember();d.prefix=prefix;render();persist()}}});label.on('dragstart',remember);label.on('dragend',e=>{try{d.offset=dimOffset(d.a,d.b,toXY(e.target.getLatLng()));render();persist()}catch(err){alert(err.message);render()}});}if(map.getZoom()>=16)for(const key of ['a','b']){const marker=L.marker(coords(d[key]),{icon:L.divIcon({className:'',html:'<div class="dimension-handle"></div>',iconSize:[13,13],iconAnchor:[6,6]}),draggable:state.mode==='select'}).addTo(annotationLayer);marker.on('click',e=>{if(ttCadSymbols.handleClick(e))return;L.DomEvent.stopPropagation(e);if(state.mode==='delete')deleteItem('dimension',i)});marker.on('dragstart',remember);marker.on('dragend',e=>{try{d[key]=toXY(e.target.getLatLng());render();persist()}catch(err){alert(err.message);render()}})}}catch(e){console.warn('Dimension render:',e)}});if(state.dimensionStart?.length){state.dimensionStart.forEach(p=>L.circleMarker(coords(p),{radius:5,color:'#36d9f3'}).addTo(drawLayer));if(state.dimensionStart.length===2){L.polyline(state.dimensionStart.map(coords),{color:'#36d9f3',dashArray:'4 4',interactive:false}).addTo(drawLayer);renderDimensionPreview()}};if(state.annotationStart){L.circleMarker(coords(state.annotationStart),{radius:5,color:'#f8df65'}).addTo(drawLayer)};if(state.drawing.length)L.polyline(state.drawing.map(coords),{color:'#a5ff89',dashArray:'5 5'}).addTo(drawLayer);$('measure').textContent=state.cl.length>1?'CL: '+length(state.cl).toFixed(2)+' CRS units':'CL: —';renderStationingOverlay();ttLayerManager.restyleExternal();ttLayerManager.refresh();ttCadSymbols.refresh();ttPointImport.refresh();ttObjectAppearance.refresh()}
 function insertOnLine(line,latlng,label){try{if(line.length<2)throw Error('Line requires two vertices');const q=toXY(latlng);let best=null;for(let i=0;i<line.length-1;i++){const a=line[i],b=line[i+1],dx=b.e-a.e,dy=b.n-a.n,den=dx*dx+dy*dy;if(!den)continue;const t=Math.max(0,Math.min(1,((q.e-a.e)*dx+(q.n-a.n)*dy)/den));const pt={e:a.e+t*dx,n:a.n+t*dy};const d=map.latLngToContainerPoint(latlng).distanceTo(map.latLngToContainerPoint(toLL(pt)));if(!best||d<best.d)best={i,pt,d,t}}if(!best||best.d>35)throw Error('Tap within 35 pixels of a segment');if(best.t<0.000001||best.t>0.999999)throw Error('Too close to an existing vertex. Switch to Select / Drag to move it.');remember();line.splice(best.i+1,0,best.pt);if(line===state.cl)shiftEquations(best.i+1);render();persist();status(`Inserted snapped vertex on ${label}. Choose Select / Drag to reposition.`)}catch(e){alert(e.message)}}
 function insertKMZVertex(feature,latlng){
  try{
@@ -2445,7 +2867,7 @@ function handleCADObjectSelection(target,latlng){if(!isCADTransformMode(state.mo
 function mapGeoCoordinates(value,fn){if(typeof value[0]==='number'){const v=fn({lat:value[1],lng:value[0]});return [v.lng,v.lat,...value.slice(2)]}return value.map(x=>mapGeoCoordinates(x,fn))}
 function transformCADTarget(target,fn,copy){
  if(target.type==='line'){
-  const pts=state.lines[target.index];const changed=pts.map(p=>{const q=fn(L.latLng(...coords(p)));return toXY(q)});
+  const pts=state.lines[target.index];const changed=pts.map(p=>{const q=fn(L.latLng(...coords(p)));return {...p,...toXY(q)}});
   if(copy)state.lines.push(changed);else state.lines[target.index]=changed;
  }else if(target.type==='feature'){
   const original=target.feature;
@@ -2713,7 +3135,7 @@ function trimLineClick(id,latlng){
   const kept=[];
   for(let k=0;k<breakpoints.length-1;k++)if(k!==remove){const part=slice(breakpoints[k],breakpoints[k+1]);if(part)kept.push(part)}
   if(!kept.length&&!confirm('This trim will remove the entire target polyline. Continue?'))return;
-  remember();state.lines.splice(targetIndex,1,...kept);state.trimTarget=null;state.selectedLine=null;render();persist();
+  remember();for(const part of kept)ttObjectStyles.copyLineAppearance(target,part);state.lines.splice(targetIndex,1,...kept);state.trimTarget=null;state.selectedLine=null;render();persist();
   status('Trim complete: removed clicked section; '+kept.length+' remaining segment(s).');
  }catch(e){alert(e.message)}
 }
@@ -8022,7 +8444,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   group.clearLayers();
   if(features.length)L.geoJSON({type:'FeatureCollection',features},{
    style:f=>window.ttLayerStyling.mapFeature(f,{color:'#ffcc73',weight:1.5,fillColor:'#f6bd55',fillOpacity:0.13},previewSources.get(f)||'Map preview'),
-   pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:4,color:'#ffcc73',fillOpacity:0.6}),
+   pointToLayer:(f,ll)=>L.circleMarker(ll,window.ttLayerStyling.mapFeature(f,{radius:4,color:'#ffcc73',fillColor:'#ffcc73',fillOpacity:0.6},previewSources.get(f)||'Map preview')),
    onEachFeature:(f,layer)=>{layer._ttAlignmentPreviewSource=previewSources.get(f)||'';layer.on('click',e=>{if(window.ttPickAlignmentGIS?.(f,e))layer.closePopup();});const root=document.createElement('div');for(const [k,v] of Object.entries(f.properties||{}).slice(0,16)){const row=document.createElement('div');const key=document.createElement('b');key.textContent=String(k)+': ';row.append(key,document.createTextNode(String(v??'').slice(0,200)));root.append(row);}layer.bindPopup(root,{maxWidth:320});}
   }).addTo(group);
   status('Company GIS: '+features.length.toLocaleString()+' parcel/feature(s) visible in this map view.'+(truncated?' Map preview capped; use corridor buffer search for the complete result.':''));
@@ -8307,7 +8729,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   if(visible.length){
    L.geoJSON({type:'FeatureCollection',features:visible},{
     style:f=>window.ttLayerStyling.mapFeature(f,{color:'#ffcc73',weight:1.5,fillColor:'#f6bd55',fillOpacity:0.13},previewSources.get(f)||'Map preview'),
-    pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:4,color:'#ffcc73',fillOpacity:0.5}),
+    pointToLayer:(f,ll)=>L.circleMarker(ll,window.ttLayerStyling.mapFeature(f,{radius:4,color:'#ffcc73',fillColor:'#ffcc73',fillOpacity:0.5},previewSources.get(f)||'Map preview')),
     onEachFeature:(f,layer)=>{layer._ttAlignmentPreviewSource=previewSources.get(f)||'';labelFeature(f,layer);layer.on('click',e=>{if(window.ttPickAlignmentGIS?.(f,e))layer.closePopup();});}
    }).addTo(overlay);
   }

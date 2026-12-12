@@ -267,6 +267,54 @@ body:has(#drawer.open) .leaflet-bottom.leaflet-left .tt-location-control{margin-
 .tt-cad-symbol-marker:focus-visible{outline:2px solid #50ddf7;outline-offset:3px}
 
 </style>
+<style id="ttPointImportStyles">
+#ttPointImportPanel{padding:10px;border:1px solid #365367;border-radius:8px;background:#101923;margin:5px 0 15px}
+#ttPointImportPanel [hidden],#ttPointImportDialog[hidden],#ttPointImportDialog [hidden]{display:none!important}
+.tt-point-size-controls{display:grid;grid-template-columns:minmax(0,1fr) 64px 18px;gap:8px;align-items:center}
+.tt-point-size-controls input{width:100%;min-width:0;margin:0}
+.tt-point-size-controls input[type=range]{height:38px;padding:0;accent-color:#56d9ef;cursor:pointer}
+.tt-point-size-controls input[type=number]{text-align:center;height:38px}
+.tt-point-size-controls span{font-size:11px;color:#b4c9d6}
+#ttPointImportDialog{position:fixed;inset:0;z-index:8500;display:flex;align-items:center;justify-content:center;padding:18px;background:#000b;color:#e4eef5}
+#ttPointImportDialog *{box-sizing:border-box}
+#ttPointImportDialog .tt-point-dialog{display:flex;flex-direction:column;width:min(1080px,100%);max-height:94vh;background:#101923;border:1px solid #47677b;border-radius:11px;box-shadow:0 20px 80px #0009;overflow:hidden}
+#ttPointImportDialog .tt-point-dialog-head{display:flex;align-items:flex-start;gap:15px;padding:16px 18px;border-bottom:1px solid #304656}
+#ttPointImportDialog .tt-point-dialog-head h3{margin:0;color:#61ddf2;font-size:18px}
+#ttPointImportDialog .tt-point-dialog-head p{margin:5px 0 0;color:#b8cad6;font-size:12px;overflow-wrap:anywhere}
+#ttPointImportDialog .tt-point-dialog-head .btn{margin:0 0 0 auto;flex:none;width:auto}
+#ttPointImportDialog .tt-point-dialog-body{overflow:auto;padding:15px 18px}
+#ttPointImportDialog .tt-point-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#ttPointImportDialog .tt-point-grid input,#ttPointImportDialog .tt-point-grid select{width:100%;min-width:0;margin:0}
+#ttPointImportDialog label{display:block;font-size:12px;color:#c0d3df;margin:0 0 5px}
+#ttPointImportDialog select,#ttPointImportDialog input{font:inherit;color:#e8f1f6;background:#0a131c;border:1px solid #436071;border-radius:5px;padding:8px}
+#ttPointImportDialog .tt-point-section-heading{font-size:13px;font-weight:750;color:#61ddf2;margin:17px 0 9px}
+#ttPointImportDialog .tt-point-hint{font-size:12px;line-height:1.5;color:#b8cad6;margin:8px 0}
+#ttPointImportDialog .tt-point-label-list{display:flex;gap:8px;flex-wrap:wrap;max-height:165px;overflow:auto;padding:5px 0}
+#ttPointImportDialog .tt-point-label-list label{display:flex;align-items:center;gap:7px;background:#1a2c3a;padding:7px 9px;border:1px solid #3d596c;border-radius:5px;margin:0;max-width:100%;overflow-wrap:anywhere;cursor:pointer}
+#ttPointImportDialog input[type=checkbox]{width:17px;height:17px;flex:none;margin:0;accent-color:#56d9ef}
+#ttPointImportDialog .tt-point-check{display:flex;gap:8px;align-items:center;margin:10px 0;padding:9px;border:1px solid #d79c46;border-radius:5px;background:#33281a;color:#ffe1a3}
+#ttPointImportDialog .tt-point-table-wrap{overflow:auto;max-height:260px;border:1px solid #365367;border-radius:5px}
+#ttPointImportDialog table{border-collapse:collapse;width:100%;font-size:12px;line-height:1.35}
+#ttPointImportDialog th,#ttPointImportDialog td{text-align:left;padding:8px;border:1px solid #304656;white-space:pre-wrap;min-width:95px;max-width:240px;overflow-wrap:anywhere}
+#ttPointImportDialog th{position:sticky;top:0;z-index:1;background:#1b2f3f;color:#c9f2f9}
+#ttPointImportDialog th:first-child,#ttPointImportDialog td:first-child{min-width:55px}
+#ttPointImportDialog tr.tt-point-row-error td{background:#4a2028}
+#ttPointImportDialog .tt-point-error{color:#ffb4a6;background:#3d2025;border:1px solid #995259;border-radius:6px;padding:9px;margin:8px 0;font-size:12px;line-height:1.45;white-space:pre-line}
+#ttPointImportDialog .tt-point-warning{color:#f8d58a;background:#30291c;border:1px solid #735b32;border-radius:6px;padding:8px;margin:8px 0;font-size:12px;line-height:1.45;white-space:pre-line}
+#ttPointImportDialog #ttPointImportSummary{font-size:13px;font-weight:700;color:#b6edce;margin:10px 0}
+#ttPointImportDialog .tt-point-dialog-footer{display:flex;gap:10px;justify-content:flex-end;padding:12px 18px;border-top:1px solid #304656;background:#101923}
+#ttPointImportDialog .tt-point-dialog-footer .btn{width:auto;min-width:140px;margin:0}
+#ttPointImportDialog .tt-point-label-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#ttPointImportDialog .tt-point-label-actions .btn{width:auto;padding:6px 10px;font-size:12px;margin:0}
+.tt-import-point-marker{background:transparent!important;border:0!important;overflow:visible!important;touch-action:none;cursor:move}
+.tt-import-point-marker svg{display:block;overflow:visible;pointer-events:none}
+.tt-import-point-label{position:absolute;top:50%;transform:translateY(-50%);font:600 12px/1.25 Arial,sans-serif;color:#f8fcff;white-space:pre-line;width:max-content;max-width:280px;overflow-wrap:anywhere;text-shadow:-1px -1px 2px #081018,1px 1px 2px #081018,-1px 1px 2px #081018,1px -1px 2px #081018;pointer-events:none}
+.tt-point-popup{max-height:310px;overflow:auto;max-width:350px;overflow-wrap:anywhere}
+.tt-point-popup table{border-collapse:collapse;font-size:11px;width:100%;margin-top:8px}
+.tt-point-popup th,.tt-point-popup td{padding:4px 6px;text-align:left;border-bottom:1px solid #d2dce3;white-space:pre-wrap}
+@media(max-width:700px){#ttPointImportDialog{padding:6px}#ttPointImportDialog .tt-point-dialog{max-height:98vh}#ttPointImportDialog .tt-point-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#ttPointImportDialog .tt-point-dialog-body{padding:12px}#ttPointImportDialog .tt-point-dialog-head{padding:12px}#ttPointImportDialog .tt-point-dialog-footer .btn{min-width:0;flex:1}}
+
+</style>
 </head><body><div id="map"></div><img id="ttLogoOverlay" alt="Project logo" hidden><header><button id="menuBtn" class="btn">☰ Commands</button><h1>TerraTrace <b>Field Software</b></h1><span class="tt-powered">Powered by Integrity Positions LLC</span><form id="ttLandownerSearchBar" role="search" autocomplete="off"><div class="tt-owner-search-controls"><input id="ttLandownerQuery" name="landowner" type="search" autocomplete="off" spellcheck="false" aria-label="Search landowner name" placeholder="Search landowner name…" minlength="2"><button id="ttLandownerGo" type="submit" aria-label="Find landowner" title="Search landowner">⌕ Search</button></div></form><div class="status" id="status">READY</div></header><div id="ttLandownerResults" class="tt-owner-results" role="listbox" aria-label="Landowner matches" hidden></div><aside class="drawer open" id="drawer"><section id="etDrawerProjects" hidden aria-label="Enterprise Cloud Projects">
   <details class="tt-section" open>
     <summary>ENTERPRISE CLOUD PROJECTS</summary>
@@ -285,6 +333,16 @@ body:has(#drawer.open) .leaflet-bottom.leaflet-left .tt-location-control{margin-
     </div>
   </details>
 </section><h2>PROJECT MANAGER</h2><label>Current project</label><select id="projectSelect"></select><div class="flex"><button class="btn" id="newProject">＋ New Project</button><button class="btn" id="openLocalProject">Open Project</button></div><div class="flex"><button class="btn" id="renameProject">Rename</button><button class="btn" id="deleteProject">Delete Project</button></div><button class="btn primary" id="saveLocalProject">Save Local Copy</button><div class="note">Each project has its own geometry, photo pins, reference layers and coordinate system. Local projects must be exported to Files. Cloud projects open directly into memory and sync through Cloudflare. Use Backup ZIP to save a durable copy in On My iPad through Files. Safari website data is separate from Files storage.</div><h2>CLOUD PROJECTS — MANAGEMENT</h2><label>All cloud projects</label><select id="cloudProjectSelect"><option value="">Connect to load cloud projects</option></select><div class="flex"><button class="btn" id="cloudRefresh">↻ Refresh Projects</button><button class="btn primary" id="cloudOpen">Open Cloud Project</button></div><label style="display:none">Cloud API URL (Workers endpoint)</label><input style="display:none" id="cloudApi" value="" placeholder="https://terratrace-cloud-api.YOU.workers.dev"><label style="display:none">Project ID</label><input style="display:none" id="cloudProjectId" value="TEST" placeholder="TEST"><label style="display:none">Project access token</label><input style="display:none" id="cloudToken" type="password" placeholder="Admin or viewer token"><div class="flex" style="display:none"><button class="btn" id="cloudConnect">Connect / Sync</button><button class="btn" id="cloudDisconnect">Disconnect</button></div><div class="flex"><button class="btn primary" id="cloudPublish">Publish Local to Cloud</button><button class="btn" id="cloudDownload">Download Project</button></div><div class="note" id="cloudStatus">Cloud disconnected. Cloud sync requires a deployed Worker. Cloud settings are built into this HTML file. Use only on trusted devices.</div><h2>PROJECT / COORDINATES</h2><label>Project coordinate system (EPSG)</label><select id="epsg"><option value="">Choose coordinate system</option><option value="2275">EPSG:2275 — Texas North — NAD83 (US ft)</option><option value="2276">EPSG:2276 — Texas North Central — NAD83 (US ft)</option><option value="2277">EPSG:2277 — Texas Central — NAD83 (US ft)</option><option value="2278">EPSG:2278 — Texas South Central — NAD83 (US ft)</option><option value="2279">EPSG:2279 — Texas South — NAD83 (US ft)</option></select><label style="display:none">Custom PROJ4 (advanced)</label><input style="display:none" id="proj" placeholder="Paste PROJ4 definition for your State Plane zone"><div class="note">Choose the EPSG zone above, or supply a custom PROJ4 definition. Verify datum, zone and units against the survey control before importing.</div><button class="btn" id="saveCrs">Apply CRS</button><button class="btn" type="button" id="gpsCenter">◎ My Location</button><div class="note" id="gpsStatus" aria-live="polite">Tap the location icon on the map to enable GPS. Pan and zoom freely while your location updates.</div><button class="btn" type="button" id="gps" hidden>Turn off location</button><h2>IPAD STORAGE / BACKUPS</h2><div class="note">Projects stay in memory until you export them to the Files app. No browser project storage is used. For a durable copy outside Safari, export a ZIP and save it in the Files app.</div><button class="btn primary" id="ipadBackup">Backup ZIP to iPad Files</button><button class="btn" id="ipadRestore">Restore ZIP backup</button><div class="note" id="storageInfo">No Google Drive connection or sync. Save a ZIP or JSON to Files before closing TerraTrace; unsaved edits will be lost.</div><h2>DATA / IMPORT</h2>
+<section id="ttPointImportPanel" aria-label="Survey point import">
+ <button class="btn primary" id="ttImportPointsButton" type="button">＋ Import CSV / Excel Points</button>
+ <input id="ttPointFile" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+ <p class="note">Import survey points from CSV or XLSX. Choose coordinate columns and any headers to show as labels, or show the points only.</p>
+ <label for="ttPointSize">Point size — all points</label>
+ <div class="tt-point-size-controls"><input id="ttPointSizeRange" type="range" min="4" max="48" step="1" value="14" aria-label="Size of all point markers"><input id="ttPointSize" type="number" min="4" max="48" step="1" value="14" aria-label="Point size in pixels"><span>px</span></div>
+ <p class="note" id="ttPointSizeStatus">Applies to imported and ordinary CAD points.</p>
+ <p class="note" id="ttPointImportStatus" role="status" aria-live="polite"></p>
+</section>
+
 <button class="btn primary" id="ttUploadShapefile" type="button" aria-expanded="false" aria-controls="ttShpChooser">＋ Browse My SHP Files / Folder (PC / iPad)</button>
 <div id="ttShpChooser" hidden style="padding:9px;margin:8px 0;background:#0d181c;border:1px solid #34525b;border-radius:9px">
   <div class="note" style="margin-bottom:7px">Use your own parcel boundaries or Shapefiles. After import, press Sync Changes or Share Pending GIS to upload the ZIPs into your company's private Cloudflare R2 folder.</div>
@@ -805,6 +863,270 @@ if(typeof module==='object'&&module.exports)module.exports=root.TTCADSymbols;
 })(typeof window!=='undefined'?window:globalThis);
 
 
+/* Point tables: local CSV / XLSX data only. Coordinates are never inferred into a CRS here. */
+(function(root){'use strict';
+ const MAX_ROWS=100000,MAX_COLUMNS=16384,MAX_INPUT_BYTES=50*1024*1024,MAX_XML_BYTES=100*1024*1024,MAX_CELLS=2000000;
+ const norm=v=>String(v??'').replace(/^\uFEFF/,'').trim().toLowerCase().replace(/[^a-z0-9]/g,'');
+ const blank=v=>v==null||String(v).trim()==='';
+ const emptyRow=row=>!row||row.every(blank);
+ const fields=['name','northing','easting','elevation','latitude','longitude','description'];
+ const aliases={
+  name:['p','point','pointname','pointnumber','pointno','pointid','pointnum','pnt','pntno','pntnum','pt','ptno','ptnum','ptid','number','id','name','data1'],
+  northing:['northing','north','n','y','northingft','northingfeet','northingusft','northingm','ycoordinate','coordy','gridnorthing','data2'],
+  easting:['easting','east','e','x','eastingft','eastingfeet','eastingusft','eastingm','xcoordinate','coordx','grideasting','data3'],
+  elevation:['elevation','elev','elevft','elevationft','elevationfeet','elevationm','z','zcoordinate','height','altitude','data4'],
+  latitude:['latitude','lat','latdd','latitudedd','decimallatitude'],
+  longitude:['longitude','long','lon','lng','longitudedd','londd','decimallongitude'],
+  description:['d','description','desc','descrip','code','pointcode','rawdescription','fulldescription','feature','featurecode','data5']
+ };
+
+ function numeric(value){
+  if(typeof value==='number')return Number.isFinite(value)?value:null;
+  let s=String(value??'').trim().replace(/^\u2212/,'-');
+  if(!s)return null;
+  const simple=/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+  const grouped=/^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d*)?(?:[eE][+-]?\d+)?$/;
+  if(!simple.test(s)&&!grouped.test(s))return null;
+  const n=Number(s.replace(/,/g,''));return Number.isFinite(n)?n:null;
+ }
+ function parseDelimited(text,delimiter,stopAfter=Infinity){
+  const rows=[],rowNumbers=[];let row=[],value='',quoted=false,closedQuote=false,line=1,rowLine=1,totalCells=0;
+  const cell=()=>{
+   if(row.length>=MAX_COLUMNS||++totalCells>MAX_CELLS)throw Error('This CSV is too wide or large. Remove unused columns or split it into smaller files.');
+   row.push(value);value='';closedQuote=false;
+  };
+  const finish=()=>{cell();rows.push(row);rowNumbers.push(rowLine);row=[];};
+  for(let i=0;i<text.length;i++){
+   const c=text[i];
+   if(quoted){
+    if(c==='"'){if(text[i+1]==='"'){value+='"';i++;}else{quoted=false;closedQuote=true;}}
+    else if(c==='\r'||c==='\n'){if(c==='\r'&&text[i+1]==='\n')i++;value+='\n';line++;}
+    else value+=c;
+    continue;
+   }
+   if(c===delimiter){cell();continue;}
+   if(c==='\r'||c==='\n'){
+    if(c==='\r'&&text[i+1]==='\n')i++;
+    finish();line++;rowLine=line;
+    if(rows.length>=stopAfter)return {rows,rowNumbers};
+    if(rows.length>MAX_ROWS+100)throw Error('This file exceeds '+MAX_ROWS.toLocaleString()+' point rows. Split it into smaller files.');
+    continue;
+   }
+   if(c==='"'){
+    if(closedQuote)throw Error('Unexpected quote on CSV line '+line+'.');
+    if(value.trim()===''){value='';quoted=true;continue;}
+    // A quote in an unquoted description (for example 24" PIPE) is ordinary text.
+    value+=c;continue;
+   }
+   if(closedQuote){if(c===' '||c==='\t')continue;throw Error('Unexpected text after a quoted cell on CSV line '+line+'.');}
+   value+=c;
+  }
+  if(quoted)throw Error('An opening quote has no closing quote near CSV line '+rowLine+'.');
+  if(value!==''||row.length||closedQuote)finish();
+  return {rows,rowNumbers};
+ }
+ function parseCSV(input){
+  let text=String(input??'').replace(/^\uFEFF/,'');
+  if(text.length>MAX_INPUT_BYTES)throw Error('CSV files must be 50 MB or smaller. Split the data into smaller files.');
+  if(text.includes('\u0000'))throw Error('This does not look like a text CSV file. Save the file as UTF-8 CSV or use an XLSX workbook.');
+  let delimiter=',',declared=false,lineOffset=0;
+  const directive=text.match(/^sep=([,;\t])[ \t]*(?:\r\n|\n|\r)/i);
+  if(directive){delimiter=directive[1];text=text.slice(directive[0].length);declared=true;lineOffset=1;}
+  if(!declared){
+   let best=-Infinity;
+   for(const candidate of [',','\t',';']){
+    try{
+     const sample=parseDelimited(text,candidate,35).rows.filter(r=>!emptyRow(r));
+     const histogram=new Map();for(const row of sample)histogram.set(row.length,(histogram.get(row.length)||0)+1);
+     const mode=[...histogram].sort((a,b)=>b[1]-a[1]||b[0]-a[0])[0]||[1,0];
+     const count=mode[0],frequency=mode[1],score=count>1 ? frequency/Math.max(1,sample.length)*100+Math.min(count,30)-Math.abs(sample.length-frequency)*2 : -Infinity;
+     if(score>best){best=score;delimiter=candidate;}
+    }catch(e){
+     // Keep a valid header's delimiter even when a later data row has a broken quote.
+     // Otherwise a malformed CSV could be misclassified as a one-column TSV.
+     try{const first=parseDelimited(text,candidate,1).rows[0]||[],score=first.length>1?10+Math.min(first.length,30):-Infinity;if(score>best){best=score;delimiter=candidate;}}catch(e2){}
+    }
+   }
+  }
+  const result=parseDelimited(text,delimiter);result.rowNumbers=result.rowNumbers.map(n=>n+lineOffset);
+  return {...result,format:'csv',delimiter,warnings:[]};
+ }
+ function mappingForHeader(row){
+  const mapping={};for(const field of fields)mapping[field]=-1;
+  row.forEach((cell,index)=>{const label=norm(cell);if(!label)return;for(const field of fields)if(mapping[field]<0&&aliases[field].includes(label))mapping[field]=index;});
+  return mapping;
+ }
+ function columnLetters(index){let value=index+1,out='';while(value>0){value--;out=String.fromCharCode(65+value%26)+out;value=Math.floor(value/26);}return out;}
+ function columnInfo(rows,headerRow,count){
+  const used=new Set();return Array.from({length:count},(_,index)=>{
+   const base=headerRow>=0&&!blank(rows[headerRow]?.[index])?String(rows[headerRow][index]).trim():'Column '+columnLetters(index);
+   let key=base,suffix=2;while(used.has(key)){key=base+' ['+suffix+']';suffix++;}used.add(key);
+   return {index,label:key,key,originalLabel:base,letter:columnLetters(index)};
+  });
+ }
+ function detectColumns(rows,headerMode='auto'){
+  rows=Array.isArray(rows)?rows:[];
+  const first=Math.max(0,rows.findIndex(row=>!emptyRow(row))),warnings=[];
+  let headerRow=-1,mapping=mappingForHeader([]),confidence='review';
+  const forcedOn=headerMode===true||headerMode==='yes'||headerMode==='header',forcedOff=headerMode===false||headerMode==='no'||headerMode==='none';
+  if(forcedOn){headerRow=first;mapping=mappingForHeader(rows[first]||[]);}
+  else if(!forcedOff){
+   for(let i=first;i<Math.min(rows.length,first+20);i++){
+    const candidate=mappingForHeader(rows[i]||[]);
+    if(candidate.northing>=0&&candidate.easting>=0||candidate.latitude>=0&&candidate.longitude>=0){headerRow=i;mapping=candidate;confidence='headers';break;}
+   }
+  }
+  const count=rows.slice(first,first+100).reduce((max,row)=>Math.max(max,row.length),0);
+  const hasHeader=headerRow>=0,dataStart=hasHeader?headerRow+1:first;
+  let coordinateType=mapping.latitude>=0&&mapping.longitude>=0?'geographic':'projected';
+  if(!hasHeader){
+   const sample=rows.slice(dataStart).find(row=>!emptyRow(row))||[];
+   if(count>=3){
+    mapping={name:0,northing:1,easting:2,elevation:count>=4?3:-1,description:count>=5?4:-1,latitude:-1,longitude:-1};
+    // A nonnumeric fourth field in a four-column P,N,E,D file is a description.
+    if(count===4&&!blank(sample[3])&&numeric(sample[3])===null){mapping.elevation=-1;mapping.description=3;}
+    warnings.push('No coordinate header row was found. P,N,E,Z,Description is suggested; review the columns and coordinate system before importing.');
+   }else if(count===2){mapping.northing=0;mapping.easting=1;warnings.push('No headers were found. Review whether the two columns are Northing/Easting or Latitude/Longitude.');}
+   else warnings.push('Choose the coordinate columns before importing.');
+  }else if(confidence!=='headers'){
+   confidence=mapping.northing>=0&&mapping.easting>=0||mapping.latitude>=0&&mapping.longitude>=0?'headers':'review';
+  }
+  const columns=columnInfo(rows,headerRow,count);
+  return {headerRow,dataStart,hasHeader,coordinateType,mapping,columns,warnings,confidence};
+ }
+ function validateMapping(mapping,coordinateType){
+  const errors=[],required=coordinateType==='geographic'?['latitude','longitude']:['northing','easting'];
+  for(const field of required)if(!Number.isInteger(mapping?.[field])||mapping[field]<0)errors.push({field,message:'Choose a '+field+' column.'});
+  if(!errors.length&&mapping[required[0]]===mapping[required[1]])errors.push({field:'coordinates',message:'The two coordinate columns must be different.'});
+  return errors;
+ }
+ function parseRows(table,options={}){
+  const rows=Array.isArray(table)?table:table?.rows||[],rowNumbers=Array.isArray(table)?null:table?.rowNumbers;
+  const detected=detectColumns(rows,options.headerMode??'auto'),mapping={...detected.mapping,...options.mapping};
+  const coordinateType=options.coordinateType==='geographic'?'geographic':options.coordinateType==='projected'?'projected':detected.coordinateType;
+  const dataStart=Number.isInteger(options.dataStart)&&options.dataStart>=0?options.dataStart:detected.dataStart;
+  const headerRow=Number.isInteger(options.headerRow)?options.headerRow:detected.headerRow;
+  const mappingErrors=validateMapping(mapping,coordinateType),points=[],errors=[],limit=Number.isInteger(options.limit)&&options.limit>=0?options.limit:Infinity;
+  const columnCount=rows.reduce((n,row)=>Math.max(n,row.length),0);
+  if(columnCount*Math.max(0,rows.length-dataStart)>MAX_CELLS)throw Error('This point table is too wide or large. Remove unused columns or split it into smaller files.');
+  const names=columnInfo(rows,headerRow,columnCount).map(column=>column.key);
+  let validCount=0,invalidCount=0,blankCount=0,totalCount=0;
+  if(mappingErrors.length)return {points,errors:mappingErrors.map(e=>({row:null,...e})),mappingErrors,validCount,invalidCount,blankCount,totalCount};
+  for(let index=dataStart;index<rows.length;index++){
+   totalCount++;const row=rows[index]||[],sourceRow=rowNumbers?.[index]??index+1;
+   if(emptyRow(row)){blankCount++;continue;}
+   if(table?.format==='csv'&&headerRow>=0&&row.length>(rows[headerRow]?.length||0)){
+    errors.push({row:sourceRow,field:'columns',message:'This row has more columns than the header. Put numbers or descriptions containing commas inside quotes.'});invalidCount++;continue;
+   }
+   const get=field=>Number.isInteger(mapping[field])&&mapping[field]>=0?row[mapping[field]]:undefined;
+   const point={sourceRow,name:blank(get('name'))?'PT-'+sourceRow:String(get('name')).trim(),description:blank(get('description'))?'':String(get('description')).trim(),attributes:Object.create(null)};
+   for(let i=0;i<names.length;i++)point.attributes[names[i]]=row[i]??'';
+   const before=errors.length,coordinateFields=coordinateType==='geographic'?['latitude','longitude']:['northing','easting'];
+   for(const field of coordinateFields){
+    const value=numeric(get(field));
+    if(value===null)errors.push({row:sourceRow,field,message:blank(get(field))?'Missing '+field+'.':'Invalid '+field+': '+String(get(field)).slice(0,90)});
+    else if(field==='latitude'&&(value < -90||value > 90))errors.push({row:sourceRow,field,message:'Latitude must be between -90 and 90 degrees.'});
+    else if(field==='longitude'&&(value < -180||value > 180))errors.push({row:sourceRow,field,message:'Longitude must be between -180 and 180 degrees.'});
+    else point[field]=value;
+   }
+   if(!blank(get('elevation'))){const elevation=numeric(get('elevation'));if(elevation===null)errors.push({row:sourceRow,field:'elevation',message:'Invalid elevation: '+String(get('elevation')).slice(0,90)});else point.elevation=elevation;}
+   if(errors.length>before){invalidCount++;continue;}
+   validCount++;if(points.length<limit)points.push(point);
+   if(validCount>MAX_ROWS)throw Error('This table exceeds '+MAX_ROWS.toLocaleString()+' points. Split it into smaller files.');
+  }
+  return {points,errors,mappingErrors,validCount,invalidCount,blankCount,totalCount,coordinateType,mapping,dataStart,headerRow,truncated:points.length<validCount};
+ }
+
+ function children(node,name){return Array.from(node?.childNodes||[]).filter(n=>n.nodeType===1&&(!name||n.localName===name));}
+ function descendants(node,name){return Array.from(node.getElementsByTagNameNS('*',name));}
+ function textContent(node){return node?.textContent??'';}
+ function resolvePart(base,target){
+  if(/^[a-z][a-z0-9+.-]*:/i.test(target)||target.includes('\\'))throw Error('This workbook contains an unsupported external worksheet.');
+  const parts=(target.startsWith('/')?target.slice(1):base.slice(0,base.lastIndexOf('/')+1)+target).split('/'),out=[];
+  for(const p of parts){if(!p||p==='.')continue;if(p==='..'){if(!out.length)throw Error('Invalid workbook part path.');out.pop();}else out.push(p);}
+  return out.join('/');
+ }
+ function columnIndex(reference){
+  const match=String(reference||'').match(/^([A-Z]+)[1-9]\d*$/i);if(!match)return null;
+  let index=0;for(const c of match[1].toUpperCase())index=index*26+c.charCodeAt(0)-64;
+  if(index<1||index>MAX_COLUMNS)throw Error('Workbook contains an invalid column reference.');return index-1;
+ }
+ async function parseXLSX(buffer,dependencies={}){
+  const Zip=dependencies.JSZip||root.JSZip,Parser=dependencies.DOMParser||root.DOMParser;
+  if(!Zip||!Parser)throw Error('Excel import needs the ZIP and XML readers. Reload the application and try again.');
+  const inputSize=buffer?.byteLength??buffer?.size??buffer?.length;if(Number.isFinite(inputSize)&&inputSize>MAX_INPUT_BYTES)throw Error('Excel files must be 50 MB or smaller. Split the workbook into smaller files.');
+  let archive;try{archive=await Zip.loadAsync(buffer);}catch(e){throw Error('Cannot open this Excel file. Use an unencrypted .xlsx workbook, not .xls or a password-protected file.');}
+  let expandedXMLBytes=0,totalCells=0,totalRows=0,totalStoredCells=0;
+  const xml=async(path,optional=false)=>{
+   const file=archive.file(path);if(!file){if(optional)return null;throw Error('Excel file is missing '+path+'.');}
+   if(file._data?.uncompressedSize>MAX_XML_BYTES)throw Error('An Excel worksheet is too large. Split the workbook into smaller files.');
+   const value=await file.async('string');expandedXMLBytes+=Number(file._data?.uncompressedSize)||value.length;if(expandedXMLBytes>MAX_XML_BYTES)throw Error('The expanded Excel workbook is too large. Split it into smaller files.');
+   if(/<!DOCTYPE|<!ENTITY/i.test(value))throw Error('Unsupported XML declarations in Excel workbook.');
+   const doc=new Parser().parseFromString(value,'application/xml');if(descendants(doc,'parsererror').length||doc.documentElement?.localName==='parsererror')throw Error('Invalid XML in '+path+'.');return doc;
+  };
+  let workbookPath='xl/workbook.xml';
+  const rootRels=await xml('_rels/.rels',true);
+  if(rootRels){const r=descendants(rootRels,'Relationship').find(r=>/\/officeDocument$/.test(r.getAttribute('Type')||''));if(r?.getAttribute('TargetMode')==='External')throw Error('External Excel workbook links are not supported.');if(r)workbookPath=resolvePart('',r.getAttribute('Target')||workbookPath);}
+  const workbook=await xml(workbookPath),slash=workbookPath.lastIndexOf('/'),relsPath=workbookPath.slice(0,slash+1)+'_rels/'+workbookPath.slice(slash+1)+'.rels',relsDoc=await xml(relsPath);
+  if(workbook.documentElement?.localName!=='workbook')throw Error('The selected file does not contain a valid Excel workbook.');
+  const rels=new Map();for(const r of descendants(relsDoc,'Relationship'))rels.set(r.getAttribute('Id'),{target:r.getAttribute('Target'),type:r.getAttribute('Type'),external:r.getAttribute('TargetMode')==='External'});
+  const byType=type=>[...rels.values()].find(r=>!r.external&&r.type?.endsWith('/'+type));
+  const sharedRel=byType('sharedStrings'),sharedDoc=sharedRel?await xml(resolvePart(workbookPath,sharedRel.target)):null;
+  const shared=sharedDoc?descendants(sharedDoc,'si').map(si=>descendants(si,'t').filter(t=>t.parentElement?.localName!=='rPh').map(textContent).join('')):[];
+  const stylesRel=byType('styles'),styles=stylesRel?await xml(resolvePart(workbookPath,stylesRel.target)):null;
+  const formats=new Map();if(styles)for(const e of descendants(styles,'numFmt'))formats.set(Number(e.getAttribute('numFmtId')),e.getAttribute('formatCode')||'');
+  const cellStyles=styles?children(descendants(styles,'cellXfs')[0],'xf').map(x=>Number(x.getAttribute('numFmtId')||0)):[];
+  const builtinDates=new Set([14,15,16,17,18,19,20,21,22,27,28,29,30,31,32,33,34,35,36,45,46,47,50,51,52,53,54,55,56,57,58]);
+  const formatValue=(value,style)=>{
+   const id=cellStyles[style]||0,code=formats.get(id)||'',stripped=code.replace(/"[^"]*"|\\.|\[[^\]]*\]/g,'');
+   if(builtinDates.has(id)||(/[ymd]/i.test(stripped)&&!/[0#]/.test(stripped)))return 'Excel date/time ('+value+')';
+   if(/^0{2,20}$/.test(code)&&/^\d+$/.test(value))return value.padStart(code.length,'0');
+   return value;
+  };
+  const sheets=[],warnings=[];
+  for(const sheet of descendants(workbook,'sheet')){
+   const id=sheet.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id')||sheet.getAttribute('r:id')||Array.from(sheet.attributes||[]).find(a=>a.localName==='id')?.value;
+   const rel=rels.get(id),name=sheet.getAttribute('name')||'Sheet '+(sheets.length+1);
+   if(rel?.external)throw Error('External worksheet links are not supported: '+name+'. Save a workbook containing the actual point data.');
+   if(!rel||!rel.type?.endsWith('/worksheet')){warnings.push('Skipped non-worksheet sheet: '+name);continue;}
+   const document=await xml(resolvePart(workbookPath,rel.target)),rows=[],rowNumbers=[],uncachedFormulaCells=[];
+   if(document.documentElement?.localName!=='worksheet')throw Error('Invalid Excel worksheet content: '+name+'.');
+   let formulaCount=0,lastRow=0;
+   for(const r of descendants(document,'row')){
+    const number=Number(r.getAttribute('r'))||lastRow+1;if(!Number.isInteger(number)||number<1||number>1048576)throw Error('Invalid Excel row number.');lastRow=number;
+    const row=[];let nextColumn=0;
+    for(const cell of children(r,'c')){
+     totalCells++;if(totalCells>MAX_CELLS)throw Error('The Excel workbook contains too many cells. Split it into smaller files.');
+     const reference=cell.getAttribute('r')||columnLetters(nextColumn)+number,index=columnIndex(reference)??nextColumn;nextColumn=index+1;
+     const type=cell.getAttribute('t')||'n',valueNode=children(cell,'v')[0],formula=children(cell,'f')[0];
+     let value=textContent(valueNode);
+     if(formula){formulaCount++;if(!valueNode||value==='')uncachedFormulaCells.push(reference);}
+     if(type==='s'){
+      const sharedIndex=Number(value);if(!/^\d+$/.test(value)||sharedIndex>=shared.length)throw Error('Invalid shared string in '+name+'!'+reference+'.');value=shared[sharedIndex];
+     }else if(type==='inlineStr'){const content=children(cell,'is')[0];value=content?descendants(content,'t').map(textContent).join(''):'';}
+     else if(type==='b')value=value==='1'?'TRUE':'FALSE';
+     else if(type==='e')value=value||'#ERROR!';
+     else if(type==='n'&&value!=='')value=formatValue(value,Number(cell.getAttribute('s')||0));
+     if(value!==''){while(row.length<=index)row.push('');row[index]=value;}
+    }
+    totalStoredCells+=row.length;if(totalStoredCells>MAX_CELLS)throw Error('The Excel workbook is too wide or large. Remove unused columns or split it into smaller files.');
+    rows.push(row);rowNumbers.push(number);
+    totalRows++;if(totalRows>MAX_ROWS+100)throw Error('The Excel workbook exceeds '+MAX_ROWS.toLocaleString()+' rows. Split it into smaller files.');
+    if(rows.length>MAX_ROWS+100)throw Error('Worksheet '+name+' exceeds '+MAX_ROWS.toLocaleString()+' rows. Split it into smaller files.');
+   }
+   const sheetWarnings=[];
+   if(formulaCount)sheetWarnings.push(formulaCount.toLocaleString()+' formula cell(s) use values last saved by Excel; formulas are not recalculated.');
+   if(uncachedFormulaCells.length)sheetWarnings.push(uncachedFormulaCells.length.toLocaleString()+' formula cell(s) have no saved value. Recalculate and save the workbook in Excel before importing those rows.');
+   sheets.push({name,format:'xlsx',rows,rowNumbers,formulaCount,uncachedFormulaCells,warnings:sheetWarnings,hidden:sheet.getAttribute('state')==='hidden'||sheet.getAttribute('state')==='veryHidden'});
+  }
+  if(!sheets.length)throw Error('This workbook does not contain any readable worksheets.');
+  return {sheets,warnings};
+ }
+ const api=Object.freeze({parseCSV,parseXLSX,detectColumns,parseRows,numeric,validateMapping,columnLetters,MAX_ROWS});
+ root.TTCADPointImport=api;if(typeof module==='object'&&module.exports)module.exports=api;
+})(typeof window!=='undefined'?window:globalThis);
+
+
 (()=>{'use strict';let kmzSelectedCL=null,kmzPILayer=null,stationingSelection=null;const $=id=>document.getElementById(id);const state={projectName:'Untitled Project',crs:'',cl:[],original:[],points:[],photos:[],lines:[],reference:[],gisLibrary:[],annotations:[],stationEquations:[],stationingOverlay:null,stationingVisible:true,dimensions:[],ownershipTracts:{},ownershipRows:[],ownershipRoute:null,tractFolders:{},tractDocuments:{},googleTractFolders:{},tractNotes:{},deletedTractNotes:{},buildSheets:{},ownershipSettings:{},layerStyles:{},annotationStart:null,dimensionStart:[],mode:'select',history:[],drawing:[],inverse:[],counter:1,selectedLine:null,trimTarget:null};let map,base,originalLayer,clLayer,vertexLayer,pointLayer,photoLayer,lineLayer,refLayer,stationLayer,drawLayer,gpsLayer,annotationLayer;let gpsWatch=null,gpsMarker=null,gpsCircle=null,gpsLast=null,gpsLastTime=0,gpsCenterPending=false,gpsHasCentered=false,gpsGeneration=0;const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const status=s=>$('status').textContent=s;const download=(name,blob)=>{const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)};const icon=(cls)=>L.divIcon({className:'',html:`<div class="${cls}"></div>`,iconSize:[17,17],iconAnchor:[8,8]});const EPSG_DEFS={2257:"+proj=tmerc +lat_0=31 +lon_0=-104.333333333333 +k=0.999909091 +x_0=165000 +y_0=0 +datum=NAD83 +units=us-ft +no_defs +type=crs",2258:"+proj=tmerc +lat_0=31 +lon_0=-106.25 +k=0.9999 +x_0=500000.0001016 +y_0=0 +datum=NAD83 +units=us-ft +no_defs +type=crs",2259:"+proj=tmerc +lat_0=31 +lon_0=-107.833333333333 +k=0.999916667 +x_0=830000.0001016 +y_0=0 +datum=NAD83 +units=us-ft +no_defs +type=crs",2275:"+proj=lcc +lat_0=34 +lon_0=-101.5 +lat_1=36.1833333333333 +lat_2=34.65 +x_0=200000.0001016 +y_0=999999.9998984 +datum=NAD83 +units=us-ft +no_defs +type=crs",2276:"+proj=lcc +lat_0=31.6666666666667 +lon_0=-98.5 +lat_1=33.9666666666667 +lat_2=32.1333333333333 +x_0=600000 +y_0=2000000.0001016 +datum=NAD83 +units=us-ft +no_defs +type=crs",2277:"+proj=lcc +lat_0=29.6666666666667 +lon_0=-100.333333333333 +lat_1=31.8833333333333 +lat_2=30.1166666666667 +x_0=699999.9998984 +y_0=3000000 +datum=NAD83 +units=us-ft +no_defs +type=crs",2278:"+proj=lcc +lat_0=27.8333333333333 +lon_0=-99 +lat_1=30.2833333333333 +lat_2=28.3833333333333 +x_0=600000 +y_0=3999999.9998984 +datum=NAD83 +units=us-ft +no_defs +type=crs",2279:"+proj=lcc +lat_0=25.6666666666667 +lon_0=-98.5 +lat_1=27.8333333333333 +lat_2=26.1666666666667 +x_0=300000 +y_0=5000000.0001016 +datum=NAD83 +units=us-ft +no_defs +type=crs",26913:"+proj=utm +zone=13 +datum=NAD83 +units=m +no_defs +type=crs",26914:"+proj=utm +zone=14 +datum=NAD83 +units=m +no_defs +type=crs",32112:"+proj=tmerc +lat_0=31 +lon_0=-104.333333333333 +k=0.999909091 +x_0=165000 +y_0=0 +datum=NAD83 +units=m +no_defs +type=crs",32140:"+proj=lcc +lat_0=27.8333333333333 +lon_0=-99 +lat_1=30.2833333333333 +lat_2=28.3833333333333 +x_0=600000 +y_0=4000000 +datum=NAD83 +units=m +no_defs +type=crs"};const WGS='EPSG:4326';const validCRS=()=>{if(!state.crs)throw Error('Set the verified project CRS before using Northing/Easting or DXF.')};const toLL=(p)=>{validCRS();const [lon,lat]=proj4(state.crs,WGS,[p.e,p.n]);if(!isFinite(lon)||!isFinite(lat)||Math.abs(lat)>90||Math.abs(lon)>180)throw Error('Coordinate conversion failed; check CRS and units.');return [lat,lon]};const toXY=(ll)=>{validCRS();const [e,n]=proj4(WGS,state.crs,[ll.lng,ll.lat]);return {e,n}};const ll=p=>[p.lat,p.lon];const coords=p=>p.e!==undefined?toLL(p):[p.lat,p.lon];const distance=(a,b)=>Math.hypot(a.e-b.e,a.n-b.n);const length=pts=>pts.slice(1).reduce((s,p,i)=>s+distance(p,pts[i]),0);const sta=x=>`${Math.floor(x/100)}+${(x%100).toFixed(2).padStart(5,'0')}`;const UNDO_LIMIT=100;const undoSnapshot=()=>JSON.stringify({cl:state.cl,original:state.original,points:state.points,photos:state.photos,lines:state.lines,reference:state.reference,annotations:state.annotations,dimensions:state.dimensions,stationEquations:state.stationEquations,stationingOverlay:state.stationingOverlay,layerStyles:state.layerStyles,counter:state.counter});const remember=()=>{const snap=undoSnapshot();if(state.history[state.history.length-1]===snap)return;state.history.push(snap);if(state.history.length>UNDO_LIMIT)state.history.shift();updateUndoButton()};function updateUndoButton(){const b=$('undo');if(!b)return;b.textContent='↶ Undo edit'+(state.history.length?' ('+state.history.length+' available)':'');b.disabled=!state.history.length;};// IndexedDB stores full project snapshots, including photo data, without localStorage's small quota.
  const memoryProjects=new Map();let saveSequence=0;
  async function dbSet(k,v){memoryProjects.set(k,structuredClone(v))}
@@ -820,7 +1142,7 @@ function projectSnapshot(){const {history,mode,drawing,inverse,selectedLine,trim
 function saveCurrent(){const name=state.projectName;memoryProjects.set(name,structuredClone(projectSnapshot()));if(!knownProjects.includes(name))knownProjects.push(name);projectList();status('Project in memory — use Save Project or Backup ZIP to keep it');return true}
 async function refreshProjects(){knownProjects=await dbNames();projectList()}
 async function loadNamed(name){try{const obj=await dbGet(name);if(!obj)throw Error('Project not found');applyProject(obj,name);status('Opened '+name)}catch(e){alert(e.message)}}
-function applyProject(obj,name){ttCadSymbols.reset();ttSelectedNotes.clear();queueMicrotask(()=>window.ttUpdateTractProgress?.());$('showVertices').checked=false;kmzSelectedCL=null;stationingSelection=null;for(const k of ['crs','cl','original','points','photos','lines','reference','gisLibrary','annotations','stationEquations','stationingOverlay','stationingVisible','dimensions','counter','gisHiddenCategories','ownershipTracts','ownershipRows','ownershipRoute','tractFolders','tractDocuments','googleTractFolders','tractNotes','deletedTractNotes','buildSheets','ownershipSettings','layerStyles'])state[k]=obj[k]??({counter:1,crs:'',stationingOverlay:null,stationingVisible:true,ownershipTracts:{},ownershipRoute:null,ownershipSettings:{},layerStyles:{},tractFolders:{},tractDocuments:{},googleTractFolders:{}}[k]??[]);state.projectName=name||obj.projectName||'Untitled Project';
+function applyProject(obj,name){ttPointImport.reset();ttCadSymbols.reset();ttSelectedNotes.clear();queueMicrotask(()=>window.ttUpdateTractProgress?.());$('showVertices').checked=false;kmzSelectedCL=null;stationingSelection=null;for(const k of ['crs','cl','original','points','photos','lines','reference','gisLibrary','annotations','stationEquations','stationingOverlay','stationingVisible','dimensions','counter','gisHiddenCategories','ownershipTracts','ownershipRows','ownershipRoute','tractFolders','tractDocuments','googleTractFolders','tractNotes','deletedTractNotes','buildSheets','ownershipSettings','layerStyles'])state[k]=obj[k]??({counter:1,crs:'',stationingOverlay:null,stationingVisible:true,ownershipTracts:{},ownershipRoute:null,ownershipSettings:{},layerStyles:{},tractFolders:{},tractDocuments:{},googleTractFolders:{}}[k]??[]);state.projectName=name||obj.projectName||'Untitled Project';
  // Restore legacy and current note formats; ownershipTracts is the canonical cloud-backed record.
  state.tractNotes=state.tractNotes&&typeof state.tractNotes==='object'&&!Array.isArray(state.tractNotes)?state.tractNotes:{};
  state.deletedTractNotes=state.deletedTractNotes&&typeof state.deletedTractNotes==='object'&&!Array.isArray(state.deletedTractNotes)?state.deletedTractNotes:{};
@@ -859,7 +1181,7 @@ function zoomToProject(){
     }
   }catch(err){console.warn('Project auto-zoom skipped:',err)}
 }
-function init(){map=L.map('map',{zoomControl:false,preferCanvas:true}).setView([29.45,-97.9],12);L.control.zoom({position:'bottomright'}).addTo(map);const tiles={Aerial:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',Street:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',Topo:'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png'};function basemap(k){if(base)map.removeLayer(base);base=L.tileLayer(tiles[k],{maxZoom:19,maxNativeZoom:k==='Topo'?17:19,attribution:k==='Aerial'?'Imagery © Esri and contributors':k==='Topo'?'Map data © OpenStreetMap contributors · Map style © OpenTopoMap (CC-BY-SA)':'© OpenStreetMap contributors'}).addTo(map)}basemap('Aerial');window.ttMapForCompanyLayers=map;window.ttOriginalBasemapSelect=basemap;$('aerial').onclick=()=>basemap('Aerial');$('street').onclick=()=>basemap('Street');$('topo').onclick=()=>basemap('Topo');originalLayer=L.layerGroup().addTo(map);clLayer=L.layerGroup().addTo(map);vertexLayer=L.layerGroup().addTo(map);pointLayer=L.layerGroup().addTo(map);photoLayer=L.layerGroup().addTo(map);lineLayer=L.layerGroup().addTo(map);refLayer=L.layerGroup().addTo(map);gisPreview=L.layerGroup().addTo(map);map.createPane("kmzPIPane");map.getPane("kmzPIPane").style.zIndex="750";map.getPane("kmzPIPane").style.pointerEvents="none";kmzPILayer=L.layerGroup().addTo(map);drawLayer=L.layerGroup().addTo(map);annotationLayer=L.layerGroup().addTo(map);gpsLayer=L.layerGroup().addTo(map);setupGPSControl();stationLayer=L.layerGroup().addTo(map);setupStorageUI();setupPolygonHold();installCADHoldMove();$('showVertices').checked=false;setupImportedLayersUI();ttLayerManager.init();ttCadSymbols.init();knownProjects=[];projectList();render();map.on('click',onMapClick);map.on('click',onCADObjectMapClick);map.on('mousemove',e=>{dimensionMove(e.latlng);if(state.mode==='draw'&&state.drawing.length)ttDrawPreview(e.latlng)});
+function init(){map=L.map('map',{zoomControl:false,preferCanvas:true}).setView([29.45,-97.9],12);L.control.zoom({position:'bottomright'}).addTo(map);const tiles={Aerial:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',Street:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',Topo:'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png'};function basemap(k){if(base)map.removeLayer(base);base=L.tileLayer(tiles[k],{maxZoom:19,maxNativeZoom:k==='Topo'?17:19,attribution:k==='Aerial'?'Imagery © Esri and contributors':k==='Topo'?'Map data © OpenStreetMap contributors · Map style © OpenTopoMap (CC-BY-SA)':'© OpenStreetMap contributors'}).addTo(map)}basemap('Aerial');window.ttMapForCompanyLayers=map;window.ttOriginalBasemapSelect=basemap;$('aerial').onclick=()=>basemap('Aerial');$('street').onclick=()=>basemap('Street');$('topo').onclick=()=>basemap('Topo');originalLayer=L.layerGroup().addTo(map);clLayer=L.layerGroup().addTo(map);vertexLayer=L.layerGroup().addTo(map);pointLayer=L.layerGroup().addTo(map);photoLayer=L.layerGroup().addTo(map);lineLayer=L.layerGroup().addTo(map);refLayer=L.layerGroup().addTo(map);gisPreview=L.layerGroup().addTo(map);map.createPane("kmzPIPane");map.getPane("kmzPIPane").style.zIndex="750";map.getPane("kmzPIPane").style.pointerEvents="none";kmzPILayer=L.layerGroup().addTo(map);drawLayer=L.layerGroup().addTo(map);annotationLayer=L.layerGroup().addTo(map);gpsLayer=L.layerGroup().addTo(map);setupGPSControl();stationLayer=L.layerGroup().addTo(map);setupStorageUI();setupPolygonHold();installCADHoldMove();$('showVertices').checked=false;setupImportedLayersUI();ttLayerManager.init();ttCadSymbols.init();ttPointImport.init();knownProjects=[];projectList();render();map.on('click',onMapClick);map.on('click',onCADObjectMapClick);map.on('mousemove',e=>{dimensionMove(e.latlng);if(state.mode==='draw'&&state.drawing.length)ttDrawPreview(e.latlng)});
  const mapEl=map.getContainer();
   mapEl.addEventListener('pointermove',e=>{if(state.mode==='draw'&&state.drawing.length&&e.pointerType==='touch'){const r=mapEl.getBoundingClientRect();ttDrawPreview(map.containerPointToLatLng([e.clientX-r.left,e.clientY-r.top]))}},{passive:true});
  mapEl.addEventListener('touchstart',e=>{if(state.mode==='dimension'&&state.dimensionStart.length===2){dimensionTouchMoved=false;map.dragging.disable()}},{passive:true});
@@ -867,6 +1189,323 @@ function init(){map=L.map('map',{zoomControl:false,preferCanvas:true}).setView([
  mapEl.addEventListener('touchend',e=>{if(state.mode==='dimension'&&state.dimensionStart.length===2&&dimensionTouchMoved){e.preventDefault();dimensionFinish();dimensionIgnoreClickUntil=Date.now()+450;dimensionTouchMoved=false;map.dragging.enable()}},{passive:false});
 map.on('zoomend',render);$('newProject').onclick=()=>{const name=prompt('New project name');if(!name?.trim())return;const n=name.trim();if(projectNames().includes(n))return alert('Project name already exists');if(!saveCurrent())return;Object.assign(state,{projectName:n,crs:'',cl:[],original:[],points:[],photos:[],lines:[],reference:[],gisLibrary:[],annotations:[],stationEquations:[],stationingOverlay:null,stationingVisible:true,dimensions:[],ownershipTracts:{},ownershipRows:[],ownershipRoute:null,tractFolders:{},tractDocuments:{},googleTractFolders:{},tractNotes:{},deletedTractNotes:{},buildSheets:{},ownershipSettings:{},layerStyles:{},annotationStart:null,dimensionStart:[],counter:1,history:[],drawing:[],inverse:[],selectedLine:null,trimTarget:null});stationingSelection=null;$('stationingStart').value='0+00';$('showStationing').checked=true;$('proj').value='';$('epsg').value='';render();saveCurrent()};$('openLocalProject').onclick=()=>{const n=$('projectSelect').value;if(!n){$('fileProject').click();return;}saveCurrent();loadNamed(n)};$('saveLocalProject').onclick=()=>download(state.projectName.replace(/[^a-z0-9_-]/gi,'_')+'_TerraTrace.json',new Blob([JSON.stringify(projectSnapshot(),null,2)],{type:'application/json'}));$('renameProject').onclick=async()=>{const old=state.projectName,n=prompt('Rename project',old)?.trim();if(!n||n===old)return;if(projectNames().includes(n))return alert('Name already exists');try{const data=await dbGet(old)||projectSnapshot();data.projectName=n;await dbSet(n,data);await dbDelete(old);state.projectName=n;await refreshProjects();status('Renamed '+old+' to '+n);}catch(e){alert(e.message)}};$('deleteProject').onclick=async()=>{const n=$('projectSelect').value;if(!n||!confirm('Delete local project '+n+'? Export a ZIP backup first.'))return;try{await dbDelete(n);await refreshProjects();const names=projectNames();if(names.length)await loadNamed(names[0]);else{Object.assign(state,{projectName:'Untitled Project',crs:'',cl:[],original:[],points:[],photos:[],lines:[],reference:[],gisLibrary:[],annotations:[],stationEquations:[],stationingOverlay:null,stationingVisible:true,dimensions:[],ownershipTracts:{},ownershipRows:[],ownershipRoute:null,tractFolders:{},tractDocuments:{},googleTractFolders:{},tractNotes:{},deletedTractNotes:{},buildSheets:{},ownershipSettings:{},layerStyles:{},annotationStart:null,dimensionStart:[],counter:1,history:[]});render();saveCurrent()}}catch(e){alert(e.message)}};$('menuBtn').onclick=()=>toggle();$('closeMenu').onclick=()=>toggle(false);$('epsg').onchange=()=>{const def=EPSG_DEFS[$('epsg').value];if(def){$('proj').value=def;try{proj4(def,WGS,[0,0]);state.crs=def;render();persist();status('EPSG:'+ $('epsg').value+' selected')}catch(e){alert(e.message)}}};$('saveCrs').onclick=()=>{try{const v=$('proj').value.trim();if(!v)throw Error('Enter a PROJ4 definition.');proj4(v,WGS,[0,0]);state.crs=v;render();persist();status('CRS applied')}catch(e){alert(e.message)}};$('gps').onclick=()=>stopGPS();$('gpsCenter').onclick=locateGPS;setupGISUI();$('loadCL').onclick=()=>$('fileCL').click();$('loadProject').onclick=()=>$('fileProject').click();$('fileCL').onchange=e=>importCL(e.target.files[0]);$('fileGIS').onchange=e=>importGIS(e.target.files[0]);$('fileProject').onchange=async e=>{try{await openProject(e.target.files[0])}finally{e.target.value=''}};$('saveProject').onclick=()=>download((state.projectName.replace(/[^a-z0-9_-]/gi,'_')+'_TerraTrace_Field_Software.json'),new Blob([JSON.stringify(projectSnapshot(),null,2)],{type:'application/json'}));$('fetchGeo').onclick=async()=>{try{const r=await fetch($('geoUrl').value);if(!r.ok)throw Error('HTTP '+r.status);addGeoJSON(await r.json());status('GeoJSON loaded')}catch(e){alert('Could not load URL: '+e.message+' (check CORS and permissions)')}};document.querySelectorAll('.mode').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));$('finishLine').onclick=finishLine;$('finishIntersectLines').onclick=ttFinishIntersect;updateUndoButton();$('undo').onclick=()=>{if(!state.history.length){status('No earlier edits to undo');return;}const previous=JSON.parse(state.history.pop());for(const key of Object.keys(previous))state[key]=previous[key];kmzSelectedCL=null;state.selectedLine=null;state.trimTarget=null;state.drawing=[];render();persist();updateUndoButton();status('Edit undone — '+state.history.length+' earlier edit(s) available');};$('resetCL').onclick=()=>{if(!confirm('Restore original CL geometry?'))return;remember();state.cl=structuredClone(state.original);state.stationEquations=[];render();persist()};$('showOriginal').onchange=render;$('showCad').onchange=render;$('showVertices').onchange=()=>render();$('showRef').onchange=render;$('showAnnotations').onchange=render;$('keyinPoint').onclick=keyInSurveyPoint;$('photoReport').onclick=()=>beginPhotoReportPick('html');$('kmz').onclick=openKmzExportDialog;$('dxf').onclick=openDxfExportDialog;$('ttDxfCrsHelper').onclick=ttDownloadCivilCRSHelper;$('exportSelectedKmzCL').onclick=exportSelectedKMZCL;$('exportCADPointsCSV').onclick=beginCADPointsCSVExport;$('kmzBendSummary').onclick=showKMZBendSummary;$('showStationing').onchange=()=>{state.stationingVisible=$('showStationing').checked;render();persist()};$('setStationing').onclick=()=>setMapStationing(false);$('redoStationing').onclick=()=>setMapStationing(true);$('addEquation').onclick=()=>editStationEquation();$('manageEquations').onclick=manageStationEquations;$('modalCancel').onclick=()=>{closeModal();$('modalOK').style.display='';};setMode('select')};function toggle(v){$('drawer').classList.toggle('open',v===undefined?!$('drawer').classList.contains('open'):v)}function setMode(m){ttClearIntersectSelection();cadOperation=null;if(ttRubberBand){map.removeLayer(ttRubberBand);ttRubberBand=null}state.mode=m;ttCadSymbols.modeChanged(m);if(m!=='alignmentPick')window.dispatchEvent(new Event('tt-alignment-mode-exit'));if(gisPreview)gisPreview.clearLayers();gisArea=[];gisRoute=null;state.inverse=[];state.selectedLine=null;ttOffsetSelection=null;ttDrawCursor=null;state.trimTarget=null;state.annotationStart=null;state.dimensionStart=[];dimensionPreview=null;if(map)map.dragging.enable();document.querySelectorAll('.mode').forEach(b=>b.classList.toggle('active',b.dataset.mode===m));$('modeText').textContent=m.toUpperCase();status(m==='exportSurveyVertices'?'Tap the line to export ALL its vertices to CSV':m==='photoReportPick'?'Tap the imported KMZ/KML line near the START end to generate photo report with stations':m==='exportKmzCL'?'Tap a line imported from KMZ/KML to display its PI vertices and export coordinates':m==='delete'?'Tap a CAD point, photo pin, line or vertex to delete':m==='addVertex'?'Tap an imported KMZ/KML line or the edited centerline to insert a vertex':m==='editLine'?'Tap a CAD line or centerline segment to insert a vertex; switch to Select to drag it':m==='stationEquation'?'Tap a centerline vertex to enter BACK and AHEAD stations':m==='dimension'?'Tap first point, second point, then tap where to place the dimension line':m==='annotation'?'Tap the arrow tip (target), then tap where its text should appear':m==='photo'?'Tap map to place a photo pin':m==='gisPickLine'?'Tap any part of a KMZ or CAD line; its FULL length will be buffered':m==='gisPickArea'?'Tap ONE map position to search a circle at your entered buffer radius':m==='inverse'?'Tap first position on any line or map, then tap second position to calculate distance and bearing':m==='intersectLines'?'INTERSECT: tap a segment on the first CAD/KMZ line, then tap the second. Endpoints meet at the corner. Finish to exit':m==='offset'?'Tap a CAD/KMZ segment between two vertices, then tap the offset side':m==='trim'?'TRIM: Tap the cutting line first, then tap the section of another line to remove':m==='draw'?'Pick starting point, move pointer to preview next segment, tap to place; Finish Polyline':m.toUpperCase());render()}
 function deleteItem(kind,i,j){if(!confirm('Delete '+kind+'?'))return;remember();if(kind==='CL vertex'){if(state.cl.length<=2)return alert('A centerline needs at least two vertices');state.cl.splice(i,1);state.stationEquations=(state.stationEquations||[]).filter(x=>x.vertex!==i).map(x=>({...x,vertex:x.vertex>i?x.vertex-1:x.vertex}))}else if(kind==='line vertex'){if(state.lines[i].length<=2)return alert('A polyline needs at least two vertices. Delete the line instead.');state.lines[i].splice(j,1)}else if(kind==='CAD line')state.lines.splice(i,1);else if(kind==='CAD point')state.points.splice(i,1);else if(kind==='photo pin')state.photos.splice(i,1);else if(kind==='annotation')state.annotations.splice(i,1);else if(kind==='dimension')state.dimensions.splice(i,1);render();persist()}
+
+// CSV/XLSX rows remain ordinary project points, with their source attributes and display choices.
+const ttPointImport = (() => {
+ const parser=window.TTCADPointImport;
+ const FIELDS=['name','northing','easting','elevation','latitude','longitude','description'];
+ const fieldId=field=>'ttPointImport'+field[0].toUpperCase()+field.slice(1);
+ const finite=v=>typeof v==='number'&&Number.isFinite(v);
+ const sizeValue=value=>Math.round(Math.max(4,Math.min(48,Number(value)||14)));
+ let ready=false,session=null,loadSerial=0,defaultSize=14,liveSizing=false,previousFocus=null;
+ const markers=new Set();
+ const ordinary=p=>p&&!p._ttSymbol;
+ const imported=p=>!!p?._ttPointImport;
+ const sizeFor=p=>sizeValue(p?._ttPointStyle?.size ?? (imported(p)?14:16));
+ const pointRecords=()=>state.points.filter(ordinary);
+ const validPosition=ll=>ll&&finite(ll.lat)&&finite(ll.lng)&&Math.abs(ll.lat)<=90&&Math.abs(ll.lng)<=180;
+ const table=()=>session?.sheets?.[Number($('ttPointImportSheet')?.value)||0];
+ function projectLabel(){
+  const selected=$('epsg')?.selectedOptions?.[0];
+  return state.crs?(selected?.value?selected.textContent:'Current project coordinate system'):'No project coordinate system selected';
+ }
+ function crsOptions(){
+  const select=$('ttPointImportCRS');select.replaceChildren();
+  select.append(new Option('Choose the coordinate system used by this file',''));
+  if(state.crs)select.append(new Option('Current project — '+projectLabel(),'current'));
+  for(const option of Array.from($('epsg')?.options||[])){
+   if(option.value&&EPSG_DEFS[option.value]&&!option.hidden&&!option.disabled)select.append(new Option(option.textContent,option.value));
+  }
+  select.value=state.crs?'current':'';
+ }
+ function sourceCRS(){
+  if($('ttPointImportCoordinates').value==='geographic')return 'EPSG:4326';
+  const value=$('ttPointImportCRS').value;
+  const crs=value==='current'?state.crs:EPSG_DEFS[value];
+  if(!crs)throw Error('Choose the coordinate system used by the Northing and Easting columns.');
+  try{proj4(crs);}catch(e){throw Error('The selected file coordinate system is not valid.');}
+  return crs;
+ }
+ function convert(raw,src){
+  const input=finite(raw.latitude)&&finite(raw.longitude)?[raw.longitude,raw.latitude]:[raw.easting,raw.northing];
+  const ll=src==='EPSG:4326'?input:proj4(src,'EPSG:4326',input);
+  if(!Array.isArray(ll)||!ll.every(Number.isFinite)||Math.abs(ll[1])>90||Math.abs(ll[0])>180)throw Error('Coordinates cannot be placed on the map in the selected coordinate system.');
+  if(state.crs){
+   const xy=src===state.crs&&finite(raw.easting)&&finite(raw.northing)?[raw.easting,raw.northing]:proj4('EPSG:4326',state.crs,ll);
+   if(!xy.every(Number.isFinite))throw Error('Coordinates cannot be converted to the project coordinate system.');
+   return {e:xy[0],n:xy[1]};
+  }
+  return {lat:ll[1],lon:ll[0]};
+ }
+ function readMapping(){const mapping={};for(const field of FIELDS)mapping[field]=Number($(fieldId(field)).value);return mapping;}
+ function labelColumns(){return [...$('ttPointImportLabels').querySelectorAll('input[data-column]:checked')].map(input=>Number(input.dataset.column));}
+ function warn(text){const node=$('ttPointImportWarnings');node.hidden=!text;node.textContent=text;}
+ function fail(text){const node=$('ttPointImportErrors');node.hidden=!text;node.textContent=text;}
+ function labelPreview(raw){
+  const values=labelColumns().map(index=>raw?.[index]).filter(value=>value!==undefined&&value!==null&&String(value).trim()!=='');
+  return values.length?values.map(String).join(' · '):'Point only';
+ }
+ function renderTable(){
+  if(!session?.detection)return;
+  const t=table(),det=session.detection,head=$('ttPointImportTableHead'),body=$('ttPointImportTableBody');
+  head.replaceChildren();body.replaceChildren();
+  const row=document.createElement('tr'),headers=['Row',...det.columns.map(c=>c.label),'Map label'];
+  for(const text of headers){const cell=document.createElement('th');cell.textContent=text;row.append(cell);}head.append(row);
+  const errors=new Map((session.result?.errors||[]).map(e=>[e.row,e.message]));
+  let shown=0;
+  for(let index=det.dataStart;index<t.rows.length&&shown<12;index++){
+   const values=t.rows[index];if(!values?.some(v=>String(v??'').trim()))continue;
+   const sourceRow=t.rowNumbers?.[index]||index+1,tr=document.createElement('tr');
+   if(errors.has(sourceRow)){tr.className='tt-point-row-error';tr.title=errors.get(sourceRow);}
+   for(const value of [sourceRow,...det.columns.map(c=>values[c.index]??''),labelPreview(values)]){
+    const cell=document.createElement('td');cell.textContent=String(value).slice(0,500);tr.append(cell);
+   }
+   body.append(tr);shown++;
+  }
+  $('ttPointImportPreviewNote').textContent='Showing '+shown+' data row'+(shown===1?'':'s')+' for review. Selected label headers appear beside each imported point.';
+  $('ttPointImportLabelChoice').textContent=labelColumns().length?labelColumns().length+' label column'+(labelColumns().length===1?'':'s')+' selected':'Point only — no label headers selected';
+ }
+ function updateValidation(){
+  if(!session?.detection)return;
+  const t=table(),det=session.detection,mapping=readMapping(),coordinateType=$('ttPointImportCoordinates').value;
+  $('ttPointImportProjectedFields').hidden=coordinateType!=='projected';
+  $('ttPointImportGeographicFields').hidden=coordinateType!=='geographic';
+  $('ttPointImportCRSField').hidden=coordinateType!=='projected';
+  const warnings=[...(session.warnings||[]),...(t.warnings||[]),...(det.warnings||[])];
+  warn([...new Set(warnings)].join('\n'));
+  let result,globalError='';
+  try{
+   result=parser.parseRows(t,{mapping,coordinateType,dataStart:det.dataStart,headerRow:det.headerRow,headerMode:$('ttPointImportHeaders').value});
+   if(result.mappingErrors?.length)throw Error(result.mappingErrors.map(error=>error.message||String(error)).join('\n'));
+   const src=sourceCRS();session.sourceCRS=src;
+   if(state.crs)proj4(state.crs);
+   const valid=[],errors=[...result.errors];
+   for(const raw of result.points){try{valid.push({...raw,position:convert(raw,src)});}catch(e){errors.push({row:raw.sourceRow,field:'coordinates',message:e.message});}}
+   result={...result,points:valid,errors,validCount:valid.length,invalidCount:new Set(errors.map(e=>e.row)).size};
+  }catch(e){globalError=e.message;result=result||{points:[],errors:[],validCount:0,invalidCount:0,totalCount:0};}
+  session.result=result;session.globalError=globalError;
+  $('ttPointImportSkipInvalidRow').hidden=!result.invalidCount;
+  $('ttPointImportSkipInvalidText').textContent='Import valid rows and skip '+result.invalidCount+' invalid row'+(result.invalidCount===1?'':'s');
+  const rowErrors=result.errors.filter(error=>error.row!=null);
+  const issues=rowErrors.slice(0,8).map(e=>'Row '+e.row+': '+e.message);
+  if(rowErrors.length>8)issues.push('…and '+(rowErrors.length-8)+' more issue(s).');
+  fail([globalError,...issues].filter(Boolean).join('\n'));
+  $('ttPointImportSummary').textContent=result.validCount.toLocaleString()+' point'+(result.validCount===1?'':'s')+' ready'+(result.invalidCount?' · '+result.invalidCount.toLocaleString()+' invalid row'+(result.invalidCount===1?'':'s'):'');
+  const commit=$('ttPointImportCommit');commit.textContent='Import '+result.validCount.toLocaleString()+' point'+(result.validCount===1?'':'s');
+  commit.disabled=!!globalError||!result.validCount||!!result.truncated||(result.invalidCount>0&&!$('ttPointImportSkipInvalid').checked);
+  if(result.truncated){fail('This file exceeds the point limit. Split it into smaller files before importing.');}
+  renderTable();
+ }
+ function configureSheet(){
+  if(!session)return;
+  const t=table(),det=parser.detectColumns(t.rows,$('ttPointImportHeaders').value);session.detection=det;
+  for(const field of FIELDS){
+   const select=$(fieldId(field));select.replaceChildren();select.append(new Option('Not used','-1'));
+   for(const column of det.columns)select.append(new Option(column.label,String(column.index)));
+   select.value=String(det.mapping[field]??-1);
+  }
+  $('ttPointImportCoordinates').value=det.coordinateType;
+  const labels=$('ttPointImportLabels');labels.replaceChildren();
+  for(const column of det.columns){
+   const label=document.createElement('label'),input=document.createElement('input'),span=document.createElement('span');
+   input.type='checkbox';input.dataset.column=String(column.index);input.value=column.key;
+   span.textContent=column.label;label.append(input,span);labels.append(label);
+   input.onchange=renderTable;
+  }
+  $('ttPointImportSkipInvalid').checked=false;
+  updateValidation();
+ }
+ function close(){
+  loadSerial++;session=null;$('ttPointImportDialog').hidden=true;$('ttPointFile').value='';
+  previousFocus?.focus?.();previousFocus=null;
+ }
+ function reset(){
+  liveSizing=false;defaultSize=14;
+  if(ready)close();else{loadSerial++;session=null;}
+ }
+ async function openFile(file){
+  if(!file)return;
+  const serial=++loadSerial;
+  $('ttPointImportStatus').textContent='Reading '+file.name+'…';
+  try{
+   if(Number(file.size)>50*1024*1024)throw Error('Choose a CSV or XLSX file smaller than 50 MB.');
+   const extension=String(file.name||'').toLowerCase();let workbook;
+   if(extension.endsWith('.xlsx'))workbook=await parser.parseXLSX(await file.arrayBuffer(),{JSZip,DOMParser});
+   else if(extension.endsWith('.csv')){const parsed=parser.parseCSV(await file.text());workbook={sheets:[{...parsed,name:'CSV'}],warnings:[]};}
+   else throw Error('Choose a .csv or .xlsx file.');
+   if(serial!==loadSerial)return;
+   if(!workbook.sheets?.some(s=>s.rows?.length))throw Error('This file has no data rows.');
+   session={file:file.name,sheets:workbook.sheets,warnings:workbook.warnings||[],detection:null,result:null,sourceCRS:null};
+   previousFocus=document.activeElement;
+   const selector=$('ttPointImportSheet');selector.replaceChildren();
+   workbook.sheets.forEach((sheet,i)=>selector.append(new Option(sheet.name,String(i))));
+   const best=workbook.sheets.findIndex(sheet=>parser.detectColumns(sheet.rows,'auto').confidence==='headers');
+   selector.value=String(best>=0?best:0);$('ttPointImportSheetField').hidden=!extension.endsWith('.xlsx');
+   $('ttPointImportHeaders').value='auto';crsOptions();
+   $('ttPointImportFileName').textContent=file.name;
+   $('ttPointImportDialog').hidden=false;configureSheet();
+   $('ttPointImportStatus').textContent='Review the columns and labels, then import the points.';
+   $('ttPointImportCoordinates').focus();
+  }catch(e){if(serial!==loadSerial)return;$('ttPointImportStatus').textContent='Import failed: '+e.message;alert('Point import: '+e.message);}
+  finally{$('ttPointFile').value='';}
+ }
+ function commit(){
+  if(!session)return;updateValidation();if($('ttPointImportCommit').disabled)return;
+  const saved=session,det=saved.detection,mapping=readMapping(),selectedColumns=labelColumns(),coordinateType=$('ttPointImportCoordinates').value;
+  const batchId=window.crypto?.randomUUID?.()||Date.now().toString(36)+'_'+Math.random().toString(36).slice(2);
+  const headerKeys=selectedColumns.map(index=>det.columns.find(c=>c.index===index)?.key).filter(Boolean);
+  const fields={};for(const [field,index] of Object.entries(mapping)){const column=det.columns.find(c=>c.index===index);if(column)fields[field]=column.key;}
+  const size=sizeValue($('ttPointSize').value||defaultSize);
+  const added=saved.result.points.map((raw,i)=>{
+   const record={...raw.position,id:'point_'+batchId+'_'+i,name:String(raw.name||'POINT-'+raw.sourceRow),description:String(raw.description||''),
+    _ttPointStyle:{shape:'circle-x',size},
+    _ttPointImport:{batchId,file:saved.file,sheet:table().name,row:raw.sourceRow,coordinateType,sourceCRS:saved.sourceCRS,
+     attributes:{...raw.attributes},labelFields:headerKeys.slice(),labelColumns:selectedColumns.slice(),fields,
+     originalPosition:{...raw.position}}};
+   if(finite(raw.elevation))record.z=raw.elevation;
+   return record;
+  });
+  if(!added.length)return;
+  remember();for(const point of added)state.points.push(point);defaultSize=size;
+  // Imported rows are independent point records; the existing alignment and linework are untouched.
+  $('showCad').checked=true;
+  const skipped=saved.result.invalidCount,filename=saved.file;
+  close();setMode('select');
+  const bounds=L.latLngBounds(added.map(coords));if(bounds.isValid())map.fitBounds(bounds.pad(.12),{maxZoom:19,animate:false});
+  persist();refresh();
+  const message='Imported '+added.length.toLocaleString()+' point'+(added.length===1?'':'s')+' from '+filename+(skipped?' · skipped '+skipped.toLocaleString()+' invalid row'+(skipped===1?'':'s'):'');
+  $('ttPointImportStatus').textContent=message;status(message);
+ }
+
+ function coordinateLabel(value,original,geographic=false){
+  if(!finite(value))return String(original??'');
+  const match=String(original??'').replace(/,/g,'').match(/\.(\d+)/);
+  const digits=Math.min(9,Math.max(geographic?6:3,match?.[1]?.length||0));
+  return value.toFixed(digits);
+ }
+ function labels(p){
+  const meta=p?._ttPointImport;if(!meta?.labelFields?.length)return [];
+  const original=meta.originalPosition||{};
+  const moved=Object.keys(original).some(key=>Math.abs(Number(p[key])-Number(original[key]))>1e-8||!finite(p[key]));
+  let location=null;
+  return meta.labelFields.map(key=>{
+   let value=meta.attributes?.[key]??'';
+   if(key===meta.fields?.name)value=p.name??value;
+   else if(key===meta.fields?.description)value=p.description??value;
+   else if(key===meta.fields?.elevation&&finite(p.z))value=String(p.z);
+   else if(moved){
+    try{
+     if(!location){const ll=L.latLng(coords(p));const grid=meta.sourceCRS&&meta.sourceCRS!=='EPSG:4326'?proj4('EPSG:4326',meta.sourceCRS,[ll.lng,ll.lat]):null;location={latitude:ll.lat,longitude:ll.lng,northing:grid?.[1],easting:grid?.[0]};}
+     for(const field of ['latitude','longitude','northing','easting'])if(meta.fields?.[field]===key)value=coordinateLabel(location[field],value,field==='latitude'||field==='longitude');
+    }catch(e){}
+   }
+   return String(value).trim();
+  }).filter(Boolean);
+ }
+ function pointSVG(p,size){
+  const cross=imported(p)||p._ttPointStyle?.shape==='circle-x';
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="'+size+'" height="'+size+'" viewBox="0 0 16 16" aria-hidden="true">'+
+   (cross?'<g fill="none" stroke-linecap="round"><circle cx="8" cy="8" r="6" stroke="#ffffff" stroke-width="2.5"/><path d="M3.76 3.76L12.24 12.24M3.76 12.24L12.24 3.76" stroke="#ffffff" stroke-width="2.5"/><circle cx="8" cy="8" r="6" stroke="#13bce0" stroke-width="1.3"/><path d="M3.76 3.76L12.24 12.24M3.76 12.24L12.24 3.76" stroke="#13bce0" stroke-width="1.3"/></g>':'<circle cx="8" cy="8" r="6" fill="#23d7f3" stroke="#ffffff" stroke-width="2"/>')+'</svg>';
+ }
+ function iconFor(p){
+  const size=sizeFor(p),text=labels(p);
+  return L.divIcon({className:'tt-import-point-marker',html:pointSVG(p,size)+(text.length?'<span class="tt-import-point-label" style="left:'+(size+5)+'px">'+esc(text.join('\n'))+'</span>':''),iconSize:[size,size],iconAnchor:[size/2,size/2],popupAnchor:[0,-size/2]});
+ }
+ function popup(p,i){
+  const meta=p._ttPointImport;
+  return '<div class="tt-point-popup"><b>'+esc(p.name||'CAD point')+'</b>'+(meta?'<div style="margin-top:5px;font-size:11px">'+esc(meta.file)+(meta.sheet&&meta.sheet!=='CSV'?' · '+esc(meta.sheet):'')+' · row '+esc(meta.row)+'</div>':'')+
+   (meta?'<table>'+Object.entries(meta.attributes||{}).map(([key,value])=>'<tr><th>'+esc(key)+'</th><td>'+esc(value)+'</td></tr>').join('')+'</table>':'')+
+   '<p><button type="button" onclick="window.vectorEditPoint('+i+')">Rename point</button></p></div>';
+ }
+ function renderPoint(p,i){
+  if(!ordinary(p)||(!imported(p)&&!p._ttPointStyle))return false;
+  const marker=L.marker(coords(p),{icon:iconFor(p),draggable:state.mode==='select',keyboard:true,title:p.name||'Survey point',ttImportedPoint:imported(p),ttPointIndex:i,ttPointSize:sizeFor(p)}).addTo(pointLayer);
+  marker._ttPointRecord=p;markers.add(marker);
+  marker.on('click',e=>{
+   L.DomEvent.stopPropagation(e);
+   if(ttCadSymbols.handleClick(e))return;
+   if(state.mode==='delete'){deleteItem('CAD point',state.points.indexOf(p));return;}
+   if(state.mode==='dimension'){dimensionPick(e.latlng);return;}
+   if(state.mode!=='select'){onMapClick(e);return;}
+   marker.bindPopup(popup(p,state.points.indexOf(p)),{maxWidth:370}).openPopup();
+  });
+  marker.on('dragstart',()=>{remember();marker.closePopup();});
+  marker.on('dragend',()=>{
+   try{const ll=marker.getLatLng();if(!validPosition(ll))throw Error('Invalid point position.');
+    if(finite(p.e)&&finite(p.n))Object.assign(p,toXY(ll));else{p.lat=ll.lat;p.lon=ll.lng;}
+    render();persist();
+   }catch(e){alert(e.message);render();}
+  });
+  return true;
+ }
+ function resize(value,preview=false){
+  const size=sizeValue(value),points=pointRecords();defaultSize=size;
+  const changed=points.some(p=>sizeFor(p)!==size);
+  if(changed){
+   if(!liveSizing)remember();
+   liveSizing=preview;
+   for(const p of points)p._ttPointStyle={...p._ttPointStyle,shape:p._ttPointStyle?.shape||(imported(p)?'circle-x':'cadpin'),size};
+   render();
+  }
+  if(!preview){liveSizing=false;if(changed||points.length)persist();}
+  $('ttPointSize').value=size;$('ttPointSizeRange').value=size;refresh();
+ }
+ function refresh(){
+  if(!ready)return;
+  for(const marker of markers)if(!map.hasLayer(marker))markers.delete(marker);
+  const points=pointRecords(),sizes=[...new Set(points.map(sizeFor))];
+  if(sizes.length===1)defaultSize=sizes[0];
+  $('ttPointSize').value=defaultSize;$('ttPointSizeRange').value=defaultSize;
+  $('ttPointSizeStatus').textContent=points.length?points.length.toLocaleString()+' point'+(points.length===1?'':'s')+' · '+(sizes.length>1?'mixed sizes — move the slider to resize all':defaultSize+' px for all points'):'Applies to imported and ordinary CAD points. New imports use this size.';
+ }
+ function init(){
+  if(ready)return;ready=true;
+  const overlay=document.createElement('div');overlay.id='ttPointImportDialog';overlay.hidden=true;
+  overlay.innerHTML=`<section class="tt-point-dialog" role="dialog" aria-modal="true" aria-labelledby="ttPointImportTitle">
+   <header class="tt-point-dialog-head"><div><h3 id="ttPointImportTitle">Import survey points</h3><p id="ttPointImportFileName"></p></div><button id="ttPointImportClose" class="btn" type="button" aria-label="Close point import">✕ Close</button></header>
+   <div class="tt-point-dialog-body"><div class="tt-point-grid">
+    <div id="ttPointImportSheetField"><label for="ttPointImportSheet">Excel worksheet</label><select id="ttPointImportSheet"></select></div>
+    <div><label for="ttPointImportHeaders">Column headers</label><select id="ttPointImportHeaders"><option value="auto">Auto-detect headers</option><option value="yes">First nonempty row has headers</option><option value="no">No header row</option></select></div>
+    <div><label for="ttPointImportCoordinates">Coordinates</label><select id="ttPointImportCoordinates"><option value="projected">Northing / Easting</option><option value="geographic">Latitude / Longitude (decimal degrees)</option></select></div>
+    <div id="ttPointImportCRSField"><label for="ttPointImportCRS">File coordinate system</label><select id="ttPointImportCRS"></select></div>
+   </div><p class="tt-point-hint">Choose the coordinate system used by the file. Northing and Easting units follow that coordinate system.</p>
+   <h4 class="tt-point-section-heading">Choose columns</h4>
+   <div class="tt-point-grid" id="ttPointImportProjectedFields"><div><label for="ttPointImportNorthing">Northing</label><select id="ttPointImportNorthing"></select></div><div><label for="ttPointImportEasting">Easting</label><select id="ttPointImportEasting"></select></div></div>
+   <div class="tt-point-grid" id="ttPointImportGeographicFields" hidden><div><label for="ttPointImportLatitude">Latitude</label><select id="ttPointImportLatitude"></select></div><div><label for="ttPointImportLongitude">Longitude</label><select id="ttPointImportLongitude"></select></div></div>
+   <div class="tt-point-grid" style="margin-top:12px"><div><label for="ttPointImportName">Point name / number (optional)</label><select id="ttPointImportName"></select></div><div><label for="ttPointImportElevation">Elevation (optional)</label><select id="ttPointImportElevation"></select></div><div><label for="ttPointImportDescription">Description (optional)</label><select id="ttPointImportDescription"></select></div></div>
+   <h4 class="tt-point-section-heading">Point labels — choose any headers to display</h4>
+   <div class="tt-point-label-actions"><button class="btn" id="ttPointImportNoLabels" type="button">Point only / Clear labels</button><span class="tt-point-hint" id="ttPointImportLabelChoice"></span></div>
+   <div class="tt-point-label-list" id="ttPointImportLabels"></div>
+   <div id="ttPointImportWarnings" class="tt-point-warning" hidden></div><div id="ttPointImportSummary" role="status" aria-live="polite"></div>
+   <div id="ttPointImportErrors" class="tt-point-error" hidden></div><label id="ttPointImportSkipInvalidRow" class="tt-point-check" hidden><input id="ttPointImportSkipInvalid" type="checkbox"><span id="ttPointImportSkipInvalidText"></span></label>
+   <div class="tt-point-table-wrap"><table><thead id="ttPointImportTableHead"></thead><tbody id="ttPointImportTableBody"></tbody></table></div><p class="tt-point-hint" id="ttPointImportPreviewNote"></p>
+   </div><footer class="tt-point-dialog-footer"><button class="btn" id="ttPointImportCancel" type="button">Cancel</button><button class="btn primary" id="ttPointImportCommit" type="button" disabled>Import points</button></footer>
+  </section>`;
+  document.body.append(overlay);
+  $('ttImportPointsButton').onclick=()=>$('ttPointFile').click();
+  $('ttPointFile').onchange=e=>openFile(e.target.files?.[0]);
+  $('ttPointImportClose').onclick=close;$('ttPointImportCancel').onclick=close;
+  $('ttPointImportSheet').onchange=configureSheet;$('ttPointImportHeaders').onchange=configureSheet;
+  for(const id of ['ttPointImportCoordinates','ttPointImportCRS','ttPointImportSkipInvalid',...FIELDS.map(fieldId)])$(id).onchange=updateValidation;
+  $('ttPointImportNoLabels').onclick=()=>{for(const input of $('ttPointImportLabels').querySelectorAll('input'))input.checked=false;renderTable();};
+  $('ttPointImportCommit').onclick=commit;
+  $('ttPointSize').onchange=e=>resize(e.target.value);
+  $('ttPointSizeRange').oninput=e=>resize(e.target.value,true);
+  $('ttPointSizeRange').onchange=e=>resize(e.target.value,false);
+  for(const event of ['pointercancel','blur'])$('ttPointSizeRange').addEventListener(event,()=>{if(liveSizing){liveSizing=false;persist();}});
+  overlay.addEventListener('keydown',e=>{
+   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}
+   else if(e.key==='Tab'){
+    const nodes=[...overlay.querySelectorAll('button:not(:disabled),select,input:not([type=hidden])')].filter(n=>!n.closest('[hidden]'));
+    if(!nodes.length)return;const first=nodes[0],last=nodes.at(-1);
+    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+   }
+  });
+  refresh();window.ttPointImport={openFile,close,refresh};
+ }
+ return {init,refresh,renderPoint,iconFor,labels,sizeFor,resize,openFile,reset};
+})();
+
 
 // Native CAD symbols use their displayed center as the saved insertion coordinate.
 const ttCadSymbols = (() => {
@@ -1641,7 +2280,7 @@ function openTractNoteEditor(key,onSaved){
  el.addEventListener('pointerup',cancel,{passive:true});el.addEventListener('pointercancel',cancel,{passive:true});
  el.addEventListener('contextmenu',e=>{if(state.mode!=='select')return;const box=el.getBoundingClientRect(),f=pickFeature(L.point(e.clientX-box.left,e.clientY-box.top));if(f){e.preventDefault();cancel();clearHover();suppressTapUntil=Date.now()+900;map.closePopup();edit(f)}});
 }
-function render(){window.ttUpdateTractProgress?.();if(typeof ownershipApplyColors==='function')ownershipApplyColors();ttLayerManager.prepare();refreshImportedLayersUI();for(const collection of state.reference){const fs=collection.type==='FeatureCollection'?collection.features:collection.type==='Feature'?[collection]:[];for(const f of fs){if(/Polygon/.test(f.geometry?.type||'')&&f.properties?._fillColor==='#d2a9ff'&&f.properties?._color==='#d2a9ff'){f.properties._fillColor='#28c72e';f.properties._color='#111111';f.properties._fillOpacity=0.5;}}}if(kmzPILayer)kmzPILayer.clearLayers();for(const g of [originalLayer,clLayer,vertexLayer,pointLayer,photoLayer,lineLayer,refLayer,drawLayer,annotationLayer])g.clearLayers();if($('showOriginal').checked&&state.original.length>1)L.polyline(state.original.map(coords),ttLayerManager.mapCAD('original',{color:'#f3a65b',weight:3,dashArray:'9 7'})).addTo(originalLayer).on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='alignmentPick'){L.DomEvent.stopPropagation(e);ttAlignment.accept({type:'original',name:'Original centerline'},e.latlng,state.original.map(p=>p.e!=null?p:toXY({lat:p.lat,lng:p.lon})));}});if($('showCad').checked){if(state.cl.length>1){const clObj=L.polyline(state.cl.map(coords),ttLayerManager.mapCAD('cl',{color:'#1be7ff',weight:4})).addTo(clLayer);clObj._ttAlignmentCADKey='cl';clObj.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='exportSurveyVertices'){L.DomEvent.stopPropagation(e);exportProjectLineVertices(state.cl,'Edited Centerline');return}if(isCADTransformMode(state.mode)){L.DomEvent.stopPropagation(e);handleCADObjectSelection({type:'cl'},e.latlng);return}if(state.mode==='stationPick'||state.mode==='alignmentPick'){L.DomEvent.stopPropagation(e);selectStationingSource({type:'cl',name:'Edited centerline'},e.latlng);return}if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='intersectLines'){L.DomEvent.stopPropagation(e);ttPickIntersect(state.cl,'cad',e.latlng,'Edited Centerline');return}if(state.mode==='offset'){L.DomEvent.stopPropagation(e);if(ttOffsetSelection)ttFinishOffset(e.latlng);else ttSelectOffset(state.cl.map(coords),e.latlng,'Centerline');return}if(state.mode==='gisPickLine'){L.DomEvent.stopPropagation(e);chooseGISRoute(state.cl.map(coords));return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='editLine'){L.DomEvent.stopPropagation(e);insertOnLine(state.cl,e.latlng,'centerline')}else if(state.mode==='trim'){L.DomEvent.stopPropagation(e);trimLineClick('cl',e.latlng)}})}if(state.mode!=='trim'&&$('showVertices').checked)state.cl.forEach((p,i)=>{const m=L.marker(coords(p),{icon:icon('vertex'),draggable:state.mode==='select'}).addTo(vertexLayer);m.bindTooltip(`CL ${i+1}`,{direction:'top'});if((state.stationEquations||[]).some(eq=>eq.vertex===i))m.bindTooltip(`CL ${i+1} · STATION EQUATION`,{direction:'top'});m.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='stationPick'||state.mode==='alignmentPick'){L.DomEvent.stopPropagation(e);selectStationingSource({type:'cl',name:'Edited centerline'},e.latlng);return}if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='stationEquation'){L.DomEvent.stopPropagation(e);editStationEquation(i)}else if(state.mode==='delete'){L.DomEvent.stopPropagation(e);deleteItem('CL vertex',i)}});m.on('dragstart',remember);m.on('dragend',e=>{try{state.cl[i]=toXY(snapCADLatLng(e.target.getLatLng(),{type:'cl',index:i}));render();persist()}catch(err){alert(err.message);render()}})});state.lines.forEach((line,i)=>{if(line.length>1){const obj=L.polyline(line.map(coords),ttLayerManager.mapCAD('cad:'+i,{color:state.trimTarget==='cad:'+i?'#ffcf66':state.selectedLine===i?'#ffcf66':'#77f39b',weight:state.trimTarget==='cad:'+i||state.selectedLine===i?6:4},state.trimTarget==='cad:'+i||state.selectedLine===i)).addTo(lineLayer);obj._ttAlignmentCADKey='cad:'+i;obj.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='exportSurveyVertices'){L.DomEvent.stopPropagation(e);exportProjectLineVertices(line,'CAD Line '+(i+1));return}if(isCADTransformMode(state.mode)){L.DomEvent.stopPropagation(e);handleCADObjectSelection({type:'line',index:i},e.latlng);return}if(state.mode==='stationPick'||state.mode==='alignmentPick'){L.DomEvent.stopPropagation(e);selectStationingSource({type:'cad',index:i,name:'CAD line '+(i+1)},e.latlng);return}if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='gisPickLine'){L.DomEvent.stopPropagation(e);chooseGISRoute(line.map(coords));return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='delete'){L.DomEvent.stopPropagation(e);deleteItem('CAD line',i)}else if(state.mode==='editLine'){L.DomEvent.stopPropagation(e);insertOnLine(state.lines[i],e.latlng,`CAD line ${i+1}`)}else if(state.mode==='trim'){L.DomEvent.stopPropagation(e);trimLineClick('cad:'+i,e.latlng)}else if(state.mode==='intersectLines'){L.DomEvent.stopPropagation(e);ttPickIntersect(state.lines[i],'cad',e.latlng,'CAD Line '+(i+1))}else if(state.mode==='offset'){L.DomEvent.stopPropagation(e);cadLineClick(i,e.latlng)}})}if(state.mode!=='trim'&&$('showVertices').checked)line.forEach((p,j)=>{const vm=L.marker(coords(p),{icon:icon('vertex'),draggable:state.mode==='select'}).addTo(vertexLayer);vm.bindTooltip(`Line ${i+1} · ${j+1}`);vm.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='stationPick'||state.mode==='alignmentPick'){L.DomEvent.stopPropagation(e);selectStationingSource({type:'cad',index:i,name:'CAD line '+(i+1)},e.latlng);return}if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='delete'){L.DomEvent.stopPropagation(e);deleteItem('line vertex',i,j)}});vm.on('dragstart',remember);vm.on('dragend',e=>{try{state.lines[i][j]=toXY(snapCADLatLng(e.target.getLatLng(),{type:'line',line:i,index:j}));render();persist()}catch(err){alert(err.message);render()}})})});state.points.forEach((p,i)=>{if(ttCadSymbols.renderPoint(p,i))return;const m=L.marker(coords(p),{icon:icon('cadpin'),draggable:state.mode==='select'}).addTo(pointLayer);m.bindPopup(`<b>${esc(p.name)}</b><p><button onclick="window.vectorEditPoint(${i})">Rename CAD point</button></p>`);m.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='delete'){L.DomEvent.stopPropagation(e);deleteItem('CAD point',i)}});m.on('dragstart',remember);m.on('dragend',e=>{try{Object.assign(p,toXY(e.target.getLatLng()));render();persist()}catch(err){alert(err.message);render()}})});state.photos.forEach((p,i)=>{const m=L.marker(coords(p),{icon:photoPriorityIcon(p.priority),draggable:state.mode==='select'}).addTo(photoLayer);m.bindPopup(`<b>${esc(p.name)}</b><p><b>Priority: ${esc(priorityLabel(p.priority))}</b></p><p>${esc(p.note||'')}</p>${p.image?`<img src="${p.image}" style="max-width:200px;max-height:160px">`:''}<p><button onclick="window.vectorEditPhoto(${i})">Edit photo pin</button></p>`);m.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='delete'){L.DomEvent.stopPropagation(e);deleteItem('photo pin',i)}});m.on('dragstart',remember);m.on('dragend',e=>{try{Object.assign(p,toXY(e.target.getLatLng()));render();persist()}catch(err){alert(err.message);render()}})})}if($('showRef').checked)state.reference.forEach((g,gi)=>{if(g._visible===false)return;try{L.geoJSON(g,{filter:f=>f.properties?._kmzHidden!==true&&!alignmentGISHidden(g,f),style:f=>{const p=f.properties||{},polygon=/Polygon/.test(f.geometry?.type||'');return ttLayerManager.mapFeature(f,g,{color:p._color||'#d2a9ff',weight:polygon?Math.max(1,Number(p._width)||2):Math.max(4,Number(p._width)||3),opacity:p._outlineEnabled===false?0:(p._strokeOpacity??1),fillColor:p._fillColor||p._color||'#d2a9ff',fillOpacity:polygon?(p._ownershipStyled===true?0.5:((g._terraGISSearch&&String(p._category||p._gisCategory||'').toLowerCase().replace(/[\s_-]+/g,'')==='wetlands'||['texas_counties'].includes(String(p._category||p._gisCategory||'').toLowerCase()))?0:(p._fillEnabled===false?0:(p._fillOpacity??0.3)))):0,interactive:!polygon||(g._terraGISSearch&&String(p._category||p._gisCategory||'').toLowerCase()==='texas_counties')})},pointToLayer:(f,ll)=>{const p=f.properties||{},cat=String(p._category||p._gisCategory||'').toLowerCase().replace(/[\s_-]+/g,'');if(g._terraGISSearch&&cat==='wells'){return L.marker(ll,{icon:L.divIcon({className:'tt-well-marker',html:'<svg width=18 height=18 viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2 L16 15 H2 Z" fill="#ffcc3e" stroke="#161b22" stroke-width="2"/></svg>',iconSize:[18,18],iconAnchor:[9,9]})});}return L.circleMarker(ll,{radius:5,color:p._color||'#d2a9ff'})},onEachFeature:(f,layer)=>{
+function render(){window.ttUpdateTractProgress?.();if(typeof ownershipApplyColors==='function')ownershipApplyColors();ttLayerManager.prepare();refreshImportedLayersUI();for(const collection of state.reference){const fs=collection.type==='FeatureCollection'?collection.features:collection.type==='Feature'?[collection]:[];for(const f of fs){if(/Polygon/.test(f.geometry?.type||'')&&f.properties?._fillColor==='#d2a9ff'&&f.properties?._color==='#d2a9ff'){f.properties._fillColor='#28c72e';f.properties._color='#111111';f.properties._fillOpacity=0.5;}}}if(kmzPILayer)kmzPILayer.clearLayers();for(const g of [originalLayer,clLayer,vertexLayer,pointLayer,photoLayer,lineLayer,refLayer,drawLayer,annotationLayer])g.clearLayers();if($('showOriginal').checked&&state.original.length>1)L.polyline(state.original.map(coords),ttLayerManager.mapCAD('original',{color:'#f3a65b',weight:3,dashArray:'9 7'})).addTo(originalLayer).on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='alignmentPick'){L.DomEvent.stopPropagation(e);ttAlignment.accept({type:'original',name:'Original centerline'},e.latlng,state.original.map(p=>p.e!=null?p:toXY({lat:p.lat,lng:p.lon})));}});if($('showCad').checked){if(state.cl.length>1){const clObj=L.polyline(state.cl.map(coords),ttLayerManager.mapCAD('cl',{color:'#1be7ff',weight:4})).addTo(clLayer);clObj._ttAlignmentCADKey='cl';clObj.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='exportSurveyVertices'){L.DomEvent.stopPropagation(e);exportProjectLineVertices(state.cl,'Edited Centerline');return}if(isCADTransformMode(state.mode)){L.DomEvent.stopPropagation(e);handleCADObjectSelection({type:'cl'},e.latlng);return}if(state.mode==='stationPick'||state.mode==='alignmentPick'){L.DomEvent.stopPropagation(e);selectStationingSource({type:'cl',name:'Edited centerline'},e.latlng);return}if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='intersectLines'){L.DomEvent.stopPropagation(e);ttPickIntersect(state.cl,'cad',e.latlng,'Edited Centerline');return}if(state.mode==='offset'){L.DomEvent.stopPropagation(e);if(ttOffsetSelection)ttFinishOffset(e.latlng);else ttSelectOffset(state.cl.map(coords),e.latlng,'Centerline');return}if(state.mode==='gisPickLine'){L.DomEvent.stopPropagation(e);chooseGISRoute(state.cl.map(coords));return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='editLine'){L.DomEvent.stopPropagation(e);insertOnLine(state.cl,e.latlng,'centerline')}else if(state.mode==='trim'){L.DomEvent.stopPropagation(e);trimLineClick('cl',e.latlng)}})}if(state.mode!=='trim'&&$('showVertices').checked)state.cl.forEach((p,i)=>{const m=L.marker(coords(p),{icon:icon('vertex'),draggable:state.mode==='select'}).addTo(vertexLayer);m.bindTooltip(`CL ${i+1}`,{direction:'top'});if((state.stationEquations||[]).some(eq=>eq.vertex===i))m.bindTooltip(`CL ${i+1} · STATION EQUATION`,{direction:'top'});m.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='stationPick'||state.mode==='alignmentPick'){L.DomEvent.stopPropagation(e);selectStationingSource({type:'cl',name:'Edited centerline'},e.latlng);return}if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='stationEquation'){L.DomEvent.stopPropagation(e);editStationEquation(i)}else if(state.mode==='delete'){L.DomEvent.stopPropagation(e);deleteItem('CL vertex',i)}});m.on('dragstart',remember);m.on('dragend',e=>{try{state.cl[i]=toXY(snapCADLatLng(e.target.getLatLng(),{type:'cl',index:i}));render();persist()}catch(err){alert(err.message);render()}})});state.lines.forEach((line,i)=>{if(line.length>1){const obj=L.polyline(line.map(coords),ttLayerManager.mapCAD('cad:'+i,{color:state.trimTarget==='cad:'+i?'#ffcf66':state.selectedLine===i?'#ffcf66':'#77f39b',weight:state.trimTarget==='cad:'+i||state.selectedLine===i?6:4},state.trimTarget==='cad:'+i||state.selectedLine===i)).addTo(lineLayer);obj._ttAlignmentCADKey='cad:'+i;obj.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='exportSurveyVertices'){L.DomEvent.stopPropagation(e);exportProjectLineVertices(line,'CAD Line '+(i+1));return}if(isCADTransformMode(state.mode)){L.DomEvent.stopPropagation(e);handleCADObjectSelection({type:'line',index:i},e.latlng);return}if(state.mode==='stationPick'||state.mode==='alignmentPick'){L.DomEvent.stopPropagation(e);selectStationingSource({type:'cad',index:i,name:'CAD line '+(i+1)},e.latlng);return}if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='gisPickLine'){L.DomEvent.stopPropagation(e);chooseGISRoute(line.map(coords));return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='delete'){L.DomEvent.stopPropagation(e);deleteItem('CAD line',i)}else if(state.mode==='editLine'){L.DomEvent.stopPropagation(e);insertOnLine(state.lines[i],e.latlng,`CAD line ${i+1}`)}else if(state.mode==='trim'){L.DomEvent.stopPropagation(e);trimLineClick('cad:'+i,e.latlng)}else if(state.mode==='intersectLines'){L.DomEvent.stopPropagation(e);ttPickIntersect(state.lines[i],'cad',e.latlng,'CAD Line '+(i+1))}else if(state.mode==='offset'){L.DomEvent.stopPropagation(e);cadLineClick(i,e.latlng)}})}if(state.mode!=='trim'&&$('showVertices').checked)line.forEach((p,j)=>{const vm=L.marker(coords(p),{icon:icon('vertex'),draggable:state.mode==='select'}).addTo(vertexLayer);vm.bindTooltip(`Line ${i+1} · ${j+1}`);vm.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='stationPick'||state.mode==='alignmentPick'){L.DomEvent.stopPropagation(e);selectStationingSource({type:'cad',index:i,name:'CAD line '+(i+1)},e.latlng);return}if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='delete'){L.DomEvent.stopPropagation(e);deleteItem('line vertex',i,j)}});vm.on('dragstart',remember);vm.on('dragend',e=>{try{state.lines[i][j]=toXY(snapCADLatLng(e.target.getLatLng(),{type:'line',line:i,index:j}));render();persist()}catch(err){alert(err.message);render()}})})});state.points.forEach((p,i)=>{if(ttCadSymbols.renderPoint(p,i))return;if(ttPointImport.renderPoint(p,i))return;const m=L.marker(coords(p),{icon:icon('cadpin'),draggable:state.mode==='select'}).addTo(pointLayer);m.bindPopup(`<b>${esc(p.name)}</b><p><button onclick="window.vectorEditPoint(${i})">Rename CAD point</button></p>`);m.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='delete'){L.DomEvent.stopPropagation(e);deleteItem('CAD point',i)}});m.on('dragstart',remember);m.on('dragend',e=>{try{Object.assign(p,toXY(e.target.getLatLng()));render();persist()}catch(err){alert(err.message);render()}})});state.photos.forEach((p,i)=>{const m=L.marker(coords(p),{icon:photoPriorityIcon(p.priority),draggable:state.mode==='select'}).addTo(photoLayer);m.bindPopup(`<b>${esc(p.name)}</b><p><b>Priority: ${esc(priorityLabel(p.priority))}</b></p><p>${esc(p.note||'')}</p>${p.image?`<img src="${p.image}" style="max-width:200px;max-height:160px">`:''}<p><button onclick="window.vectorEditPhoto(${i})">Edit photo pin</button></p>`);m.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='delete'){L.DomEvent.stopPropagation(e);deleteItem('photo pin',i)}});m.on('dragstart',remember);m.on('dragend',e=>{try{Object.assign(p,toXY(e.target.getLatLng()));render();persist()}catch(err){alert(err.message);render()}})})}if($('showRef').checked)state.reference.forEach((g,gi)=>{if(g._visible===false)return;try{L.geoJSON(g,{filter:f=>f.properties?._kmzHidden!==true&&!alignmentGISHidden(g,f),style:f=>{const p=f.properties||{},polygon=/Polygon/.test(f.geometry?.type||'');return ttLayerManager.mapFeature(f,g,{color:p._color||'#d2a9ff',weight:polygon?Math.max(1,Number(p._width)||2):Math.max(4,Number(p._width)||3),opacity:p._outlineEnabled===false?0:(p._strokeOpacity??1),fillColor:p._fillColor||p._color||'#d2a9ff',fillOpacity:polygon?(p._ownershipStyled===true?0.5:((g._terraGISSearch&&String(p._category||p._gisCategory||'').toLowerCase().replace(/[\s_-]+/g,'')==='wetlands'||['texas_counties'].includes(String(p._category||p._gisCategory||'').toLowerCase()))?0:(p._fillEnabled===false?0:(p._fillOpacity??0.3)))):0,interactive:!polygon||(g._terraGISSearch&&String(p._category||p._gisCategory||'').toLowerCase()==='texas_counties')})},pointToLayer:(f,ll)=>{const p=f.properties||{},cat=String(p._category||p._gisCategory||'').toLowerCase().replace(/[\s_-]+/g,'');if(g._terraGISSearch&&cat==='wells'){return L.marker(ll,{icon:L.divIcon({className:'tt-well-marker',html:'<svg width=18 height=18 viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2 L16 15 H2 Z" fill="#ffcc3e" stroke="#161b22" stroke-width="2"/></svg>',iconSize:[18,18],iconAnchor:[9,9]})});}return L.circleMarker(ll,{radius:5,color:p._color||'#d2a9ff'})},onEachFeature:(f,layer)=>{
  // No automatic KML/GIS information popup: command clicks must reach the active tool.
  layer.on('click',e=>{if(ttCadSymbols.handleClick(e))return;
   L.DomEvent.stopPropagation(e);
@@ -1649,7 +2288,7 @@ function render(){window.ttUpdateTractProgress?.();if(typeof ownershipApplyColor
   if(state.mode==='select'){const chosen=ttPickImportedFeature?.(map.latLngToContainerPoint(e.latlng))||f;if(window.ttGoogleLinkMode){if(/Polygon/.test(chosen?.geometry?.type||''))window.ttGoogleTractPick?.(chosen);return;}if(window.ttEgnyteLinkMode){if(/Polygon/.test(chosen?.geometry?.type||''))window.ttEgnyteTractPick?.(chosen);return;}if(!ttImportedTapSuppressed()&&ttShowImportedAttributes)ttShowImportedAttributes(chosen,e.latlng);return;}
   routeImportedFeatureClick(f,e);
  });
- }}).addTo(refLayer);L.geoJSON(g,{filter:f=>f.properties?._kmzHidden!==true&&!alignmentGISHidden(g,f)&&/LineString/.test(f.geometry?.type||''),style:()=>({color:'#ffffff',weight:24,opacity:0.001,interactive:true}),onEachFeature:(f,hit)=>hit.on('click',e=>{if(ttCadSymbols.handleClick(e))return;L.DomEvent.stopPropagation(e);if(state.mode==='delete')deleteGISFeature(gi,f);else if(state.mode==='select'){if(!ttImportedTapSuppressed()&&ttShowImportedAttributes){const chosen=ttPickImportedFeature?.(map.latLngToContainerPoint(e.latlng))||f;ttShowImportedAttributes(chosen,e.latlng)};}else routeImportedFeatureClick(f,e)})}).addTo(refLayer)}catch(e){console.warn('GIS rendering',e)}});showKMZPIs();if($('showAnnotations').checked)(state.annotations||[]).forEach((a,i)=>{try{const tip=coords(a.tip),label=coords(a.label);const arrowParts=annotationGeometry(a.tip,a.label);L.polyline(arrowParts.shaft.map(coords),{color:'#f8df65',weight:3,interactive:false}).addTo(annotationLayer);arrowParts.head.forEach(seg=>L.polyline(seg.map(coords),{color:'#f8df65',weight:3,interactive:false}).addTo(annotationLayer));const lm=L.marker(label,{icon:L.divIcon({className:'',html:map.getZoom()<14?'':`<div class="annotation-label" style="${map.getZoom()<16?'transform:scale(.55);transform-origin:top left;':''}">${esc(a.text)}</div>`,iconSize:[0,0],iconAnchor:[0,0]}),draggable:state.mode==='select'}).addTo(annotationLayer);lm.on('click',e=>{if(ttCadSymbols.handleClick(e))return;L.DomEvent.stopPropagation(e);if(state.mode==='delete')deleteItem('annotation',i);else if(state.mode==='select')editAnnotation(i)});lm.on('dragstart',remember);lm.on('dragend',e=>{try{a.label=toXY(e.target.getLatLng());render();persist()}catch(err){alert(err.message);render()}});const tm=L.marker(tip,{icon:L.divIcon({className:'',html:'<div class="annotation-target"></div>',iconSize:[12,12],iconAnchor:[6,6]}),draggable:state.mode==='select'}).addTo(annotationLayer);tm.on('click',e=>{if(ttCadSymbols.handleClick(e))return;L.DomEvent.stopPropagation(e);if(state.mode==='delete')deleteItem('annotation',i);else if(state.mode==='select')editAnnotation(i)});tm.on('dragstart',remember);tm.on('dragend',e=>{try{a.tip=toXY(e.target.getLatLng());render();persist()}catch(err){alert(err.message);render()}})}catch(e){console.warn('Annotation render:',e)}});if($('showAnnotations').checked)(state.dimensions||[]).forEach((d,i)=>{try{const g=dimGeometry(d);if(!g)return;const col='#36d9f3';L.polyline([coords(g.c),coords(g.e)],{color:col,weight:2,interactive:false}).addTo(annotationLayer);g.extensions.forEach(seg=>L.polyline(seg.map(coords),{color:col,weight:1.5,interactive:false}).addTo(annotationLayer));const arrowLen=Math.min(g.len*.14,Math.max(g.len*.035,3));const ux=(g.e.e-g.c.e)/g.len,uy=(g.e.n-g.c.n)/g.len;for(const [tip,dir] of [[g.c,1],[g.e,-1]]){const back={e:tip.e+ux*arrowLen*dir,n:tip.n+uy*arrowLen*dir};for(const sign of [-1,1]){L.polyline([coords(tip),coords({e:back.e-uy*arrowLen*.25*sign,n:back.n+ux*arrowLen*.25*sign})],{color:col,weight:2,interactive:false}).addTo(annotationLayer)}}const label=map.getZoom()>=17?L.marker(coords(g.mid),{icon:dimensionLabelIcon(d,g),draggable:state.mode==='select'}).addTo(annotationLayer):null;if(label){label.on('click',e=>{if(ttCadSymbols.handleClick(e))return;L.DomEvent.stopPropagation(e);if(state.mode==='delete')deleteItem('dimension',i);else if(state.mode==='select'){const prefix=prompt('Dimension text prefix (optional)',d.prefix||'');if(prefix!==null){remember();d.prefix=prefix;render();persist()}}});label.on('dragstart',remember);label.on('dragend',e=>{try{d.offset=dimOffset(d.a,d.b,toXY(e.target.getLatLng()));render();persist()}catch(err){alert(err.message);render()}});}if(map.getZoom()>=16)for(const key of ['a','b']){const marker=L.marker(coords(d[key]),{icon:L.divIcon({className:'',html:'<div class="dimension-handle"></div>',iconSize:[13,13],iconAnchor:[6,6]}),draggable:state.mode==='select'}).addTo(annotationLayer);marker.on('click',e=>{if(ttCadSymbols.handleClick(e))return;L.DomEvent.stopPropagation(e);if(state.mode==='delete')deleteItem('dimension',i)});marker.on('dragstart',remember);marker.on('dragend',e=>{try{d[key]=toXY(e.target.getLatLng());render();persist()}catch(err){alert(err.message);render()}})}}catch(e){console.warn('Dimension render:',e)}});if(state.dimensionStart?.length){state.dimensionStart.forEach(p=>L.circleMarker(coords(p),{radius:5,color:'#36d9f3'}).addTo(drawLayer));if(state.dimensionStart.length===2){L.polyline(state.dimensionStart.map(coords),{color:'#36d9f3',dashArray:'4 4',interactive:false}).addTo(drawLayer);renderDimensionPreview()}};if(state.annotationStart){L.circleMarker(coords(state.annotationStart),{radius:5,color:'#f8df65'}).addTo(drawLayer)};if(state.drawing.length)L.polyline(state.drawing.map(coords),{color:'#a5ff89',dashArray:'5 5'}).addTo(drawLayer);$('measure').textContent=state.cl.length>1?'CL: '+length(state.cl).toFixed(2)+' CRS units':'CL: —';renderStationingOverlay();ttLayerManager.restyleExternal();ttLayerManager.refresh();ttCadSymbols.refresh()}
+ }}).addTo(refLayer);L.geoJSON(g,{filter:f=>f.properties?._kmzHidden!==true&&!alignmentGISHidden(g,f)&&/LineString/.test(f.geometry?.type||''),style:()=>({color:'#ffffff',weight:24,opacity:0.001,interactive:true}),onEachFeature:(f,hit)=>hit.on('click',e=>{if(ttCadSymbols.handleClick(e))return;L.DomEvent.stopPropagation(e);if(state.mode==='delete')deleteGISFeature(gi,f);else if(state.mode==='select'){if(!ttImportedTapSuppressed()&&ttShowImportedAttributes){const chosen=ttPickImportedFeature?.(map.latLngToContainerPoint(e.latlng))||f;ttShowImportedAttributes(chosen,e.latlng)};}else routeImportedFeatureClick(f,e)})}).addTo(refLayer)}catch(e){console.warn('GIS rendering',e)}});showKMZPIs();if($('showAnnotations').checked)(state.annotations||[]).forEach((a,i)=>{try{const tip=coords(a.tip),label=coords(a.label);const arrowParts=annotationGeometry(a.tip,a.label);L.polyline(arrowParts.shaft.map(coords),{color:'#f8df65',weight:3,interactive:false}).addTo(annotationLayer);arrowParts.head.forEach(seg=>L.polyline(seg.map(coords),{color:'#f8df65',weight:3,interactive:false}).addTo(annotationLayer));const lm=L.marker(label,{icon:L.divIcon({className:'',html:map.getZoom()<14?'':`<div class="annotation-label" style="${map.getZoom()<16?'transform:scale(.55);transform-origin:top left;':''}">${esc(a.text)}</div>`,iconSize:[0,0],iconAnchor:[0,0]}),draggable:state.mode==='select'}).addTo(annotationLayer);lm.on('click',e=>{if(ttCadSymbols.handleClick(e))return;L.DomEvent.stopPropagation(e);if(state.mode==='delete')deleteItem('annotation',i);else if(state.mode==='select')editAnnotation(i)});lm.on('dragstart',remember);lm.on('dragend',e=>{try{a.label=toXY(e.target.getLatLng());render();persist()}catch(err){alert(err.message);render()}});const tm=L.marker(tip,{icon:L.divIcon({className:'',html:'<div class="annotation-target"></div>',iconSize:[12,12],iconAnchor:[6,6]}),draggable:state.mode==='select'}).addTo(annotationLayer);tm.on('click',e=>{if(ttCadSymbols.handleClick(e))return;L.DomEvent.stopPropagation(e);if(state.mode==='delete')deleteItem('annotation',i);else if(state.mode==='select')editAnnotation(i)});tm.on('dragstart',remember);tm.on('dragend',e=>{try{a.tip=toXY(e.target.getLatLng());render();persist()}catch(err){alert(err.message);render()}})}catch(e){console.warn('Annotation render:',e)}});if($('showAnnotations').checked)(state.dimensions||[]).forEach((d,i)=>{try{const g=dimGeometry(d);if(!g)return;const col='#36d9f3';L.polyline([coords(g.c),coords(g.e)],{color:col,weight:2,interactive:false}).addTo(annotationLayer);g.extensions.forEach(seg=>L.polyline(seg.map(coords),{color:col,weight:1.5,interactive:false}).addTo(annotationLayer));const arrowLen=Math.min(g.len*.14,Math.max(g.len*.035,3));const ux=(g.e.e-g.c.e)/g.len,uy=(g.e.n-g.c.n)/g.len;for(const [tip,dir] of [[g.c,1],[g.e,-1]]){const back={e:tip.e+ux*arrowLen*dir,n:tip.n+uy*arrowLen*dir};for(const sign of [-1,1]){L.polyline([coords(tip),coords({e:back.e-uy*arrowLen*.25*sign,n:back.n+ux*arrowLen*.25*sign})],{color:col,weight:2,interactive:false}).addTo(annotationLayer)}}const label=map.getZoom()>=17?L.marker(coords(g.mid),{icon:dimensionLabelIcon(d,g),draggable:state.mode==='select'}).addTo(annotationLayer):null;if(label){label.on('click',e=>{if(ttCadSymbols.handleClick(e))return;L.DomEvent.stopPropagation(e);if(state.mode==='delete')deleteItem('dimension',i);else if(state.mode==='select'){const prefix=prompt('Dimension text prefix (optional)',d.prefix||'');if(prefix!==null){remember();d.prefix=prefix;render();persist()}}});label.on('dragstart',remember);label.on('dragend',e=>{try{d.offset=dimOffset(d.a,d.b,toXY(e.target.getLatLng()));render();persist()}catch(err){alert(err.message);render()}});}if(map.getZoom()>=16)for(const key of ['a','b']){const marker=L.marker(coords(d[key]),{icon:L.divIcon({className:'',html:'<div class="dimension-handle"></div>',iconSize:[13,13],iconAnchor:[6,6]}),draggable:state.mode==='select'}).addTo(annotationLayer);marker.on('click',e=>{if(ttCadSymbols.handleClick(e))return;L.DomEvent.stopPropagation(e);if(state.mode==='delete')deleteItem('dimension',i)});marker.on('dragstart',remember);marker.on('dragend',e=>{try{d[key]=toXY(e.target.getLatLng());render();persist()}catch(err){alert(err.message);render()}})}}catch(e){console.warn('Dimension render:',e)}});if(state.dimensionStart?.length){state.dimensionStart.forEach(p=>L.circleMarker(coords(p),{radius:5,color:'#36d9f3'}).addTo(drawLayer));if(state.dimensionStart.length===2){L.polyline(state.dimensionStart.map(coords),{color:'#36d9f3',dashArray:'4 4',interactive:false}).addTo(drawLayer);renderDimensionPreview()}};if(state.annotationStart){L.circleMarker(coords(state.annotationStart),{radius:5,color:'#f8df65'}).addTo(drawLayer)};if(state.drawing.length)L.polyline(state.drawing.map(coords),{color:'#a5ff89',dashArray:'5 5'}).addTo(drawLayer);$('measure').textContent=state.cl.length>1?'CL: '+length(state.cl).toFixed(2)+' CRS units':'CL: —';renderStationingOverlay();ttLayerManager.restyleExternal();ttLayerManager.refresh();ttCadSymbols.refresh();ttPointImport.refresh()}
 function insertOnLine(line,latlng,label){try{if(line.length<2)throw Error('Line requires two vertices');const q=toXY(latlng);let best=null;for(let i=0;i<line.length-1;i++){const a=line[i],b=line[i+1],dx=b.e-a.e,dy=b.n-a.n,den=dx*dx+dy*dy;if(!den)continue;const t=Math.max(0,Math.min(1,((q.e-a.e)*dx+(q.n-a.n)*dy)/den));const pt={e:a.e+t*dx,n:a.n+t*dy};const d=map.latLngToContainerPoint(latlng).distanceTo(map.latLngToContainerPoint(toLL(pt)));if(!best||d<best.d)best={i,pt,d,t}}if(!best||best.d>35)throw Error('Tap within 35 pixels of a segment');if(best.t<0.000001||best.t>0.999999)throw Error('Too close to an existing vertex. Switch to Select / Drag to move it.');remember();line.splice(best.i+1,0,best.pt);if(line===state.cl)shiftEquations(best.i+1);render();persist();status(`Inserted snapped vertex on ${label}. Choose Select / Drag to reposition.`)}catch(e){alert(e.message)}}
 function insertKMZVertex(feature,latlng){
  try{
@@ -2691,9 +3330,10 @@ function openDxfExportDialog(){
    const label=$('ttDxfCoordinatePreview');
    if(label){
     const native=[...(state.cl||[]),...(state.original||[]),...(state.points||[])].find(p=>p&&Number.isFinite(Number(p.e))&&Number.isFinite(Number(p.n)));
-    if(native){
+    const geographicControl=(state.points||[]).find(p=>p&&p.e===undefined&&p.n===undefined&&p.lon!=null&&p.lat!=null&&String(p.lon).trim()!==''&&String(p.lat).trim()!==''&&Number.isFinite(Number(p.lon))&&Number.isFinite(Number(p.lat))&&Math.abs(Number(p.lon))<=180&&Math.abs(Number(p.lat))<=90);
+    if(native||geographicControl){
      try{
-      const sourceXY=[Number(native.e),Number(native.n)];
+      const sourceXY=native?[Number(native.e),Number(native.n)]:proj4('EPSG:4326',info.sourceCRS,[Number(geographicControl.lon),Number(geographicControl.lat)]);
       const geographic=proj4(info.sourceCRS,'EPSG:4326',sourceXY);
       const targetXY=info.sourceCRS===EPSG_DEFS[target.value]?sourceXY:proj4(info.sourceCRS,EPSG_DEFS[target.value],sourceXY);
       const inTexas=geographic[0]>=-106.7&&geographic[0]<=-93.0&&geographic[1]>=25.7&&geographic[1]<=36.7;
@@ -2870,6 +3510,15 @@ function exportDXF(targetEPSG=''){
   let minE=Infinity,minN=Infinity,minZ=Infinity,maxE=-Infinity,maxN=-Infinity,maxZ=-Infinity;
   const numeric=v=>{const n=Number(v);if(!Number.isFinite(n))throw Error('DXF feature has an invalid coordinate');return n;};
   const cadPoint=p=>{
+   // Geographic point imports retain WGS84 coordinates until a project grid is selected.
+   // Transform them directly to the export grid, preserving their stored elevation.
+   if(p&&p.e===undefined&&p.n===undefined){
+    if(p.lon==null||p.lat==null||String(p.lon).trim()===''||String(p.lat).trim()==='')throw Error('A project CAD point has no coordinates');
+    const lon=numeric(p.lon),lat=numeric(p.lat);
+    if(lon< -180||lon>180||lat< -90||lat>90)throw Error('A project CAD point has invalid longitude/latitude');
+    const transformed=proj4('EPSG:4326',crs.targetCRS,[lon,lat]);
+    return [numeric(transformed[0]),numeric(transformed[1]),Number.isFinite(Number(p.z))?Number(p.z):0];
+   }
    if(!p||p.e===null||p.n===null||p.e===undefined||p.n===undefined)throw Error('A project CAD point has no Easting/Northing');
    const native=[numeric(p.e),numeric(p.n)];
    // Reproject source drawing Easting/Northing into the desired DXF zone.
@@ -3283,7 +3932,13 @@ function exportSurveyCSV(rows,kind,label){
  const header=['POINT','TYPE','SOURCE_LINE','NORTHING','EASTING','ELEVATION','LATITUDE','LONGITUDE'];
  const csv=[header,...rows.map((row,i)=>{
    let x,y,lat,lon;
-   if(row.project){x=Number(row.project.e);y=Number(row.project.n);
+   if(row.project&&row.project.e===undefined&&row.project.n===undefined){
+     const p=row.project;
+     if(p.lon==null||p.lat==null||String(p.lon).trim()===''||String(p.lat).trim()==='')throw Error('Missing geographic coordinate at point '+(i+1));
+     lon=Number(p.lon);lat=Number(p.lat);
+     if(!Number.isFinite(lon)||!Number.isFinite(lat)||lon< -180||lon>180||lat< -90||lat>90)throw Error('Invalid geographic coordinate at point '+(i+1));
+     [x,y]=proj4('EPSG:4326',crs,[lon,lat]);
+   }else if(row.project){x=Number(row.project.e);y=Number(row.project.n);
      [lon,lat]=proj4(crs,'EPSG:4326',[x,y]);
    }else{
      lon=Number(row.geo[0]);lat=Number(row.geo[1]);

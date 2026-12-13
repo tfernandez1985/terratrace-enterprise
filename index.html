@@ -5450,7 +5450,7 @@ const ttAlignmentCad = (() => {
   const records=[],css=[];for(const style of doc.querySelectorAll('style'))for(const m of style.textContent.matchAll(/([^{}]+)\{([^{}]*)\}/g))for(const sel of m[1].split(','))if(/^\.[\w-]+$/.test(sel.trim()))css.push([sel.trim(),declarations(m[2])]);
   const paper=p=>[(p[0]+190)*S,(4700-p[1])*S,0],world=p=>{const q=sh.f.inverse(p);return [q[0]/k,q[1]/k,0];},convert=model?world:paper;
   const push=record=>{if(records.length>500000)throw Error('This sheet has too many CAD entities. Shorten the alignment sheet.');records.push(record);layers.set(record.layer,7);};
-  const styleKeys=['fill','stroke','stroke-width','stroke-dasharray','stroke-dashoffset','font-size','font-family','font-weight','text-anchor','dominant-baseline','fill-rule','fill-opacity','stroke-opacity','opacity','display','visibility','letter-spacing'];
+  const styleKeys=['fill','stroke','stroke-width','stroke-dasharray','stroke-dashoffset','font-size','font-family','font-weight','font-style','text-anchor','dominant-baseline','fill-rule','fill-opacity','stroke-opacity','opacity','display','visibility','letter-spacing'];
   function walk(el,parentMatrix=I,parentStyle={fill:'#000000','stroke':'none','font-size':'40'},ctx={layer:model?'TT_PLAN':'TT_SHEET_TEMPLATE',gis:null},clip=null,depth=0){
    if(depth>80)throw Error('Sheet template nesting is too deep.');const tag=el.localName?.toLowerCase();if(!tag||['defs','style','clippath','title','desc'].includes(tag))return;
    if(el.classList.contains('ttReducedScale'))return;
@@ -5461,7 +5461,7 @@ const ttAlignmentCad = (() => {
    if(el.classList.contains('tt-alignment-centerline'))ctx=metadata.get('centerline')||ctx;
    if(el.classList.contains('tt-pipe-change-line')||el.classList.contains('tt-pipe-change-edge')||el.classList.contains('tt-pipe-change-halo'))ctx=metadata.get('centerline')||ctx;
    const rowId=el.getAttribute('data-alignment-row-index');if(rowId!==null)ctx=metadata.get('row:'+rowId)||ctx;
-   if(!model){const label=el.getAttribute('aria-label')||'';if(/Bill of materials/i.test(label))ctx={layer:'TT_BILL_OF_MATERIALS'};else if(/Notice to Contractor/i.test(label))ctx={layer:'TT_CONTRACTOR_NOTICE'};}
+   if(!model){const label=el.getAttribute('aria-label')||'';if(/Bill of materials/i.test(label))ctx={layer:'TT_BILL_OF_MATERIALS'};else if(/Notice to Contractor/i.test(label))ctx={layer:'TT_CONTRACTOR_NOTICE'};else if(el.classList.contains('tt-caution-callout'))ctx={layer:'TT_CAUTION_CALLOUTS'};else if(el.classList.contains('tt-alignment-logo'))ctx={layer:el.getAttribute('data-logo-role')==='client'?'TT_CLIENT_LOGO':'TT_COMPANY_LOGO'};}
    const clipRef=el.getAttribute('clip-path')?.match(/#([^)]*)/);if(clipRef&&!model){const rect=doc.getElementById(clipRef[1])?.querySelector('rect');if(rect){const x=+rect.getAttribute('x')||0,y=+rect.getAttribute('y')||0,w=+rect.getAttribute('width'),h=+rect.getAttribute('height');clip=[x,y,x+w,y+h];}}
    if(tag==='use'){const target=doc.getElementById((el.getAttribute('href')||el.getAttribute('xlink:href')||'').replace(/^#/,''));if(target)walk(target,m,style,ctx,clip,depth+1);return;}
    if(['g','svg','a','symbol'].includes(tag)){for(const child of el.children)walk(child,m,style,ctx,clip,depth+1);return;}
@@ -5477,10 +5477,10 @@ const ttAlignmentCad = (() => {
     const value=el.textContent.replace(/[\r\n\t]+/g,' ').trim();if(!value)return;const size=Number.parseFloat(style['font-size'])||40;let x=Number.parseFloat(el.getAttribute('x'))||0,y=Number.parseFloat(el.getAttribute('y'))||0;
     if(/central|middle/.test(style['dominant-baseline']||''))y+=size*.35;
     const p=at(m,[x,y]);if(clip&&(p[0]<clip[0]-size||p[0]>clip[2]+size||p[1]<clip[1]-size||p[1]>clip[3]+size))return;
-    const xyz=convert(p),end=convert(at(m,[x+1,y])),axis=[end[0]-xyz[0],end[1]-xyz[1]],factor=Math.hypot(...axis),bold=/bold|[6-9]00/.test(style['font-weight']||'');
-    const canvas=document.createElement('canvas').getContext('2d');canvas.font=(bold?'bold ':'')+size+'px Arial';const measured=canvas.measureText(value).width||1,length=Number(el.getAttribute('textLength'))||measured+(Number.parseFloat(style['letter-spacing'])||0)*Math.max(0,value.length-1);
+    const xyz=convert(p),end=convert(at(m,[x+1,y])),axis=[end[0]-xyz[0],end[1]-xyz[1]],factor=Math.hypot(...axis),bold=/bold|[6-9]00/.test(style['font-weight']||''),italic=/italic|oblique/.test(style['font-style']||'');
+    const canvas=document.createElement('canvas').getContext('2d');canvas.font=(italic?'italic ':'')+(bold?'bold ':'')+size+'px Arial';const measured=canvas.measureText(value).width||1,length=Number(el.getAttribute('textLength'))||measured+(Number.parseFloat(style['letter-spacing'])||0)*Math.max(0,value.length-1);
     const chunks=value.match(/.{1,220}(?:\s|$)|.{1,220}/gu)||[value];let offset=0;
-    for(const text of chunks){push({...common,type:'TEXT',xyz:[xyz[0]+axis[0]*offset,xyz[1]+axis[1]*offset,0],label:text,trueColor:fill||stroke||'#000000',opacity:style.__alpha*Number(style['fill-opacity']??1)*(fillSpec?.alpha??1),textHeight:size*factor*.72,textStyle:bold?'TT_ARIAL_BOLD':'TT_ARIAL',widthFactor:length/measured,horizontalAlign:style['text-anchor']==='middle'?1:style['text-anchor']==='end'?2:0,rotation:Math.atan2(axis[1],axis[0])*180/Math.PI});offset+=canvas.measureText(text).width*length/measured;}return;
+    for(const text of chunks){push({...common,type:'TEXT',xyz:[xyz[0]+axis[0]*offset,xyz[1]+axis[1]*offset,0],label:text,trueColor:fill||stroke||'#000000',opacity:style.__alpha*Number(style['fill-opacity']??1)*(fillSpec?.alpha??1),textHeight:size*factor*.72,textStyle:italic?(bold?'TT_ARIAL_BOLD_ITALIC':'TT_ARIAL_ITALIC'):(bold?'TT_ARIAL_BOLD':'TT_ARIAL'),widthFactor:length/measured,horizontalAlign:style['text-anchor']==='middle'?1:style['text-anchor']==='end'?2:0,rotation:Math.atan2(axis[1],axis[0])*180/Math.PI});offset+=canvas.measureText(text).width*length/measured;}return;
    }
    let parts=[];
    if(tag==='path')parts=pathParts(el.getAttribute('d'),.3/scale);
@@ -5489,7 +5489,12 @@ const ttAlignmentCad = (() => {
     // A CAD paper layout already supplies the white page. A page-wide white
     // hatch would cover the real model-space viewport.
     if(!model&&fill==='#ffffff'&&w*scale>6000&&h*scale>4000)return;
-    parts=[{points:[[x,y],[x+w,y],[x+w,y+h],[x,y+h]],closed:true}];
+    // Preserve the rounded borders used by plan caution labels. An omitted
+    // rx/ry inherits the other radius; SVG clamps each at half the edge length.
+    let rx=el.hasAttribute('rx')?Number.parseFloat(el.getAttribute('rx')):null,ry=el.hasAttribute('ry')?Number.parseFloat(el.getAttribute('ry')):null;
+    if(rx===null)rx=ry??0;if(ry===null)ry=rx;
+    rx=Math.min(w/2,Math.max(0,Number.isFinite(rx)?rx:0));ry=Math.min(h/2,Math.max(0,Number.isFinite(ry)?ry:0));
+    parts=rx&&ry?pathParts('M'+(x+rx)+' '+y+' H'+(x+w-rx)+' A'+rx+' '+ry+' 0 0 1 '+(x+w)+' '+(y+ry)+' V'+(y+h-ry)+' A'+rx+' '+ry+' 0 0 1 '+(x+w-rx)+' '+(y+h)+' H'+(x+rx)+' A'+rx+' '+ry+' 0 0 1 '+x+' '+(y+h-ry)+' V'+(y+ry)+' A'+rx+' '+ry+' 0 0 1 '+(x+rx)+' '+y+' Z',.3/scale):[{points:[[x,y],[x+w,y],[x+w,y+h],[x,y+h]],closed:true}];
    }else if(tag==='line')parts=[{points:[[+el.getAttribute('x1')||0,+el.getAttribute('y1')||0],[+el.getAttribute('x2')||0,+el.getAttribute('y2')||0]],closed:false}];
    else if(tag==='polyline'||tag==='polygon'){const v=num(el.getAttribute('points'));parts=[{points:v.reduce((a,x,i)=>{if(i%2===0)a.push([x,v[i+1]]);return a;},[]),closed:tag==='polygon'}];}
    else if(tag==='circle'||tag==='ellipse'){
@@ -5527,7 +5532,7 @@ const ttAlignmentCad = (() => {
   records[records.indexOf(sheetLayout)]=layout;
   for(const r of records){if(kind(r)==='DICTIONARY'&&handle(r)==='D')for(const p of r)if(p[0]===3&&p[1]==='Layout1')p[1]=name;for(const p of r)if(p[0]===410&&p[1]==='Layout1')p[1]=name;if(kind(r)==='LAYER'&&value(r,2)==='TT_VIEWPORT')r.push([290,'0']);}
   // Editable Arial text, instead of relying on a CAD application's default SHX font.
-  const styleTable=records.find(r=>kind(r)==='TABLE'&&value(r,2)==='STYLE');if(styleTable){const owner=handle(styleTable),idx=records.indexOf(styleTable),end=records.findIndex((r,i)=>i>idx&&kind(r)==='ENDTAB');records.splice(end,0,...[['TT_ARIAL','arial.ttf'],['TT_ARIAL_BOLD','arialbd.ttf']].map(([n,f])=>rec(0,'STYLE',5,next(),330,owner,100,'AcDbSymbolTableRecord',100,'AcDbTextStyleTableRecord',2,n,70,0,40,0,41,1,50,0,71,0,42,.2,3,f,4,'')));const count=styleTable.find(p=>p[0]===70);if(count)count[1]=String(Number(count[1])+2);}
+  const styleTable=records.find(r=>kind(r)==='TABLE'&&value(r,2)==='STYLE');if(styleTable){const owner=handle(styleTable),idx=records.indexOf(styleTable),end=records.findIndex((r,i)=>i>idx&&kind(r)==='ENDTAB');records.splice(end,0,...[['TT_ARIAL','arial.ttf'],['TT_ARIAL_BOLD','arialbd.ttf'],['TT_ARIAL_ITALIC','ariali.ttf'],['TT_ARIAL_BOLD_ITALIC','arialbi.ttf']].map(([n,f])=>rec(0,'STYLE',5,next(),330,owner,100,'AcDbSymbolTableRecord',100,'AcDbTextStyleTableRecord',2,n,70,0,40,0,41,1,50,0,71,0,42,.2,3,f,4,'')));const count=styleTable.find(p=>p[0]===70);if(count)count[1]=String(Number(count[1])+4);}
   if(images.length){
    const root=records.find(r=>kind(r)==='DICTIONARY'&&handle(r)==='A'),dictHandle=next(),dict=rec(0,'DICTIONARY',5,dictHandle,330,'A',100,'AcDbDictionary',280,1,281,1),imageObjects=[],modelImages=[],paperImages=[];root.push([3,'ACAD_IMAGE_DICT'],[350,dictHandle]);
    for(const [i,im]of images.entries()){
@@ -5845,10 +5850,10 @@ const ttAlignment = (() => {
   if(line)lines.push(line);return lines;
  }
  const bandSlot=(r,e)=>bandLines(r,e).length*bandPitch+12;
- function sheets(r,spans=[]){
+ function sheets(r,spans=[],start=0,end=r.total){
   const result=[];
-  for(let a=0;a<r.total;){
-   let b=r.total-a<=MILE+EPS?r.total:a+MILE,f=frame(r,a,b);
+  for(let a=start;a<end;){
+   let b=end-a<=MILE+EPS?end:a+MILE,f=frame(r,a,b);
    if(!f.fits){let lo=a,hi=b;for(let i=0;i<18;i++){const m=(lo+hi)/2;if(frame(r,a,m).fits)lo=m;else hi=m;}b=Math.max(a+1,Math.floor(lo));f=frame(r,a,b);}
    // Larger table rows require fewer vertices per sheet to retain plan space.
    const interior=r.chain.filter(d=>d>a+EPS&&d<b-EPS);
@@ -6579,20 +6584,463 @@ const ttAlignment = (() => {
   }
   return {x,y,size,rotation:0,box,html:'<g class="tt-map-symbol-plan" data-alignment-item-id="'+esc(item.alignmentItemId??'')+'" data-symbol-type="'+esc(m.kind)+'" data-symbol-color="'+esc(color)+'" data-symbol-box="'+box.join(' ')+'" aria-label="'+esc(item.label||m.kind)+'" transform="translate('+x+' '+y+')">'+body+'</g>'};
  }
+
+// Only real, visible utility/selected-centerline intersections become arrows.
+// Coordinates and distances use the same project-foot space as r.pts/items.paths.
+// This helper intentionally does not consume r.events: the station-band pipeline
+// reducer combines nearby edges, whereas caution arrows must retain each crossing.
+function alignmentCautionKind(item){
+ if(!item||item.point||item.area||item.owner||item.parcel||item.planOutline===false)return null;
+ const p=item.sourceFeature?.properties||{},line=item.sourceLine;
+ const fields=new Map(Object.entries(p).map(([k,v])=>[String(k).toUpperCase().replace(/[^A-Z0-9]/g,''),v]));
+ const get=(...names)=>names.map(n=>fields.get(n)).filter(v=>v!==null&&v!==undefined&&String(v).trim());
+ const clean=value=>String(value??'').replace(/<[^>]*>/g,' ').replace(/([a-z])([A-Z])/g,'$1 $2').toUpperCase()
+  .replace(/\bO[\s._/-]*H[\s._/-]*([EPT])\b/g,' OH$1 ').replace(/\bO[\s._/-]*H\b/g,' OH ')
+  .replace(/\bOVER[\s_-]+HEAD\b/g,' OVERHEAD ').replace(/\.(?:KML|KMZ|GEOJSON|SHP|DXF)\b/g,'')
+  .replace(/[^A-Z0-9]+/g,' ').trim().replace(/\s+/g,' ');
+ const assigned=p._ttAppearance?.layer?.name||(Array.isArray(line)?line.find(q=>q?._ttAppearance?.layer?.name)?._ttAppearance.layer.name:null);
+ const featureNames=[assigned,...get('CADLAYER','LAYERNAME','LAYER','KMLLAYER','KMZLAYER','CATEGORY','GISCATEGORY','NAME','FEATURE','FEATURETYPE','TYPE','SUBTYPE','CLASS','FCLASS','DESCRIPTION','UTILITY','UTILITYTYPE','INSTALLATION','INSTALLATIONTYPE','INSTALLTYPE')].map(clean).filter(Boolean);
+ const text=featureNames.join(' | '),label=clean(item.crossingLabel||item.label),type=String(item.lineStyle?.type||'');
+ const plannedStatus=get('STATUS','CONSTRUCTIONSTATUS','ASSETSTATUS','LIFECYCLESTATUS','PROPOSEDEXISTING','EXISTINGPROPOSED').map(clean).some(v=>/^(?:PROPOSED|PLANNED|FUTURE|NOT BUILT|PROPOSED CONSTRUCTION|FUTURE CONSTRUCTION)$/.test(v))||get('PROPOSED','ISPROPOSED').some(v=>v===true||v===1||/^(true|yes)$/i.test(String(v)));
+ // A proposed route or an easement boundary is not an existing utility.
+ if(plannedStatus||type==='proposed_cl'||['permanent_easement','foreign_easement','property_line'].includes(type)||
+    /\b(?:PROPOSED|PROPOSE|PLANNED|FUTURE|NEW)\s+(?:(?:GAS|OIL|POWER|ELECTRIC)\s+)?(?:PIPE(?:LINE)?S?|LINES?|CENTERLINE|CENTRELINE|CL)\b/.test(text)||
+    /\b(?:PROPOSED|PROPOSE|PLANNED|FUTURE)\s+(?:OVERHEAD\s+)?(?:POWER|ELECTRIC(?:AL)?|OHE|OHP)\b/.test(text)||
+    /\b(?:PERMANENT|TEMPORARY|ADDITIONAL TEMPORARY|PERM|TEMP|ATWS)\s+(?:ROW|RIGHT OF WAY|EASEMENTS?|WORKSPACE)\b/.test(text))return null;
+ const generic=featureNames.every(n=>/^(?:\d+|LINE(?:STRING)?(?: \d+)?|KML(?: FEATURE)?(?: \d+)?|KMZ(?: FEATURE)?(?: \d+)?|UNNAMED|DEFAULT|0)$/.test(n));
+ const names=!featureNames.length||generic?[text,label,clean(item.sourceName)].filter(Boolean).join(' | '):text;
+ const phone=type==='overhead_telephone'||/\b(?:OHT|TELEPHONE|TELECOM|TELECOMMUNICATIONS?)\b/.test(names);
+ const underground=type==='underground_power'||/\b(?:UGE|UGP|UNDERGROUND|BURIED)\b/.test(names);
+ const explicitPower=/\b(?:OHE|OHP)\b|\b(?:OH|OVERHEAD)\s+(?:ELECTRIC(?:AL|ITY)?|POWER(?:LINE)?S?)\b/.test(names);
+ const overheadFlag=get('OVERHEAD','ISOVERHEAD').some(v=>v===true||v===1||/^(true|yes|overhead)$/i.test(String(v)));
+ if(type==='overhead_power'||explicitPower||(!phone&&!underground&&(/\b(?:OH|OVERHEAD)\b/.test(names)||overheadFlag)))return 'overhead';
+ if(phone||type==='underground_power'||(underground&&/\b(?:POWER|ELECTRIC(?:AL|ITY)?|UGE|UGP)\b/.test(names)))return null;
+ const pipeWords=/\b(?:PIPELINES?|PIPE\s+LINES?|FLOWLINES?|FLOW\s+LINES?|FOREIGN\s+PIPE|FPL|MIDSTREAM)\b|\b(?:GAS|OIL|NATURAL\s+GAS)\s+(?:LINES?|PIPE(?:LINE)?S?)\b/;
+ const gasLayer=featureNames.some(n=>/^(?:(?:EXISTING|EXIST|FOREIGN)\s+)?(?:NATURAL\s+)?(?:GAS|OIL|NGAS)$/.test(n));
+ const operator=get('OPERNM','OPERATOR','OPERATORNAME').some(v=>String(v).trim());
+ const otherType=['fence','cl_road','edge_of_road','cl_railroad','railroad_track','cl_waterway','culvert','treeline','wetland','structure','utility_tower','guardrail','underground_fiber','underground_telephone','underground_cable'].includes(type);
+ const otherName=featureNames.some(n=>/^(?:FENCE|FENCELINE|ROAD|ROADWAY|RAILROAD|RAILWAY|CREEK|STREAM|RIVER|PROPERTY LINE|TRACT LINE|TREELINE|TREE LINE)$/.test(n));
+ if(!pipeWords.test(names)&&!gasLayer&&!operator&&(otherType||otherName))return null;
+ if(type==='foreign_pipeline'||type==='underground_gas'||item.pipeline||item.pipelineId||pipeWords.test(names)||gasLayer||operator)return 'pipeline';
+ // A meaningful source folder is useful for old GIS exports with numeric names.
+ if(generic&&pipeWords.test(clean(item.sourceName)))return 'pipeline';
+ return null;
+}
+
+function alignmentCautionTargets(r,items,options={}){
+ const tolerance=1e-4,geometryTolerance=.001,points=r?.pts||[],chain=r?.chain||[],row=options.row||[],snapshot=options.snapshot;
+ if(points.length<2)return [];
+ const valid=p=>Array.isArray(p)&&p.length>=2&&Number.isFinite(p[0])&&Number.isFinite(p[1]);
+ const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),cross=(a,b)=>a[0]*b[1]-a[1]*b[0];
+ const vector=(a,b)=>[b[0]-a[0],b[1]-a[1]],box=p=>[Math.min(...p.map(q=>q[0])),Math.min(...p.map(q=>q[1])),Math.max(...p.map(q=>q[0])),Math.max(...p.map(q=>q[1]))];
+ const overlap=(a,b,pad=tolerance)=>a[0]<=b[2]+pad&&a[2]>=b[0]-pad&&a[1]<=b[3]+pad&&a[3]>=b[1]-pad;
+ const norm=value=>String(value??'').normalize('NFKC').toUpperCase().trim().replace(/\s+/g,' ');
+ const identityObjects=new Map();let identitySerial=0;
+ const objectId=(obj,prefix)=>{if(!identityObjects.has(obj))identityObjects.set(obj,prefix+':'+(++identitySerial));return identityObjects.get(obj);};
+ function canonical(raw){
+  const out=[];for(const p of raw){if(!valid(p))continue;if(out.length&&distance(out.at(-1),p)<geometryTolerance)continue;
+   while(out.length>=2){const a=out.at(-2),b=out.at(-1),v=vector(a,p),w=vector(a,b),len=v[0]*v[0]+v[1]*v[1],along=len?(v[0]*w[0]+v[1]*w[1])/len:-1;
+    if(along<0||along>1||Math.abs(cross(v,w))/(Math.sqrt(len)||1)>geometryTolerance)break;out.pop();}
+   out.push(p);
+  }
+  const key=pts=>pts.map(p=>p.map(v=>Math.round(v/geometryTolerance)).join(',')).join(';'),a=key(out),b=key(out.slice().reverse());return a<b?a:b;
+ }
+ const routeSegments=[];let running=0;
+ for(let i=1;i<points.length;i++){
+  const a=points[i-1],b=points[i];if(!valid(a)||!valid(b))continue;const length=distance(a,b);if(length<=tolerance)continue;
+  const start=Number.isFinite(chain[i-1])?chain[i-1]:running,end=Number.isFinite(chain[i])?chain[i]:start+length;
+  routeSegments.push({a,b,i:i-1,length,start,end,box:box([a,b])});running=end;
+ }
+ const source=options.source||{},sourceFeature=source.feature,sourceKey=source.type==='cad'?'cad:'+source.index:source.type;
+ const rowFeatures=new Set(row.map(o=>o.sourceFeature||o.feature).filter(Boolean)),rowCADKeys=new Set(row.map(o=>o.source?.type==='cad'?'cad:'+o.source.index:o.source?.type).filter(Boolean));
+ const rowPaths=new Set(row.flatMap(o=>o.paths||[]).map(canonical));
+ function followsRoute(path){
+  const on=p=>routeSegments.some(s=>{if(!overlap(s.box,[p[0],p[1],p[0],p[1]],.05))return false;const v=vector(s.a,s.b),w=vector(s.a,p),t=Math.max(0,Math.min(1,(v[0]*w[0]+v[1]*w[1])/(s.length*s.length)));return distance(p,[s.a[0]+t*v[0],s.a[1]+t*v[1]])<=.05;});
+  if(!path.every(on))return false;
+  for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],steps=Math.ceil(distance(a,b)/25);for(let j=1;j<steps;j++)if(!on([a[0]+(b[0]-a[0])*j/steps,a[1]+(b[1]-a[1])*j/steps]))return false;}
+  return true;
+ }
+ function sourceInfo(item,path){
+  const f=item.sourceFeature,p=f?.properties||{},fields=new Map(Object.entries(p).map(([k,v])=>[String(k).toUpperCase().replace(/[^A-Z0-9]/g,''),v]));
+  const utilityId=['PIPELINEID','LINEID','NPMSID','PIPEID'].map(k=>fields.get(k)).find(v=>v!==undefined&&v!==null&&String(v).trim()!=='');
+  const id=utilityId??['FEATUREID','OBJECTID','FID'].map(k=>fields.get(k)).find(v=>v!==undefined&&v!==null&&String(v).trim()!=='')??f?.id;
+  const operator=['OPERNM','OPERATOR','OPERATORNAME'].map(k=>fields.get(k)).find(v=>v!==undefined&&v!==null&&String(v).trim());
+  const entity=f||item.sourceLine||item;
+  const key=item.sourceCADKey||objectId(entity,f?'feature':item.sourceLine?'cad':'item');
+  // Exact duplicate paths may be rendered twice from the same data. Explicitly
+  // different pipeline IDs remain distinct, even when their graphics coincide.
+  const semantic=utilityId!==undefined?'id:'+norm(utilityId):'operator:'+norm(operator||item.operator||'')+'|label:'+norm(item.crossingLabel||item.label||'');
+  return {key,duplicateKey:semantic+'|geometry:'+canonical(path),id:id===undefined?null:String(id),operator:operator===undefined?null:String(operator)};
+ }
+ const raw=[];
+ for(const item of items||[]){
+  const kind=alignmentCautionKind(item);if(!kind)continue;
+  const f=item.sourceFeature,p=f?.properties||{};
+  if(item.hidden||item.visible===false||p._kmzHidden===true||p._outlineEnabled===false||Number(p._strokeOpacity??1)<=.01)continue;
+  if(f&&snapshot?.visible&&!snapshot.visible.has(f))continue;
+  if(item.sourceCADKey&&snapshot?.cad&&!snapshot.cad.has(item.sourceCADKey))continue;
+  if((f&&f===sourceFeature)||(item.sourceCADKey&&item.sourceCADKey===sourceKey)||rowFeatures.has(f)||rowCADKeys.has(item.sourceCADKey))continue;
+  for(const [pathIndex,path] of (item.paths||[]).entries()){
+   if(path.length<2||path.some(p=>!valid(p))||rowPaths.has(canonical(path))||followsRoute(path))continue;
+   const info=sourceInfo(item,path),pathBox=box(path),candidates=routeSegments.filter(s=>overlap(s.box,pathBox));
+   for(let segmentIndex=1;segmentIndex<path.length;segmentIndex++){
+    const c=path[segmentIndex-1],d=path[segmentIndex],w=vector(c,d),length=distance(c,d);if(length<=tolerance)continue;
+    const segmentBox=box([c,d]);
+    for(const route of candidates){
+     if(!overlap(route.box,segmentBox))continue;const v=vector(route.a,route.b),den=cross(v,w);if(Math.abs(den)<=1e-12*route.length*length)continue;
+     const delta=vector(route.a,c),t=cross(delta,w)/den,u=cross(delta,v)/den,epsilon=1e-9;
+     if(t< -epsilon||t>1+epsilon||u< -epsilon||u>1+epsilon)continue;
+     const clamped=Math.max(0,Math.min(1,t)),point=[route.a[0]+clamped*v[0],route.a[1]+clamped*v[1]],station=route.start+clamped*(route.end-route.start);
+     raw.push({kind,d:station,point,item,sourceKey:info.key,duplicateKey:info.duplicateKey,sourceId:info.id,operator:info.operator,pathIndex,segmentIndex:segmentIndex-1,routeSegmentIndex:route.i,utilityEnds:[c,d],routeEnds:[route.a,route.b],utilityDirection:w,routeDirection:v});
+    }
+   }
+  }
+ }
+ raw.sort((a,b)=>a.d-b.d||a.kind.localeCompare(b.kind)||a.sourceKey.localeCompare(b.sourceKey));
+ const targets=[];
+ for(const hit of raw){
+  let found=null;for(let i=targets.length-1;i>=0;i--){const t=targets[i];if(hit.d-t.d>tolerance)break;
+   if(t.kind===hit.kind&&distance(t.point,hit.point)<=tolerance&&(t.sourceIds.includes(hit.sourceKey)||t.duplicateKeys.includes(hit.duplicateKey))){found=t;break;}
+  }
+  if(found){
+   if(!found.sourceIds.includes(hit.sourceKey))found.sourceIds.push(hit.sourceKey);
+   if(!found.duplicateKeys.includes(hit.duplicateKey))found.duplicateKeys.push(hit.duplicateKey);
+   found.members.push(hit);
+  }else targets.push({...hit,sourceIds:[hit.sourceKey],duplicateKeys:[hit.duplicateKey],members:[hit]});
+ }
+ // Ignore a true tangent where a continuous route or utility approaches the
+ // contact point and leaves on the same side. An endpoint-only intersection is
+ // retained because imported utilities may end at a tile/feature boundary.
+ function tangent(target,mode){
+  const directions=target.members.map(m=>mode==='utility'?m.routeDirection:m.utilityDirection),ends=target.members.flatMap(m=>mode==='utility'?m.utilityEnds:m.routeEnds),origin=target.point;
+  const first=directions[0],len=Math.hypot(...first);if(!len||!directions.every(d=>Math.abs(cross(first,d))<=1e-8*len*Math.hypot(...d)))return false;
+  const unique=new Map();for(const p of ends)if(distance(p,origin)>tolerance)unique.set(p.map(v=>Math.round(v/tolerance)).join(','),p);
+  if(unique.size<2)return false;
+  const signs=[...unique.values()].map(p=>cross(first,vector(origin,p))/len).filter(n=>Math.abs(n)>tolerance);
+  return signs.length>=2&&(signs.every(n=>n>0)||signs.every(n=>n<0));
+ }
+ return targets.filter(t=>!tangent(t,'utility')&&!tangent(t,'route')).map((t,i)=>({...t,crossingId:'caution-'+t.kind+'-'+(i+1)}));
+}
+
+// The simple curved leader is preferred. This bounded fallback detours around
+// annotation bodies on an 18-unit grid, then rounds only verified clear corners.
+// Coordinates and returned SVG path commands remain in the sheet's viewBox.
+function alignmentCautionRoute(start, normal, tip, ownBox, mask) {
+ const bounds=[163,1383,5851,2991],step=18,sampleStep=2.5;
+ const finite=p=>Array.isArray(p)&&p.length>=2&&Number.isFinite(p[0])&&Number.isFinite(p[1]);
+ if(!finite(start)||!finite(normal)||!finite(tip)||!Array.isArray(ownBox)||ownBox.length!==4||!ownBox.every(Number.isFinite)||!mask||typeof mask.blocked!=='function')return null;
+ const normalLength=Math.hypot(normal[0],normal[1]);if(normalLength<1e-9)return null;
+ const n=[normal[0]/normalLength,normal[1]/normalLength],distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+ const ownBlocked=p=>{
+  if(distance(p,start)<1e-7)return false;
+  // The short departure from the border is the only contact with this box.
+  const dx=p[0]-start[0],dy=p[1]-start[1],along=dx*n[0]+dy*n[1],across=Math.abs(dx*n[1]-dy*n[0]);
+  if(along>=0&&along<=3&&across<1e-7)return false;
+  return p[0]>ownBox[0]-1.5&&p[0]<ownBox[2]+1.5&&p[1]>ownBox[1]-1.5&&p[1]<ownBox[3]+1.5;
+ };
+ const free=p=>p[0]>=bounds[0]&&p[0]<=bounds[2]&&p[1]>=bounds[1]&&p[1]<=bounds[3]&&!ownBlocked(p)&&!mask.blocked(p,tip);
+ const ink=p=>typeof mask.ink==='function'&&mask.ink(p);
+ function segment(a,b,collect=false){
+  const length=distance(a,b),count=Math.max(1,Math.ceil(length/sampleStep)),samples=collect?[a.slice()]:null;let hit=0;
+  for(let j=0;j<=count;j++){
+   const t=j/count,p=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+   if(!free(p))return null;if(ink(p))hit++;if(collect&&j)samples.push(p);
+  }
+  return {cost:length*(1+.85*hit/(count+1)),samples};
+ }
+ function arrowFor(from){
+  const dx=tip[0]-from[0],dy=tip[1]-from[1],length=Math.hypot(dx,dy);if(length<1e-7)return null;
+  const u=[dx/length,dy/length],tail=[tip[0]-u[0]*34,tip[1]-u[1]*34];
+  const arrow=[tip.slice(),[tail[0]-u[1]*11,tail[1]+u[0]*11],[tail[0]+u[1]*11,tail[1]-u[0]*11]];
+  // Test the filled triangle, not just its centerline or three vertices.
+  const count=Math.ceil(Math.max(distance(arrow[0],arrow[1]),distance(arrow[0],arrow[2]),distance(arrow[1],arrow[2]))/sampleStep);
+  for(let i=0;i<=count;i++)for(let j=0;j<=i;j++){
+   const a=1-i/count,b=(i-j)/count,c=j/count;
+   if(!free([arrow[0][0]*a+arrow[1][0]*b+arrow[2][0]*c,arrow[0][1]*a+arrow[1][1]*b+arrow[2][1]*c]))return null;
+  }
+  return arrow;
+ }
+ if(!free(start)||!free(tip))return null;
+ let launch=null;
+ for(const length of [36,24,12]){const p=[start[0]+n[0]*length,start[1]+n[1]*length];if(segment(start,p)){launch=p;break;}}
+ if(!launch)return null;
+ const cols=Math.floor((bounds[2]-bounds[0])/step)+1,rows=Math.floor((bounds[3]-bounds[1])/step)+1,size=cols*rows;
+ const coordinates=id=>[bounds[0]+id%cols*step,bounds[1]+Math.floor(id/cols)*step];
+ const nodeState=new Uint8Array(size),closed=new Uint8Array(size),knownEdges=new Uint8Array(size),openEdges=new Uint8Array(size),edgeCosts=new Float32Array(size*8);
+ const costs=new Float64Array(size),parents=new Int32Array(size);costs.fill(Infinity);parents.fill(-1);
+ const nodeFree=id=>{if(!nodeState[id])nodeState[id]=free(coordinates(id))?1:2;return nodeState[id]===1;};
+ const docking=new Map();
+ const dock=id=>{
+  if(docking.has(id))return docking.get(id);
+  const p=coordinates(id),length=distance(p,tip),arrow=length>=38&&length<=112&&nodeFree(id)&&segment(p,tip)?arrowFor(p):null;
+  docking.set(id,arrow);return arrow;
+ };
+ // Fail quickly when the tip is enclosed or no complete arrow can fit. A
+ // sealed target must not cause an exhaustive search from every candidate box.
+ let hasDock=false;const tx=Math.round((tip[0]-bounds[0])/step),ty=Math.round((tip[1]-bounds[1])/step);
+ dockSearch:for(let ring=1;ring<=7;ring++)for(let dy=-ring;dy<=ring;dy++)for(let dx=-ring;dx<=ring;dx++){
+  if(Math.max(Math.abs(dx),Math.abs(dy))!==ring)continue;
+  const x=tx+dx,y=ty+dy;if(x<0||y<0||x>=cols||y>=rows)continue;
+  if(dock(y*cols+x)){hasDock=true;break dockSearch;}
+ }
+ if(!hasDock)return null;
+ const directions=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]],reverse=[1,0,3,2,7,6,5,4];
+ const heap=[];
+ function push(entry){let i=heap.length;heap.push(entry);while(i){const p=(i-1)>>1;if(heap[p].f<=entry.f)break;heap[i]=heap[p];i=p;}heap[i]=entry;}
+ function pop(){const first=heap[0],last=heap.pop();if(heap.length){let i=0;while(i*2+1<heap.length){let c=i*2+1;if(c+1<heap.length&&heap[c+1].f<heap[c].f)c++;if(heap[c].f>=last.f)break;heap[i]=heap[c];i=c;}heap[i]=last;}return first;}
+ const add=(id,cost,parent)=>{if(cost+1e-7>=costs[id])return;costs[id]=cost;parents[id]=parent;push({id,g:cost,f:cost+distance(coordinates(id),tip)});};
+ const sx=Math.round((launch[0]-bounds[0])/step),sy=Math.round((launch[1]-bounds[1])/step);
+ // The exact departure point need not lie on the grid. Multiple visible
+ // connectors avoid forcing the route through a blocked nearest grid node.
+ for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+  const x=sx+dx,y=sy+dy;if(x<0||y<0||x>=cols||y>=rows)continue;const id=y*cols+x;if(!nodeFree(id))continue;
+  const edge=segment(launch,coordinates(id));if(edge)add(id,edge.cost,-2);
+ }
+ let goal=-1,arrow=null;
+ while(heap.length){
+  const current=pop(),id=current.id;if(closed[id]||current.g>costs[id]+1e-7)continue;closed[id]=1;
+  const p=coordinates(id),toTip=distance(p,tip);
+  // Keep a straight approach long enough to carry the complete arrowhead.
+  if(toTip>=38&&toTip<=112){
+   const candidate=dock(id);if(candidate){goal=id;arrow=candidate;break;}
+  }
+  const x=id%cols,y=Math.floor(id/cols);
+  for(let dir=0;dir<8;dir++){
+   const [dx,dy]=directions[dir],xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=cols||yy>=rows)continue;
+   const next=yy*cols+xx;if(closed[next]||!nodeFree(next))continue;
+   // No diagonal corner cutting, including between two hard obstacle cells.
+   if(dx&&dy&&(!nodeFree(y*cols+xx)||!nodeFree(yy*cols+x)))continue;
+   const bit=1<<dir;
+   if(!(knownEdges[id]&bit)){
+    const edge=segment(p,coordinates(next)),other=1<<reverse[dir];knownEdges[id]|=bit;knownEdges[next]|=other;
+    if(edge){openEdges[id]|=bit;openEdges[next]|=other;edgeCosts[id*8+dir]=edge.cost;edgeCosts[next*8+reverse[dir]]=edge.cost;}
+   }
+   if(openEdges[id]&bit)add(next,costs[id]+edgeCosts[id*8+dir],id);
+  }
+ }
+ if(goal<0)return null;
+ const reversePath=[];for(let id=goal;id>=0;id=parents[id])reversePath.push(coordinates(id));
+ let raw=[launch,...reversePath.reverse()];raw=raw.filter((p,i)=>!i||distance(p,raw[i-1])>1e-7);
+ // Preserve the exact normal departure and the chosen safe arrow direction.
+ const simple=[raw[0]];let at=0;
+ while(at<raw.length-1){let next=raw.length-1;while(next>at+1&&!segment(raw[at],raw[next]))next--;simple.push(raw[next]);at=next;}
+ const points=[start.slice(),...simple,tip.slice()].filter((p,i,a)=>!i||distance(p,a[i-1])>1e-7);
+ if(points.length<3)return null;
+ const commands=['M'+start[0]+' '+start[1]],samples=[start.slice()];let cursor=start.slice();
+ const xy=p=>p[0]+' '+p[1];
+ function appendLine(p){const edge=segment(cursor,p,true);if(!edge)return false;commands.push('L'+xy(p));samples.push(...edge.samples.slice(1));cursor=p;return true;}
+ for(let i=1;i<points.length-1;i++){
+  const a=points[i-1],b=points[i],c=points[i+1],before=distance(a,b),after=distance(b,c);
+  const incoming=[(b[0]-a[0])/before,(b[1]-a[1])/before],outgoing=[(c[0]-b[0])/after,(c[1]-b[1])/after];
+  let radius=Math.min(30,before*.42,after*.42);if(i===points.length-2)radius=Math.min(radius,Math.max(0,after-36));
+  let rounded=null;
+  if(Math.abs(incoming[0]*outgoing[1]-incoming[1]*outgoing[0])>.01)for(const multiplier of [1,.6,.3]){
+   const r=radius*multiplier;if(r<2)continue;
+   const enter=[b[0]-incoming[0]*r,b[1]-incoming[1]*r],leave=[b[0]+outgoing[0]*r,b[1]+outgoing[1]*r],curve=[];
+   if(!segment(cursor,enter))continue;
+   const count=Math.max(4,Math.ceil(2*r/sampleStep));let clear=true;
+   for(let j=0;j<=count;j++){const t=j/count,u=1-t,p=[u*u*enter[0]+2*u*t*b[0]+t*t*leave[0],u*u*enter[1]+2*u*t*b[1]+t*t*leave[1]];if(!free(p)){clear=false;break;}curve.push(p);}
+   if(clear){rounded={enter,leave,curve};break;}
+  }
+  if(rounded){if(!appendLine(rounded.enter))return null;commands.push('Q'+xy(b)+' '+xy(rounded.leave));samples.push(...rounded.curve.slice(1));cursor=rounded.leave;}
+  else if(!appendLine(b))return null;
+ }
+ if(!appendLine(tip.slice()))return null;
+ // Recheck the final tangent and every arrow pixel after simplification.
+ arrow=arrowFor(points[points.length-2]);if(!arrow)return null;
+ let total=0,hits=0;for(let i=0;i<samples.length;i++){if(i)total+=distance(samples[i-1],samples[i]);if(ink(samples[i]))hits++;}
+ return {path:commands.join(' '),samples,arrow,cost:total*.04+hits*8};
+}
+
+// Caution boxes have one physical size for the whole drawing set. Collision
+// clearance comes from rendered vector geometry, never from a low-cost overlap.
+const alignmentCautionDesign=Object.freeze({width:740,height:350,pad:20,resolution:6,groupFeet:250});
+function alignmentCautionGroups(r,sh){
+ const targets=(r.cautionTargets||[]).filter(t=>t.d>=sh.a-1e-6&&(t.d<sh.b-1e-6||(Math.abs(sh.b-r.total)<1e-6&&t.d<=sh.b+1e-6))).map(t=>({...t,screen:sh.f.map(t.point)}));
+ const groups=[];
+ for(const kind of ['overhead','pipeline']){
+  let group=null;
+  for(const t of targets.filter(t=>t.kind===kind).sort((a,b)=>a.d-b.d)){
+   if(!group||t.d-group.targets[0].d>alignmentCautionDesign.groupFeet||group.targets.some(q=>Math.hypot(q.screen[0]-t.screen[0],q.screen[1]-t.screen[1])>350)){
+    group={kind,targets:[],id:'caution-'+kind+'-'+String(sh.a).replace('.','_')+'-'+groups.length};groups.push(group);
+   }
+   group.targets.push(t);
+  }
+ }
+ for(const group of groups)group.center=[0,1].map(axis=>group.targets.reduce((s,t)=>s+t.screen[axis],0)/group.targets.length);
+ return groups.sort((a,b)=>a.targets[0].d-b.targets[0].d||a.kind.localeCompare(b.kind));
+}
+function alignmentCautionObstacles(markup,occupied){
+ const windowBox=[157,1377,5857,2997],R=alignmentCautionDesign.resolution,W=Math.ceil((windowBox[2]-windowBox[0])/R),H=Math.ceil((windowBox[3]-windowBox[1])/R);
+ const doc=new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg">'+markup+'</svg>','image/svg+xml'),svg=doc.documentElement;
+ if(doc.querySelector('parsererror'))throw Error('The alignment plan could not be checked for caution-label clearance.');
+ // Aerial photographs are backgrounds, not obstacles. Other raster symbols
+ // still reserve their entire displayed bounds without loading a remote image.
+ for(const image of [...svg.querySelectorAll('image')]){
+  if(Number(image.getAttribute('width'))>5500&&Number(image.getAttribute('height'))>1500){image.remove();continue;}
+  const rect=doc.createElementNS('http://www.w3.org/2000/svg','rect');
+  for(const name of ['x','y','width','height','transform'])if(image.hasAttribute(name))rect.setAttribute(name,image.getAttribute(name));
+  rect.setAttribute('fill','#000');image.replaceWith(rect);
+ }
+ const convert=element=>ttAlignmentCad.svgRecords(element,doc,{model:true,sh:{f:{inverse:p=>p}},k:1,metadata:new Map(),layers:new Map(),images:[],assets:new Map()});
+ const records=convert(svg),annotations=svg.cloneNode(true);
+ for(const element of annotations.querySelectorAll('.tt-plan-linework'))element.remove();
+ const annotationRecords=convert(annotations);
+ function canvas(){const c=document.createElement('canvas');c.width=W;c.height=H;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.scale(1/R,1/R);ctx.translate(-windowBox[0],-windowBox[1]);ctx.fillStyle=ctx.strokeStyle='#000';ctx.lineCap=ctx.lineJoin='round';return {canvas:c,ctx};}
+ const base=canvas(),hard=canvas();
+ function polygon(ctx,points,pad=0){if(points.length<2)return;ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(const p of points.slice(1))ctx.lineTo(p[0],p[1]);ctx.closePath();ctx.fill();if(pad){ctx.lineWidth=2*pad;ctx.stroke();}}
+ function line(ctx,points,width,closed){if(!points.length)return;ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(const p of points.slice(1))ctx.lineTo(p[0],p[1]);if(closed)ctx.closePath();ctx.lineWidth=width;ctx.stroke();}
+ const corners=box=>[[box[0],box[1]],[box[2],box[1]],[box[2],box[3]],[box[0],box[3]]];
+ for(const record of records){
+  if(record.opacity!==undefined&&record.opacity<=0)continue;
+  if(record.type==='POLYLINE')line(base.ctx,record.points,Math.max(1,(record.lineWeight||13)/12.7)+2*alignmentCautionDesign.pad,record.closed);
+  else if(record.type==='HATCH'){
+   // Filled shapes (tables, white notices, symbol bodies) reserve their interiors.
+   for(const loop of record.loops||[])polygon(base.ctx,loop,alignmentCautionDesign.pad);
+  }else if(record.type==='TEXT'){
+   const size=(record.textHeight||28.8)/.72,bold=/BOLD/.test(record.textStyle||''),italic=/ITALIC/.test(record.textStyle||'');
+   base.ctx.save();base.ctx.font=(italic?'italic ':'')+(bold?'bold ':'')+size+'px Arial';
+   const metrics=base.ctx.measureText(record.label||''),width=metrics.width*(record.widthFactor||1),left=record.horizontalAlign===1?-width/2:record.horizontalAlign===2?-width:0;
+   const top=-Math.max(size*.95,metrics.actualBoundingBoxAscent||0),bottom=Math.max(size*.27,metrics.actualBoundingBoxDescent||0),angle=(record.rotation||0)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle),p=record.xyz;
+   const points=[[left-size*.1,top],[left+width+size*.1,top],[left+width+size*.1,bottom],[left-size*.1,bottom]].map(([x,y])=>[p[0]+c*x-s*y,p[1]+s*x+c*y]);base.ctx.restore();
+   polygon(base.ctx,points,alignmentCautionDesign.pad);
+  }
+ }
+ // Arrows may touch their source utility/marker, but may not pass through
+ // annotation text, a table, a detail bubble, or a different source symbol.
+ for(const record of annotationRecords){
+  if(record.opacity!==undefined&&record.opacity<=0)continue;
+  if(record.type==='HATCH')for(const loop of record.loops||[])polygon(hard.ctx,loop,5);
+  else if(record.type==='TEXT'){
+   const size=(record.textHeight||28.8)/.72,bold=/BOLD/.test(record.textStyle||''),italic=/ITALIC/.test(record.textStyle||'');
+   hard.ctx.save();hard.ctx.font=(italic?'italic ':'')+(bold?'bold ':'')+size+'px Arial';
+   const metrics=hard.ctx.measureText(record.label||''),width=metrics.width*(record.widthFactor||1),left=record.horizontalAlign===1?-width/2:record.horizontalAlign===2?-width:0;
+   const angle=(record.rotation||0)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle),p=record.xyz;
+   const points=[[left-size*.1,-size*.95],[left+width+size*.1,-size*.95],[left+width+size*.1,size*.27],[left-size*.1,size*.27]].map(([x,y])=>[p[0]+c*x-s*y,p[1]+s*x+c*y]);hard.ctx.restore();polygon(hard.ctx,points,5);
+  }
+ }
+ const sourceSymbolBoxes=(occupied||[]).filter(box=>box.sourceSymbol);
+ for(const box of occupied||[]){polygon(base.ctx,corners(box),alignmentCautionDesign.pad);if(!box.cautionTip&&!box.sourceSymbol)polygon(hard.ctx,corners(box),5);}
+ function build(placed){
+  const full=canvas(),blocks=canvas();
+  for(const [dest,src] of [[full,base],[blocks,hard]]){dest.ctx.save();dest.ctx.setTransform(1,0,0,1,0,0);dest.ctx.drawImage(src.canvas,0,0);dest.ctx.restore();}
+  for(const p of placed){
+   polygon(full.ctx,corners(p.box),alignmentCautionDesign.pad);polygon(blocks.ctx,corners(p.box),8);
+   for(const leader of p.leaders)line(full.ctx,leader.samples,2*alignmentCautionDesign.pad+2.2,false);
+  }
+  const rgba=full.ctx.getImageData(0,0,W,H).data,solid=blocks.ctx.getImageData(0,0,W,H).data,integral=new Uint32Array((W+1)*(H+1));
+  for(let y=0;y<H;y++){let sum=0;for(let x=0;x<W;x++){if(rgba[(y*W+x)*4+3])sum++;integral[(y+1)*(W+1)+x+1]=integral[y*(W+1)+x+1]+sum;}}
+  const pixel=p=>{const x=Math.floor((p[0]-windowBox[0])/R),y=Math.floor((p[1]-windowBox[1])/R);return x<0||y<0||x>=W||y>=H?-1:(y*W+x)*4+3;};
+  return {free(box){const x0=Math.max(0,Math.floor((box[0]-windowBox[0])/R)),x1=Math.min(W,Math.ceil((box[2]-windowBox[0])/R)),y0=Math.max(0,Math.floor((box[1]-windowBox[1])/R)),y1=Math.min(H,Math.ceil((box[3]-windowBox[1])/R));return integral[y1*(W+1)+x1]-integral[y0*(W+1)+x1]-integral[y1*(W+1)+x0]+integral[y0*(W+1)+x0]===0;},ink(p){const i=pixel(p);return i<0||rgba[i]>0;},blocked(p,target){const i=pixel(p);if(i<0||solid[i]>0)return true;return sourceSymbolBoxes.some(box=>{
+   const own=target&&Math.hypot(target[0]-box.sourceSymbol[0],target[1]-box.sourceSymbol[1])<1;
+   if(own&&Math.hypot(p[0]-target[0],p[1]-target[1])<=65)return false;
+   return p[0]>=box[0]-5&&p[0]<=box[2]+5&&p[1]>=box[1]-5&&p[1]<=box[3]+5;
+  });}};
+ }
+ return {build,bounds:windowBox};
+}
+function alignmentCautionLeaders(group,box,mask,allowRouted=true){
+ const center=[(box[0]+box[2])/2,(box[1]+box[3])/2],dx=group.center[0]-center[0],dy=group.center[1]-center[1],vertical=Math.abs(dy)/(box[3]-box[1])>=Math.abs(dx)/(box[2]-box[0]);
+ const side=vertical?(dy<0?'top':'bottom'):(dx<0?'left':'right'),normal=side==='top'?[0,-1]:side==='bottom'?[0,1]:side==='left'?[-1,0]:[1,0];
+ const targets=group.targets.slice().sort((a,b)=>a.screen[vertical?0:1]-b.screen[vertical?0:1]||a.d-b.d),leaders=[];
+ for(let i=0;i<targets.length;i++){
+  const target=targets[i],q=target.screen,f=targets.length===1?.5:.25+.5*i/(targets.length-1),start=vertical?[box[0]+(box[2]-box[0])*f,side==='top'?box[1]:box[3]]:[side==='left'?box[0]:box[2],box[1]+(box[3]-box[1])*f];
+  const vx=q[0]-start[0],vy=q[1]-start[1],length=Math.hypot(vx,vy)||1,perp=[-vy/length,vx/length];let best=null;
+  for(const bend of [0,65,-65,135,-135,230,-230,360,-360]){
+   const reach=Math.min(160,Math.max(55,length*.28)),c1=[start[0]+normal[0]*reach+perp[0]*bend*.4,start[1]+normal[1]*reach+perp[1]*bend*.4],c2=[q[0]-vx*.24+perp[0]*bend,q[1]-vy*.24+perp[1]*bend],samples=[];
+   const count=Math.max(24,Math.min(600,Math.ceil((length+Math.abs(bend)*2)/7)));let blocked=false,cost=0;
+   for(let j=0;j<=count;j++){
+    const t=j/count,u=1-t,p=[u*u*u*start[0]+3*u*u*t*c1[0]+3*u*t*t*c2[0]+t*t*t*q[0],u*u*u*start[1]+3*u*u*t*c1[1]+3*u*t*t*c2[1]+t*t*t*q[1]];samples.push(p);
+    if(j>1&&p[0]>box[0]+2&&p[0]<box[2]-2&&p[1]>box[1]+2&&p[1]<box[3]-2){blocked=true;break;}
+    if(p[0]<163||p[0]>5851||p[1]<1383||p[1]>2991){blocked=true;break;}
+    if(j>1&&mask.blocked(p,q)){blocked=true;break;}
+    if(mask.ink(p))cost++;
+   }
+   if(blocked)continue;
+   cost=cost*8+Math.abs(bend)*.03;
+   if(!best||cost<best.cost){const tx=q[0]-c2[0],ty=q[1]-c2[1],tl=Math.hypot(tx,ty)||1,u=[tx/tl,ty/tl],tail=[q[0]-u[0]*34,q[1]-u[1]*34],arrow=[q,[tail[0]-u[1]*11,tail[1]+u[0]*11],[tail[0]+u[1]*11,tail[1]-u[0]*11]];
+    let arrowBlocked=false;for(let a=0;a<=10;a++)for(let b=0;b<=10-a;b++){const c=10-a-b,p=[(a*arrow[0][0]+b*arrow[1][0]+c*arrow[2][0])/10,(a*arrow[0][1]+b*arrow[1][1]+c*arrow[2][1])/10];if(mask.blocked(p,q)){arrowBlocked=true;break;}}
+    if(!arrowBlocked)best={target,start,c1,c2,tip:q,samples,cost,arrow};
+   }
+  }
+  if(!best&&allowRouted&&typeof alignmentCautionRoute==='function'){const routed=alignmentCautionRoute(start,normal,q,box,mask);if(routed)best={...routed,target,start,tip:q};}
+  if(!best)return null;leaders.push(best);
+ }
+ return leaders;
+}
+function alignmentCautionLayout(r,sh,markup,occupied){
+ const groups=alignmentCautionGroups(r,sh);if(!groups.length)return {html:'',placements:[]};
+ const obstacles=alignmentCautionObstacles(markup,occupied),D=alignmentCautionDesign,W=D.width,H=D.height;
+ const orders=[groups,groups.slice().reverse(),groups.slice().sort((a,b)=>Math.abs(b.center[0]-3008)-Math.abs(a.center[0]-3008))];let chosen=null;
+ for(const order of orders){
+  const placed=[];let failed=false;
+  for(const group of order){
+   const mask=obstacles.build(placed),options=[];
+   for(let y=1395;y+H<=2979;y+=12)for(let x=175;x+W<=5839;x+=12){
+    const box=[x,y,x+W,y+H];if(!mask.free(box))continue;
+    const ex=clamp(group.center[0],x,x+W),ey=clamp(group.center[1],y,y+H),distance=Math.hypot(ex-group.center[0],ey-group.center[1]);
+    const score=distance*distance+Math.abs(x+W/2-group.center[0])*34+Math.abs(y+H/2-group.center[1])*9;
+    options.push({box,score});
+   }
+   options.sort((a,b)=>a.score-b.score);let result=null,attempts=0;const tested=[];
+   for(const option of options){
+    // Test a broad set of distinct placements rather than many adjacent pixels.
+    const p=option.box;if(tested.some(q=>Math.abs(p[0]-q[0])<45&&Math.abs(p[1]-q[1])<35))continue;
+    tested.push(p);const leaders=alignmentCautionLeaders(group,p,mask,attempts<12);attempts++;
+    if(leaders){result={...group,box:p,leaders};break;}if(attempts>=220)break;
+   }
+   if(!result){failed=true;break;}placed.push(result);
+  }
+  if(!failed){chosen=placed;break;}
+ }
+ if(!chosen){const error=Error('Fixed-size caution labels need more clear plan space between '+r.station(sh.a)+' and '+r.station(sh.b)+'. No label has been placed over linework.');error.code='TT_CAUTION_NO_SPACE';throw error;}
+ chosen.sort((a,b)=>a.targets[0].d-b.targets[0].d||a.kind.localeCompare(b.kind));
+ const n=value=>Number(value.toFixed(3)),point=p=>p.map(n).join(' ');
+ const html=chosen.map(p=>{
+  const [x,y]=p.box,caption=p.kind==='overhead'?'OVERHEAD POWER':'EXISTING PIPELINES';
+  let body='<g class="tt-caution-callout" data-kind="'+p.kind+'" data-callout-id="'+esc(p.id)+'" data-box="'+p.box.join(',')+'" aria-label="CAUTION '+caption+' CROSSING">';
+  for(const l of p.leaders)body+='<path class="tt-caution-leader" data-target-id="'+esc(l.target.crossingId)+'" data-target-x="'+n(l.tip[0])+'" data-target-y="'+n(l.tip[1])+'" data-station-distance="'+l.target.d+'" d="'+(l.path||'M'+point(l.start)+' C'+point(l.c1)+' '+point(l.c2)+' '+point(l.tip))+'" fill="none" stroke="#ff0000" stroke-width="2.2" stroke-linecap="round"/><polygon class="tt-caution-arrowhead" data-target-id="'+esc(l.target.crossingId)+'" points="'+l.arrow.map(point).join(' ')+'" fill="#ff0000" stroke="none"/>';
+  body+='<g class="tt-caution-label" transform="translate('+x+' '+y+')"><rect class="tt-caution-border-outer" width="'+W+'" height="'+H+'" rx="63" ry="63" fill="none" stroke="#ff0000" stroke-width="1.8"/><rect class="tt-caution-border-inner" x="22" y="22" width="'+(W-44)+'" height="'+(H-44)+'" rx="48" ry="48" fill="#ffffff" stroke="#ff0000" stroke-width="1.8"/>';
+  body+='<g fill="#ff0000" stroke="none" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-style="italic" text-anchor="middle"><text x="'+W/2+'" y="118" font-size="84">CAUTION</text><text x="'+W/2+'" y="213" font-size="54">'+caption+'</text><text x="'+W/2+'" y="270" font-size="54">CROSSING</text></g></g></g>';return body;
+ }).join('');
+ return {html,placements:chosen.map(p=>({kind:p.kind,id:p.id,box:p.box,targetIds:p.targets.map(t=>t.crossingId)}))};
+}
+async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGroups,valid=()=>true,progress=()=>{}){
+ if(!(r.cautionTargets||[]).length)return pages;
+ let result=pages.slice(),splits=0;
+ for(let i=0;i<result.length;){
+  const sh=result[i];
+  if(!valid())throw Error('Alignment generation was cancelled.');
+  progress('Sheet '+(i+1)+' of '+result.length+' · placing caution labels clear of linework…');
+  await new Promise(resolve=>setTimeout(resolve,0));
+  try{drawPlan(r,sh,items,spans,k,row,widths);i++;}
+  catch(error){
+   if(error.code!=='TT_CAUTION_NO_SPACE')throw error;
+   if(sh.b-sh.a<=160||splits>=48)throw error;
+   const cut=Math.round((sh.a+sh.b)/2*100)/100;if(cut<=sh.a+.01||cut>=sh.b-.01)throw error;
+   const replacement=[...sheets(r,tractGroups,sh.a,cut),...sheets(r,tractGroups,cut,sh.b)];
+   let first=i,last=i+1;while(first>0&&result[first-1].a===sh.a&&result[first-1].b===sh.b)first--;while(last<result.length&&result[last].a===sh.a&&result[last].b===sh.b)last++;
+   result.splice(first,last-first,...replacement);i=first;splits++;
+  }
+ }
+ return result;
+}
+
  function drawPlan(r,sh,items,spans,k,row,widths){
   const {a,b,f}=sh,proj=f.map,plan=[],symbols=[],symbolBoxes=[],labels=[],geometry=[],noticeExtras=[];
+  const cautionTipBoxes=alignmentCautionGroups(r,sh).flatMap(group=>group.targets.map(t=>Object.assign([t.screen[0]-40,t.screen[1]-40,t.screen[0]+40,t.screen[1]+40],{cautionTip:true})));
   if(sh.aerial)plan.push('<image x="157" y="1377" width="5700" height="1620" preserveAspectRatio="none" opacity="1" href="'+sh.aerial+'"/>');
   const symbolLayouts=new Map();
   for(const item of items){const layout=item.symbol?alignmentSymbolLayout(item,proj,k):alignmentMapSymbolLayout(item,proj);if(layout)symbolLayouts.set(item,layout);}
   const local=items.filter(item=>{if(!item.point)return overlaps(item.box,f.box);const layout=symbolLayouts.get(item),p=proj(item.point);return overlaps(layout?.box||[...p,...p],[157,1377,5857,2997]);});
   const ranges=spans.filter(s=>s.a<b&&s.b>a);
   const subject=new Set(ranges.map(s=>s.item));
-  const occupied=[[5400,1390,5857,1840]];
+  const occupied=[[5400,1390,5857,1840],...cautionTipBoxes];
   for(const item of local){
    if(item.planOutline===false)continue;
    if(item.point){
     geometry.push([proj(item.point)]);const layout=symbolLayouts.get(item);
-    if(layout){symbols.push(layout.html);symbolBoxes.push(layout.box);occupied.push(layout.box);}
+    if(layout){layout.box.sourceSymbol=[layout.x,layout.y];symbols.push(layout.html);symbolBoxes.push(layout.box);occupied.push(layout.box);}
     else{const [x,y]=proj(item.point);plan.push('<circle cx="'+x+'" cy="'+y+'" r="7" fill="#334d60"/>');}
     continue;
    }
@@ -6621,7 +7069,8 @@ const ttAlignment = (() => {
   plan.push(...symbols);
   // Existing label positions stay identical unless a placed symbol blocks them.
   function avoidSymbolLabel(x,y,boxAt){
-   if(!symbolBoxes.length||!symbolBoxes.some(box=>overlaps(boxAt(x,y),box)))return [x,y];
+   const protectedSymbols=[...symbolBoxes,...cautionTipBoxes];
+   if(!protectedSymbols.length||!protectedSymbols.some(box=>overlaps(boxAt(x,y),box)))return [x,y];
    const clear=(px,py)=>{const box=boxAt(px,py);return box[0]>=165&&box[1]>=1390&&box[2]<=5845&&box[3]<=2980&&!occupied.some(ob=>overlaps(box,ob));};
    for(const step of [80,160,240,320,400,480])for(const [dx,dy] of [[0,-step],[0,step],[-step,0],[step,0],[-step,-step],[step,-step],[-step,step],[step,step]])if(clear(x+dx,y+dy))return [x+dx,y+dy];
    for(let py=1450;py<=2880;py+=80)for(let px=300;px<=5600;px+=100)if(clear(px,py))return [px,py];
@@ -6645,7 +7094,9 @@ const ttAlignment = (() => {
   }
   for(const e of r.ticks)if(e.d>a+45&&e.d<b-45)tick(e.d,e.label,false);
   for(const e of sh.entries){
-   if(e.item?.symbol)continue; // The placed glyph is the point's plan marker.
+   // Source point/symbol geometry and colored CL runs are the plan markers.
+   // A fabricated white station dot would cover them at a pipe transition.
+   if(e.item?.symbol||e.item?.pointSymbol||/^PIPE\s+CHANGE$/i.test(String(e.label||'').trim()))continue;
    const [x,y]=proj(r.at(e.d)),pi=e.label.startsWith('P.I.');
    plan.push(pi?'<rect x="'+(x-8)+'" y="'+(y-8)+'" width="16" height="16" fill="white" stroke="'+red+'" stroke-width="4"/>':'<circle cx="'+x+'" cy="'+y+'" r="8" fill="#fff" stroke="'+(e.item?.pipeline?esc(e.item.pipelineColor):'#253743')+'" stroke-width="3"/>');
   }
@@ -6654,11 +7105,11 @@ const ttAlignment = (() => {
    for(const [v,dy,label] of [[p,-106,'BEGIN '+r.station(a)],[q,124,'END '+r.station(b)]]){const preferredX=clamp(v[0],650,5350),preferredY=v[1]+dy,w=label.length*42*.66/2+10,boxAt=(tx,ty)=>[tx-w,ty-48,tx+w,ty+14],[x,y]=avoidSymbolLabel(preferredX,preferredY,boxAt);symbolLabelLeader(v,x,y,boxAt,preferredX,preferredY);labels.push(txt(x,y,label,42,mid+' '+halo));occupied.push(boxAt(x,y));}
   }else{tick(a,(a?'MATCHLINE ':'BEGIN ')+r.station(a),true);tick(b,(b<r.total?'MATCHLINE ':'END ')+r.station(b),true);}
   const beforeTables=occupied.slice();
-  let survey=surveyTables(r,sh,k,occupied,null,symbolBoxes),rowDetail=rowWidthBubble(r,sh,widths,occupied,geometry);
+  let survey=surveyTables(r,sh,k,occupied,null,[...symbolBoxes,...cautionTipBoxes]),rowDetail=rowWidthBubble(r,sh,widths,occupied,geometry);
   if(!rowDetail){
    const firstBubble=beforeTables.slice(),retry=rowWidthBubble(r,sh,widths,firstBubble,geometry);
    if(retry){
-    const retrySurvey=surveyTables(r,sh,k,firstBubble,firstBubble.at(-1),symbolBoxes);
+    const retrySurvey=surveyTables(r,sh,k,firstBubble,firstBubble.at(-1),[...symbolBoxes,...cautionTipBoxes]);
     occupied.splice(0,occupied.length,...firstBubble);survey=retrySurvey;rowDetail=retry;
    }
   }
@@ -6718,7 +7169,12 @@ const ttAlignment = (() => {
    'STRUCTURES SHOULD BE UNCOVERED OR OTHERWISE LOCATED BY THE OWNERS OF',
    'THE FACILITIES.'
   ].map((t,i)=>fitted(1120,85+39*i,t,36,2200,mid)).join('')+'</g>';
-  return '<g clip-path="url(#planWindow)"><g class="tt-plan-linework">'+plan.join('')+'</g>'+txt(3010,2880,'PRELIMINARY',118,mid+' fill="'+red+'" fill-opacity=".27" font-weight="900" letter-spacing="6"')+(noticePos.outside?'':contractor)+labels.join('')+arrow+survey.html+rowDetail+'</g>'+(noticePos.outside?contractor:'');
+  const planContents='<g class="tt-plan-linework">'+plan.join('')+'</g>'+txt(3010,2880,'PRELIMINARY',118,mid+' fill="'+red+'" fill-opacity=".27" font-weight="900" letter-spacing="6"')+(noticePos.outside?'':contractor)+labels.join('')+arrow+survey.html+rowDetail;
+  const planMarkup='<g clip-path="url(#planWindow)">'+planContents+'</g>'+(noticePos.outside?contractor:'');
+  const cautionKey=planContents.replace(/<image x="157" y="1377"[^>]*\/>/g,'');
+  const caution=sh._cautionCache?.key===cautionKey?sh._cautionCache.value:alignmentCautionLayout(r,sh,planMarkup,occupied);
+  sh._cautionCache={key:cautionKey,value:caution};sh.cautionLabels=caution.placements;
+  return '<g clip-path="url(#planWindow)">'+planContents+caution.html+'</g>'+(noticePos.outside?contractor:'');
  }
  // Workspace intervals use the same sheet-local detection as the bubble.
  // Both sides can appear on one sheet; gaps remain unhatched.
@@ -7132,6 +7588,86 @@ const ttAlignment = (() => {
   const y=694+data.length*53.35;html+=fitted(5989,y,'TOTAL PIPE (FT)',32,675,'font-weight="bold"')+fitted(6750,y,fmt(sh.b-sh.a),33,119,mid+' font-weight="bold"');
   return '<g aria-label="Bill of materials — pipe quantities in feet">'+html+'</g>';
  }
+ // Per-project sheet logos. Images are embedded before generation so printed
+ // HTML and the DXF package share the same self-contained raster assets.
+ const alignmentLogoSlots={
+  client:{title:'Client logo',x:5863,y:3688,width:954,height:308},
+  company:{title:'Company logo',x:5863,y:4003,width:954,height:235}
+ };
+ function alignmentLogoSettings(){
+  const saved=state.ownershipSettings?.alignmentLogos||{},out={};
+  for(const role of Object.keys(alignmentLogoSlots)){
+   const v=saved[role];
+   if(v?.mode==='blank')out[role]={mode:'blank'};
+   else if(v?.mode==='custom'&&/^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/=]+$/i.test(v.src||''))out[role]={mode:'custom',src:v.src,name:String(v.name||'Selected logo'),width:Number(v.width)||0,height:Number(v.height)||0};
+   else out[role]={mode:'template'};
+  }
+  return out;
+ }
+ function alignmentLogoTemplate(logos=alignmentLogoSettings()){
+  const raw=$('ttAlignmentBorder').textContent;
+  if(logos.company.mode==='template')return raw;
+  const doc=new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg">'+raw+'</svg>','image/svg+xml');
+  if(doc.querySelector('parsererror'))throw Error('The alignment sheet template could not be read.');
+  // The default company raster is a top-level template image in this slot.
+  // Remove it rather than masking it: native CAD writes images after vectors.
+  const slot=alignmentLogoSlots.company;
+  for(const image of doc.querySelectorAll('image')){
+   const x=Number(image.getAttribute('x')),y=Number(image.getAttribute('y')),w=Number(image.getAttribute('width')),h=Number(image.getAttribute('height'));
+   if(x>=slot.x&&y>=slot.y&&x+w<=slot.x+slot.width&&y+h<=slot.y+slot.height)image.remove();
+  }
+  return doc.documentElement.innerHTML;
+ }
+ function drawAlignmentLogos(logos=alignmentLogoSettings()){
+  return Object.entries(alignmentLogoSlots).map(([role,slot])=>{
+   const data=logos[role];if(data.mode==='template')return '';
+   const pad=16;
+   return '<g class="tt-alignment-logo" data-logo-role="'+role+'" aria-label="'+slot.title+'"><rect x="'+slot.x+'" y="'+slot.y+'" width="'+slot.width+'" height="'+slot.height+'" fill="#ffffff"/>'+(data.mode==='custom'?'<image x="'+(slot.x+pad)+'" y="'+(slot.y+pad)+'" width="'+(slot.width-2*pad)+'" height="'+(slot.height-2*pad)+'" preserveAspectRatio="xMidYMid meet" data-logo-source-name="'+esc(data.name)+'" href="'+esc(data.src)+'"/>':'')+'</g>';
+  }).join('');
+ }
+ function alignmentLogoEditor(){
+  return '<details open style="margin:14px 0;border:1px solid #29485b;border-radius:8px;padding:10px"><summary style="font-weight:700">Client &amp; company logos</summary><p class="note">Choose logos before generating. Client goes below Drawing Record; company goes in the box below it. These choices are saved with this project and used on every sheet.</p><div id="alignLogoEditor" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">'+Object.entries(alignmentLogoSlots).map(([role,slot])=>'<div data-logo-editor="'+role+'"><label for="alignLogoFile_'+role+'">'+slot.title+'</label><div style="height:82px;background:#fff;border:1px solid #34505f;border-radius:5px;display:flex;align-items:center;justify-content:center;overflow:hidden;margin:5px 0"><img id="alignLogoPreview_'+role+'" alt="'+slot.title+' preview" style="display:none;max-width:100%;max-height:100%;object-fit:contain"><span id="alignLogoEmpty_'+role+'" style="color:#52636b;font-size:12px">Template logo</span></div><input type="file" id="alignLogoFile_'+role+'" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" style="font-size:12px"><div style="display:flex;gap:6px;margin:7px 0"><button type="button" class="btn" id="alignLogoReset_'+role+'">Use template</button><button type="button" class="btn" id="alignLogoClear_'+role+'">Clear logo</button></div><p class="note" id="alignLogoStatus_'+role+'" role="status"></p></div>').join('')+'</div><p class="note">PNG, JPG or WebP. Logos keep their proportions.</p></details>';
+ }
+ async function normalizeAlignmentLogo(file){
+  if(!file||(!/\.(png|jpe?g|webp)$/i.test(file.name||'')&&!/^image\/(png|jpeg|webp)$/i.test(file.type||''))||/\.svg$/i.test(file.name||'')||/svg/i.test(file.type||''))throw Error('Choose a PNG, JPG or WebP logo.');
+  if(file.size>20*1024*1024)throw Error('Choose a logo smaller than 20 MB.');
+  const url=URL.createObjectURL(file),image=new Image();
+  try{
+   await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(Error('The logo could not be read. Choose a PNG, JPG or WebP image.'));image.src=url;});
+   const width=image.naturalWidth||image.width,height=image.naturalHeight||image.height;
+   if(!width||!height)throw Error('The selected logo has no image dimensions.');
+   const ratio=Math.min(1,2048/Math.max(width,height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(width*ratio));canvas.height=Math.max(1,Math.round(height*ratio));
+   const context=canvas.getContext('2d');context.imageSmoothingEnabled=true;context.imageSmoothingQuality='high';context.drawImage(image,0,0,canvas.width,canvas.height);
+   const src=canvas.toDataURL('image/png');if(!src.startsWith('data:image/png;base64,'))throw Error('The logo could not be embedded. Choose a different image.');
+   return {mode:'custom',src,name:String(file.name||'Selected logo'),width:canvas.width,height:canvas.height};
+  }finally{URL.revokeObjectURL(url);}
+ }
+ function setupAlignmentLogoEditor(){
+  const host=$('alignLogoEditor'),project=state.projectName,identity=state.reference,requests={client:0,company:0},pending=new Map(),errors=new Map();
+  if(!host)return null;
+  const current=()=>host.isConnected&&project===state.projectName&&identity===state.reference;
+  let defaultCompany='';
+  try{const doc=new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg">'+$('ttAlignmentBorder').textContent+'</svg>','image/svg+xml');defaultCompany=[...doc.querySelectorAll('image')].find(e=>Number(e.getAttribute('y'))>=4000)?.getAttribute('href')||'';}catch(e){}
+  function refresh(role){
+   if(!current())return;const v=alignmentLogoSettings()[role],image=$('alignLogoPreview_'+role),empty=$('alignLogoEmpty_'+role),src=v.mode==='custom'?v.src:v.mode==='template'&&role==='company'?defaultCompany:'';
+   image.style.display=src?'block':'none';empty.style.display=src?'none':'block';if(src)image.src=src;else image.removeAttribute('src');empty.textContent=v.mode==='blank'?'No logo':'Template logo';
+   $('alignLogoStatus_'+role).textContent=errors.get(role)|| (pending.has(role)?'Loading logo…':v.mode==='custom'?v.name:v.mode==='blank'?'Logo box left blank.':'Using the sheet template.');
+  }
+  function save(role,value){
+   if(!current())return;const settings=alignmentLogoSettings();settings[role]=value;state.ownershipSettings=state.ownershipSettings||{};state.ownershipSettings.alignmentLogos=settings;persist();refresh(role);
+  }
+  for(const role of Object.keys(alignmentLogoSlots)){
+   $('alignLogoFile_'+role).onchange=e=>{
+    const file=e.target.files?.[0];if(!file)return;const request=++requests[role];errors.delete(role);
+    const task=normalizeAlignmentLogo(file).then(data=>{if(current()&&request===requests[role])save(role,data);},err=>{if(current()&&request===requests[role])errors.set(role,err.message||String(err));}).finally(()=>{if(request===requests[role]){pending.delete(role);refresh(role);}});
+    pending.set(role,task);refresh(role);
+   };
+   for(const [action,mode]of [['Reset','template'],['Clear','blank']])$('alignLogo'+action+'_'+role).onclick=()=>{requests[role]++;pending.delete(role);errors.delete(role);$('alignLogoFile_'+role).value='';save(role,{mode});};
+   refresh(role);
+  }
+  return {lock(value){if(host.isConnected)for(const el of host.querySelectorAll('input,button'))el.disabled=value;},async ready(){while(pending.size)await Promise.all([...pending.values()]);if(errors.size)throw Error([...errors.values()].join(' '));return alignmentLogoSettings();}};
+ }
+
  function drawAlignmentTitleBlock(r,sh,i,count,afe){
   const project=String(state.projectName||'TERRATRACE PROJECT').toUpperCase();
   const center=mid+' fill="#111"',bold=center+' font-weight="bold"';
@@ -7150,15 +7686,16 @@ const ttAlignment = (() => {
   const imageryCredit=sh.aerial?fitted(5880,123,'AERIAL SOURCE: ESRI WORLD IMAGERY',29,920,'fill="#45545b" font-weight="bold"')+fitted(5880,161,'Esri, DigitalGlobe, GeoEye, i-cubed, USDA FSA, USGS,',26,920,'fill="#45545b"')+fitted(5880,197,'AEX, Getmapping, Aerogrid, IGN, IGP, swisstopo,',26,920,'fill="#45545b"')+fitted(5880,233,'and the GIS User Community.',26,920,'fill="#45545b"'):'';
   return logo+bar+afeValue+scale+title+imageryCredit;
  }
- function documentHtml(r,items,spans,k,routeName,sourceNote,pages,row,widths,tractGroups,afe){
+ function documentHtml(r,items,spans,k,routeName,sourceNote,pages,row,widths,tractGroups,afe,logos=alignmentLogoSettings()){
+  const border=alignmentLogoTemplate(logos);
   const marks=(x,y,size,opacity=1)=>txt(x,y,'PRELIMINARY',size,mid+' fill="'+red+'" fill-opacity="'+opacity+'" font-weight="900" letter-spacing="6"');
   const body=pages.map((sh,i)=>{
-   const titleBlock=drawAlignmentTitleBlock(r,sh,i,pages.length,afe);
+   const titleBlock=drawAlignmentTitleBlock(r,sh,i,pages.length,afe)+drawAlignmentLogos(logos);
    const bill=drawPipeBOM(sh,r);
    const footer=fitted(238,4528,sourceNote,42,sh.batches>1?4100:5400,'fill="#45545b"')+txt(5680,4528,sh.batches>1?'STATIONING BAND '+sh.batch+' OF '+sh.batches:'',42,'text-anchor="end"');
    return '<section><svg xmlns="http://www.w3.org/2000/svg" viewBox="-190 -100 7200 4800" role="img" aria-label="Alignment sheet '+(i+1)+'"><use href="#picktonBorder"/>'+ownershipBand(sh,tractGroups)+drawWorkspaceBand(r,sh,widths)+drawBand(r,sh)+drawPlan(r,sh,items,spans,k,row,widths)+drawPipeMaterialBands(r,sh)+bill+titleBlock+footer+marks(3010,4170,182,.36)+'</svg></section>';
   }).join('');
-  return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(state.projectName)+' · Preliminary Alignment Sheets</title><style>*{box-sizing:border-box}body{margin:0;background:#d7dce0;font-family:Arial,Helvetica,sans-serif;color:#16252c}header{background:#18252c;color:white;padding:12px 3vw;display:flex;align-items:center;gap:16px;flex-wrap:wrap}button{border:0;background:white;color:#18252c;padding:9px 16px;border-radius:4px;font:inherit;cursor:pointer}section{width:min(100%,1600px);margin:16px auto;background:white;box-shadow:0 2px 10px #0002}section svg{display:block;width:100%;height:auto}.halo{paint-order:stroke;stroke:white;stroke-width:9;stroke-linejoin:round}.ttReducedScale{display:none}.ttTabloid .ttFullScale{display:none}.ttTabloid .ttReducedScale{display:inline}.defs{position:absolute;width:0;height:0;overflow:hidden}@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{background:white}header{display:none}section{margin:0 auto;width:36in;height:24in;box-shadow:none;break-after:page}body.ttTabloid section{width:15.75in;height:10.5in}section:last-child{break-after:auto}}</style><style id="ttPrintPage">@page{size:36in 24in;margin:0}</style></head><body><header><strong>'+esc(state.projectName)+'</strong><span>'+pages.length+' alignment sheet'+(pages.length===1?'':'s')+' · Print-ready alignment sheets</span><button onclick="document.body.classList.remove(&quot;ttTabloid&quot;);document.getElementById(&quot;ttPrintPage&quot;).textContent=&quot;@page{size:36in 24in;margin:0}&quot;;window.print()">Print 24 × 36</button><button onclick="document.body.classList.add(&quot;ttTabloid&quot;);document.getElementById(&quot;ttPrintPage&quot;).textContent=&quot;@page{size:17in 11in;margin:.25in}&quot;;window.print()">Print 11 × 17</button><span>Use Actual size / 100%. Numeric scale assumes the selected print size at 100%; use the graphic scale if resized.</span></header><svg class="defs" xmlns="http://www.w3.org/2000/svg"><defs><g id="picktonBorder">'+$('ttAlignmentBorder').textContent+'</g><clipPath id="planWindow"><rect x="157" y="1377" width="5700" height="1620"/></clipPath><clipPath id="tractWindow"><rect x="445" y="5" width="5240" height="233"/></clipPath><clipPath id="workspaceWindow"><rect x="157" y="245" width="5700" height="490"/></clipPath><clipPath id="pipeBandsWindow"><rect x="435" y="3002" width="5290" height="610"/></clipPath></defs></svg>'+body+'</body></html>';
+  return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(state.projectName)+' · Preliminary Alignment Sheets</title><style>*{box-sizing:border-box}body{margin:0;background:#d7dce0;font-family:Arial,Helvetica,sans-serif;color:#16252c}header{background:#18252c;color:white;padding:12px 3vw;display:flex;align-items:center;gap:16px;flex-wrap:wrap}button{border:0;background:white;color:#18252c;padding:9px 16px;border-radius:4px;font:inherit;cursor:pointer}section{width:min(100%,1600px);margin:16px auto;background:white;box-shadow:0 2px 10px #0002}section svg{display:block;width:100%;height:auto}.halo{paint-order:stroke;stroke:white;stroke-width:9;stroke-linejoin:round}.ttReducedScale{display:none}.ttTabloid .ttFullScale{display:none}.ttTabloid .ttReducedScale{display:inline}.defs{position:absolute;width:0;height:0;overflow:hidden}@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{background:white}header{display:none}section{margin:0 auto;width:36in;height:24in;box-shadow:none;break-after:page}body.ttTabloid section{width:15.75in;height:10.5in}section:last-child{break-after:auto}}</style><style id="ttPrintPage">@page{size:36in 24in;margin:0}</style></head><body><header><strong>'+esc(state.projectName)+'</strong><span>'+pages.length+' alignment sheet'+(pages.length===1?'':'s')+' · Print-ready alignment sheets</span><button onclick="document.body.classList.remove(&quot;ttTabloid&quot;);document.getElementById(&quot;ttPrintPage&quot;).textContent=&quot;@page{size:36in 24in;margin:0}&quot;;window.print()">Print 24 × 36</button><button onclick="document.body.classList.add(&quot;ttTabloid&quot;);document.getElementById(&quot;ttPrintPage&quot;).textContent=&quot;@page{size:17in 11in;margin:.25in}&quot;;window.print()">Print 11 × 17</button><span>Use Actual size / 100%. Numeric scale assumes the selected print size at 100%; use the graphic scale if resized.</span></header><svg class="defs" xmlns="http://www.w3.org/2000/svg"><defs><g id="picktonBorder">'+border+'</g><clipPath id="planWindow"><rect x="157" y="1377" width="5700" height="1620"/></clipPath><clipPath id="tractWindow"><rect x="445" y="5" width="5240" height="233"/></clipPath><clipPath id="workspaceWindow"><rect x="157" y="245" width="5700" height="490"/></clipPath><clipPath id="pipeBandsWindow"><rect x="435" y="3002" width="5290" height="610"/></clipPath></defs></svg>'+body+'</body></html>';
  }
  function sourceMatch(a,b){
   return a&&b&&a.type===b.type&&a.index===b.index&&a.referenceIndex===b.referenceIndex&&a.featureIndex===b.featureIndex&&(a.partIndex||0)===(b.partIndex||0)&&!!a.reversed===!!b.reversed&&a.type!=='external';
@@ -7184,13 +7721,16 @@ const ttAlignment = (() => {
    const overlay=state.stationingOverlay,same=sourceMatch(source,overlay?.source);
    const project=state.projectName,crs=state.crs,identity=state.reference,eqs=structuredClone(state.stationEquations||[]);
    const options='<label for="alignOutput">Output</label><select id="alignOutput"><option value="html">Printable alignment sheets</option><option value="dxf">DXF — one drawing per sheet (ZIP)</option><option value="both">Printable sheets + DXF package</option></select><p class="note">Each CAD drawing includes one sheet layout, the template, bands, tables, and geolocated plan geometry with layers and feature attributes. Extract the entire ZIP to keep imagery and logos with the drawings.</p><label for="alignStart">Beginning station</label><input id="alignStart" value="'+formatStation(same?overlay.start:0,2)+'">'+(eqs.length?'<label><input id="alignEq" type="checkbox" style="width:auto" '+(same?'checked':'')+'> Apply project station equations ('+eqs.length+')</label>':'');
-   openModal('Preliminary alignment sheets','<p><b>'+esc(source.name||'Selected line')+'</b></p>'+options+'<label for="alignAFE">AFE number (optional)</label><input id="alignAFE" maxlength="30" placeholder="Enter project AFE number">'+pipeMaterialEditor()+'<label for="alignPermWidth">Permanent ROW total width (ft)</label><input type="number" min="0.01" step="any" id="alignPermWidth" value="50"><label for="alignTempWidth">Additional temporary ROW width (one side, ft)</label><input type="number" min="0" step="any" id="alignTempWidth" value="25"><p class="note">One ROW detail per sheet at the midpoint. Dimensions are user-defined only, not measured from the map. Permanent width is total (50 ft = 25 ft each side); temporary width is additional on one side only (50 ft permanent + 25 ft temporary = 75 ft total ROW). The detail is not to scale and does not add or alter map geometry. The workspace band uses the entered widths and follows TEMP station intervals on each rotated plan view, including side changes within a sheet. ATWS boxes stay in the plan view only; short isolated automatic reversals under 100 ft may be omitted to avoid mistaking ATWS fragments for TEMP. If no TEMP boundary is picked, visible parallel design lines near the entered outer ROW offset are checked automatically. Unmatched limits are left unhatched and flagged for review. The single bubble uses the side at the sheet midpoint when verified.</p><label><input type="checkbox" id="alignAerial" checked> Include aerial imagery in plan view</label><p class="note">'+types.map((t,i)=>t.name+': '+groups[i].length).join(' · ')+'</p><p class="note">24 × 36 in template · Larger labels for 11 × 17 reduced prints · Print buttons for both sizes · Up to 5,280 ft per sheet. The plan view includes coordinate and line bearing/distance tables (grid feet and WGS84). Dense vertex or tract sections may be shortened to fit. Tracts are numbered in route order; displayed feet and rods are the crossed length on each sheet. Visible landowner KML/KMZ takes priority for all ownership and property crossings; otherwise use visible parcel polygons. Only if neither is visible, and Search Cloudflare FlatGeobuf GIS is enabled, perform a fresh Data Hub land_parcels search for this route. Never combine KML/KMZ with GIS ownership; hidden cached parcels are excluded. Other linework remains visible-map only. OWNERSHIP FALLBACK · v4. Property-line labels within 2 feet of one another are consolidated. Road crossings between tracts use the two facing tract edges for edge-of-road stations. Point features within 1 ft of the route also appear in the band. Pipeline crossing edges within 10 ft with matching operator and parallel geometry are combined at their midpoint (different pipeline IDs stay separate).</p><div class="note" role="status" id="alignProgress"></div>',async()=>{
+   let logoEditor=null;
+   openModal('Preliminary alignment sheets','<p><b>'+esc(source.name||'Selected line')+'</b></p>'+options+'<label for="alignAFE">AFE number (optional)</label><input id="alignAFE" maxlength="30" placeholder="Enter project AFE number">'+alignmentLogoEditor()+pipeMaterialEditor()+'<label for="alignPermWidth">Permanent ROW total width (ft)</label><input type="number" min="0.01" step="any" id="alignPermWidth" value="50"><label for="alignTempWidth">Additional temporary ROW width (one side, ft)</label><input type="number" min="0" step="any" id="alignTempWidth" value="25"><p class="note">One ROW detail per sheet at the midpoint. Dimensions are user-defined only, not measured from the map. Permanent width is total (50 ft = 25 ft each side); temporary width is additional on one side only (50 ft permanent + 25 ft temporary = 75 ft total ROW). The detail is not to scale and does not add or alter map geometry. The workspace band uses the entered widths and follows TEMP station intervals on each rotated plan view, including side changes within a sheet. ATWS boxes stay in the plan view only; short isolated automatic reversals under 100 ft may be omitted to avoid mistaking ATWS fragments for TEMP. If no TEMP boundary is picked, visible parallel design lines near the entered outer ROW offset are checked automatically. Unmatched limits are left unhatched and flagged for review. The single bubble uses the side at the sheet midpoint when verified.</p><label><input type="checkbox" id="alignAerial" checked> Include aerial imagery in plan view</label><p class="note">'+types.map((t,i)=>t.name+': '+groups[i].length).join(' · ')+'</p><p class="note">24 × 36 in template · Larger labels for 11 × 17 reduced prints · Print buttons for both sizes · Up to 5,280 ft per sheet. The plan view includes coordinate and line bearing/distance tables (grid feet and WGS84), plus fixed-size caution labels for visible overhead-power and existing-pipeline crossings. Nearby same-type crossings share a label with an arrow to each crossing. Crowded sheets may be shortened automatically so caution boxes remain clear of linework. Dense vertex or tract sections may be shortened to fit. Tracts are numbered in route order; displayed feet and rods are the crossed length on each sheet. Visible landowner KML/KMZ takes priority for all ownership and property crossings; otherwise use visible parcel polygons. Only if neither is visible, and Search Cloudflare FlatGeobuf GIS is enabled, perform a fresh Data Hub land_parcels search for this route. Never combine KML/KMZ with GIS ownership; hidden cached parcels are excluded. Other linework remains visible-map only. OWNERSHIP FALLBACK · v4. Property-line labels within 2 feet of one another are consolidated. Road crossings between tracts use the two facing tract edges for edge-of-road stations. Point features within 1 ft of the route also appear in the band. Pipeline crossing edges within 10 ft with matching operator and parallel geometry are combined at their midpoint (different pipeline IDs stay separate).</p><div class="note" role="status" id="alignProgress"></div>',async()=>{
     const btn=$('modalOK'),progress=$('alignProgress');
     if(btn.disabled)return;
     const currentJob=++job;const valid=()=>allowed()&&currentJob===job&&chosen.id===window.ttEnterpriseCurrentProjectId?.()&&project===state.projectName&&crs===state.crs&&identity===state.reference&&progress.isConnected&&$('modalbg').classList.contains('show');
     let phase='project';
     try{
      if(!valid())return;
+     btn.disabled=true;logoEditor?.lock(true);
+     const logos=logoEditor?await logoEditor.ready():alignmentLogoSettings();if(!valid())return;
      const aerial=$('alignAerial').checked,output=$('alignOutput')?.value||'html';
      if(output!=='html'&&!TT_DXF_GEOGRAPHY[ttCadCrsInfo().epsg])throw Error('Set a Texas State Plane project coordinate system before creating CAD alignment sheets.');
      const afe=$('alignAFE').value.trim();
@@ -7233,22 +7773,26 @@ const ttAlignment = (() => {
      r.pipeMaterials={...materialResult,schedule:pipeSchedule};
      setPipeChangeEvents(r,materialResult.runs);
      const clStyle=alignmentCenterlineStyle(source,mapSnapshot),clColor=clStyle.color;
-     const pages=sheets(r,tractGroups),widths={nominal:{perm,temp},row,items,clColor,clStyle};
+     r.cautionTargets=alignmentCautionTargets(r,items,{source,row,snapshot:mapSnapshot});
+     const widths={nominal:{perm,temp},row,items,clColor,clStyle};
+     let pages=sheets(r,tractGroups);
+     if(r.cautionTargets.length){phase='caution labels';pages=await fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGroups,valid,message=>{if(valid())progress.textContent=message;});}
+     if(!valid())return;
      phase='aerial';if(aerial){const cache=new Map();for(let i=0;i<pages.length;i++){if(!valid())return;const sh=pages[i],key=sh.a+':'+sh.b;const label='Sheet '+(i+1)+' of '+pages.length;progress.textContent=label+' · loading aerial imagery…';if(!cache.has(key)){try{cache.set(key,await aerialFor(sh,k,valid,msg=>{if(valid())progress.textContent=label+msg;}));}catch(e){if(!valid())return;throw Error('Aerial imagery unavailable on sheet '+(i+1)+' after tile retries. '+e.message+' Your selected lines are retained. Click Generate to retry, or uncheck Include aerial imagery to export without it.');}}sh.aerial=cache.get(key);}}
      if(!valid())return;
      sourceNote+=(partial?' · PARTIAL GIS COVERAGE':'')+' · Other linework: displayed map only';
      if(!spans.length)sourceNote+=' · No intersecting ownership data';
      if(materialResult.skippedRoad)sourceNote+=' · REVIEW: '+materialResult.skippedRoad+' road-only color run(s) without mapped road crossing; default/other pipe used';
-     const html=documentHtml(r,items,spans,k,source.name||'Selected alignment',sourceNote,pages,row,widths,tractGroups,afe);
+     const html=documentHtml(r,items,spans,k,source.name||'Selected alignment',sourceNote,pages,row,widths,tractGroups,afe,logos);
      const cad=output==='html'?null:await ttAlignmentCad.buildPackage({html,pages,r,items,row,widths,k,source,valid,progress:message=>{if(valid())progress.textContent=message;}});
      if(!valid())return;
      if(output!=='dxf')download((project.replace(/[^a-z0-9_-]/gi,'_')||'TerraTrace')+'_PRELIMINARY_ALIGNMENT_SHEETS.html',new Blob([html],{type:'text/html;charset=utf-8'}));
      if(cad)download(cad.filename,cad.blob);
      closeModal();status((output==='html'?'Alignment sheets downloaded. Open the file to print or save a PDF.':output==='dxf'?'CAD alignment sheets downloaded. Extract the ZIP and open each drawing’s Sheet layout.':'Printable sheets and CAD alignment package downloaded. Extract the ZIP before opening the DXF drawings.')+(partial?' Some GIS datasets were incomplete.':'')+(materialResult.skippedRoad?' REVIEW: '+materialResult.skippedRoad+' road-only material runs lacked a mapped road crossing.':''));
     }catch(err){progress.textContent='Alignment sheets: '+err.message+'';}
-    finally{btn.disabled=false;}
+    finally{btn.disabled=false;logoEditor?.lock(false);}
    });
-   setupPipeMaterialEditor();
+   setupPipeMaterialEditor();logoEditor=setupAlignmentLogoEditor();
   }catch(err){alert('Alignment sheets: '+err.message);}
  }
  function external(f,e){

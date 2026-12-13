@@ -5601,8 +5601,8 @@ const ttAlignmentCad = (() => {
 
 
 const ttAlignment = (() => {
- const alignmentBuild = 'AUTO-ROW-LIGHT-STROKES-20261213-12';
- const alignmentBuildNote = 'Auto ROW selection · Lighter ROW lines · v12';
+ const alignmentBuild = 'MATCHED-VISIBLE-LINES-20261213-13';
+ const alignmentBuildNote = 'Matched line weights · Original colors · v13';
  window.ttAlignmentBuild = alignmentBuild;
  const MILE = 5280, EPS = 0.001;
  const allowed=()=>!!window.ttEnterpriseSessionToken?.()&&window.ttEnterpriseUser?.()?.role==='super_admin';
@@ -6595,11 +6595,11 @@ function alignmentAutoROW(chosen,snapshot=alignmentMapSnapshot()){
    const ys=[-100,100],outer=[-183,183],cl=0,tempSide=s.tempSide??1;
    const rowStyles=[0,1].map(type=>widths.row.find(o=>o.type===type&&overlaps(o.box,sh.f.box))?.lineStyle||widths.row.find(o=>o.type===type)?.lineStyle);
    for(let i=0;i<2;i++){
-    const pc=mapStroke(s.perm[i]?.color||s.perm[1-i]?.color,types[0].color);
+    const pc=alignmentVisibleColor(s.perm[i]?.color||s.perm[1-i]?.color,types[0].color);
     g+=segment([-255,ys[i]],[255,ys[i]],'class="tt-row-detail-boundary" stroke="'+esc(pc)+'" stroke-width="'+alignmentROWWeight(rowStyles[0],widths.clStyle)+'" stroke-dasharray="19 8"');
     g+=text(i===0?-49:58,'PERM '+ft(s.pw[i]),42);
    }
-   const tc=mapStroke(s.temp[tempSide]?.color||s.temp[0]?.color||s.temp[1]?.color,types[1].color);
+   const tc=alignmentVisibleColor(s.temp[tempSide]?.color||s.temp[0]?.color||s.temp[1]?.color,types[1].color);
    if(s.tw[tempSide]>.005){
     // Transparent diagonal hatch, bounded by the temporary workspace edges.
     const hy=Math.min(ys[tempSide],outer[tempSide]),hh=83,hl=-220,hr=220;
@@ -6612,7 +6612,7 @@ function alignmentAutoROW(chosen,snapshot=alignmentMapSnapshot()){
     g+=segment([-220,outer[tempSide]],[220,outer[tempSide]],'class="tt-row-detail-boundary" stroke="'+esc(tc)+'" stroke-width="'+alignmentROWWeight(rowStyles[1],widths.clStyle)+'" stroke-dasharray="16 7"');
     g+=text(tempSide===0?-136:151,'TEMP '+ft(s.tw[tempSide]),42);
    }
-   const clStyle=widths.clStyle||{color:widths.clColor||red},clColor=mapStroke(clStyle.color,widths.clColor||red);
+   const clStyle=widths.clStyle||{color:widths.clColor||red},clColor=alignmentVisibleColor(clStyle.color,widths.clColor||red);
    g+=alignmentStroke([[-270,cl],[270,cl]],clStyle,alignmentCenterlineWeight(clStyle),0,clColor)+fitted(0,10,'CL',40,120,mid+' fill="white" stroke="'+esc(clColor)+'" stroke-width="2" paint-order="stroke" font-weight="bold"');
    const top=tempSide===0&&s.tw[0]>.005?outer[0]:ys[0],bottom=tempSide===1&&s.tw[1]>.005?outer[1]:ys[1];
    g+=segment([-285,top],[-285,bottom],'stroke="'+ink+'" stroke-width="3"');for(const yy of [top,bottom])g+=segment([-295,yy],[-275,yy],'stroke="'+ink+'" stroke-width="3"');
@@ -6655,14 +6655,19 @@ function alignmentAutoROW(chosen,snapshot=alignmentMapSnapshot()){
  }
  // Keep chosen map strokes readable on reduced sheets without enlarging glyphs.
  function alignmentLineWeight(style,fallback){return style?.explicitSize?clamp(Number(style.size)*2.4,2,12):fallback;}
- // Centerlines use thinner print strokes than map display widths.
- function alignmentCenterlineWeight(style){
-  const size=Number(style?.size);return Number.isFinite(size)&&size>0?clamp(size*1.15,2.5,5):3.5;
- }
- // ROW boundaries stay visually subordinate to the selected CL on every sheet.
- function alignmentROWWeight(style,clStyle){
-  const size=Number(style?.size),requested=Number.isFinite(size)&&size>0?clamp(size*2.4,2,12):3.6;
-  return Math.min(requested,alignmentCenterlineWeight(clStyle)*.65);
+ // Selected CL and ROW share one slightly stronger print stroke on every sheet.
+ // This affects exported artwork only, never the source map's layer settings.
+ const alignmentSelectedStrokeWidth=3;
+ function alignmentCenterlineWeight(){return alignmentSelectedStrokeWidth;}
+ function alignmentROWWeight(){return alignmentSelectedStrokeWidth;}
+ // Keep the exact source RGB color; remove transparency only for print visibility.
+ function alignmentVisibleColor(value,fallback){
+  const color=mapStroke(value,fallback);
+  if(typeof color!=='string')return color;
+  if(/^#[0-9a-f]{8}$/i.test(color))return parseInt(color.slice(7),16)===0?color:color.slice(0,7);
+  if(/^#[0-9a-f]{4}$/i.test(color))return parseInt(color.slice(4),16)===0?color:color.slice(0,4);
+  const rgba=color.match(/^rgba\(\s*([0-9.]+%?)\s*,\s*([0-9.]+%?)\s*,\s*([0-9.]+%?)\s*,\s*[0-9.]+%?\s*\)$/i);
+  return rgba&&Number.parseFloat(color.slice(color.lastIndexOf(',')+1))>0?'rgb('+rgba.slice(1,4).join(',')+')':color;
  }
  function alignmentDash(style){
   const scale=Number(style?.printScale)||4.6;
@@ -6673,15 +6678,15 @@ function alignmentAutoROW(chosen,snapshot=alignmentMapSnapshot()){
   const dash=alignmentDash(style);return dash.some(n=>n>0)?' stroke-dasharray="'+dash.join(' ')+'" stroke-dashoffset="'+((Number(style?.dashOffset)||0)+distance)+'"':'';
  }
  function alignmentStroke(points,style={},weight=3.5,distance=0,color,bounds){
-  const stroke=mapStroke(color||style.color,red),scale=Number(style.printScale)||4.6;
-  let svg=TTSurveyLineTypes.svg(points,{type:style.type||'solid',color:stroke,strokeWidth:weight,scale,bounds,halo:false,opacity:style.opacity??1});
+  const stroke=alignmentVisibleColor(color||style.color,red),scale=Number(style.printScale)||4.6;
+  let svg=TTSurveyLineTypes.svg(points,{type:style.type||'solid',color:stroke,strokeWidth:weight,scale,bounds,halo:false,opacity:Number(style.opacity)===0?0:1});
   // The first path is the base stroke; decorative glyphs retain their own paths.
   // Apply the real map dash even when no Layer Manager override exists.
   svg=svg.replace(/<path\b[^>]*\/>/,tag=>tag.replace(/\s+stroke-dash(?:array|offset)="[^"]*"/g,'').replace(/\/>$/,alignmentDashAttributes(style,distance)+'/>' ));
   return svg;
  }
  function drawAlignmentCenterline(r,sh,widths){
-  const style=widths.clStyle||{color:widths.clColor||red},color=mapStroke(style.color,widths.clColor||red),weight=alignmentCenterlineWeight(style);
+  const style=widths.clStyle||{color:widths.clColor||red},color=alignmentVisibleColor(style.color,widths.clColor||red),weight=alignmentCenterlineWeight(style);
   return '<g class="tt-alignment-centerline" data-line-type="'+esc(style.type||'solid')+'" data-centerline-color="'+esc(color)+'" data-stroke-width="'+weight+'" data-dash-array="'+alignmentDash(style).join(' ')+'">'+alignmentStroke(sh.f.pts.map(sh.f.map),style,weight,sh.a,color)+'</g>';
  }
  // Emphasize accepted pipe-material intervals on the selected CL only.
@@ -7312,11 +7317,11 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
    }
    plan.push('</g>');
   }
-  // Selected PERM, TEMP and ATWS boundaries use their actual map strokes.
+  // Selected PERM, TEMP and ATWS retain map colors/patterns at the shared print weight.
   // Render one colored stroke only: no white casing or forced ROW dash pattern.
   for(const [rowIndex,o] of row.entries()){
    if(!overlaps(o.box,f.box))continue;
-   const style=o.lineStyle||{},color=mapStroke(style.color,mapStroke(o.color,types[o.type].color));
+   const style=o.lineStyle||{},color=alignmentVisibleColor(style.color,mapStroke(o.color,types[o.type].color));
    const weight=alignmentROWWeight(style,widths.clStyle);
    plan.push('<g class="tt-plan-row" data-alignment-row-index="'+rowIndex+'" data-line-type="'+esc(style.type||'solid')+'" data-row-color="'+esc(color)+'" data-stroke-width="'+weight+'" data-dash-array="'+alignmentDash(style).join(' ')+'">');
    for(const pts of o.paths){
@@ -7454,7 +7459,7 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
   const {perm,temp}=widths.nominal;
   const left=450,right=5680,c=(left+right)/2,cy=490,upper=414,lower=566;
   const runs=workspaceTempRuns(r,sh,widths),xAt=d=>left+(right-left)*(d-sh.a)/(sh.b-sh.a);
-  const [pc,tc]=[0,1].map(type=>mapStroke(widths.row.find(o=>o.type===type&&overlaps(o.box,sh.f.box))?.color||widths.row.find(o=>o.type===type)?.color,types[type].color)),cc=mapStroke(widths.clColor,red),ink='#9d075c';
+  const [pc,tc]=[0,1].map(type=>alignmentVisibleColor(widths.row.find(o=>o.type===type&&overlaps(o.box,sh.f.box))?.color||widths.row.find(o=>o.type===type)?.color,types[type].color)),cc=alignmentVisibleColor(widths.clColor,red),ink='#9d075c';
   const ft=n=>Number(n.toFixed(2)).toString()+'′';
   const parts=[];
   const line=(x1,y1,x2,y2,color,sw=7,dash='')=>{const rgb=pipeRGB(color),light=rgb&&(.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]>190),pattern=dash?' stroke-dasharray="'+dash+'"':'';return (light?segment([x1,y1],[x2,y2],'stroke="#555" stroke-width="'+(sw+3)+'"'+pattern):'')+segment([x1,y1],[x2,y2],'stroke="'+esc(color)+'" stroke-width="'+sw+'"'+pattern);};
@@ -7462,7 +7467,7 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
   const rowLine=(x1,y1,x2,y2,color,style,dash='')=>segment([x1,y1],[x2,y2],'class="tt-workspace-row" stroke="'+esc(color)+'" stroke-width="'+alignmentROWWeight(style,widths.clStyle)+'"'+(dash?' stroke-dasharray="'+dash+'"':''));
   const limits=side=>side===0?[314,upper]:[lower,666];
   for(const run of runs){
-   const x0=xAt(run.a),x1=xAt(run.b),[lo,hi]=limits(run.side),height=hi-lo,outer=run.side===0?lo:hi,inner=run.side===0?hi:lo,runColor=mapStroke(run.color,tc);
+   const x0=xAt(run.a),x1=xAt(run.b),[lo,hi]=limits(run.side),height=hi-lo,outer=run.side===0?lo:hi,inner=run.side===0?hi:lo,runColor=alignmentVisibleColor(run.color,tc);
    let hatch='';
    for(let x=x0-height;x<x1;x+=15){const a=Math.max(0,x0-x),b=Math.min(height,x1-x);if(b>a)hatch+='M'+(x+a)+' '+(lo+a)+'L'+(x+b)+' '+(lo+b)+' ';}
    parts.push('<path d="'+hatch+'" fill="none" stroke="#59636a" stroke-width="2.8"/>',rowLine(x0,outer,x1,outer,runColor,rowStyles[1],'35 13'),rowLine(x0,inner,x0,outer,runColor,rowStyles[1],'15 8'),rowLine(x1,inner,x1,outer,runColor,rowStyles[1],'15 8'));

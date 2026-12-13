@@ -472,7 +472,7 @@ body:has(#drawer.open) .leaflet-bottom.leaflet-left .tt-location-control{margin-
 <select id="ttDxfTargetCRS"><option value="">Choose a Texas State Plane zone</option><option value="2275">TX83-NF · Texas North · EPSG:2275</option><option value="2276">TX83-NCF · Texas North Central · EPSG:2276</option><option value="2277">TX83-CF · Texas Central · EPSG:2277</option><option value="2278">TX83-SCF · Texas South Central · EPSG:2278</option><option value="2279">TX83-SF · Texas South · EPSG:2279</option></select>
 <p id="ttDxfExportInfo" class="tt-dxf-hint" aria-live="polite"></p><p id="ttDxfCoordinatePreview" class="tt-dxf-hint" aria-live="polite" style="font-family:ui-monospace,Consolas,monospace;overflow-wrap:anywhere"></p>
 <p class="tt-dxf-hint">In Civil 3D, check Drawing Settings → Units and Zone for the selected code.</p>
-<p class="tt-dxf-hint"><b>GIS ATTRIBUTES IN CIVIL 3D:</b> TerraTrace includes the original parcel, pipeline and other imported GIS fields with each DXF entity. Install the companion <b>TerraTrace Civil 3D Property Sets</b> add-on once on your PC, then select a line and press <b>Ctrl+1 → Extended Data</b>. It creates native property fields automatically when the DXF opens. <a id="ttDxfAttributeReader" href="#" style="color:#7ed6ef">Download the fallback TTGISINFO.lsp reader</a>.</p>
+<p class="tt-dxf-hint"><b>FEATURE ATTRIBUTES:</b> Select a landowner boundary, line or point block in CAD and open <b>Properties</b> or <b>Edit Attributes</b>. Original fields are included as editable block attributes. Full source data, notes and linked document details also stay attached to each feature. Long values use numbered attribute parts. <a id="ttDxfAttributeReader" href="#" style="color:#7ed6ef">Download TTGISINFO.lsp to read the complete source record</a>.</p>
 <div class="tt-dxf-actions"><button type="button" class="btn" id="ttDxfExportCancel">Cancel</button><button type="button" class="btn primary" id="ttDxfExportConfirm">Export All Layers DXF</button></div>
 </div></div><input type="file" id="fileGISLibrary" multiple accept=".kml,.kmz,.geojson,.json,.zip" multiple hidden><input type="file" id="fileCL" accept=".csv,text/csv" hidden><input type="file" id="fileGIS" accept=".geojson,.json,.kml,.kmz,application/vnd.google-earth.kmz" hidden><input type="file" id="fileProject" accept=".json" hidden><input type="file" id="fileBackup" accept=".zip" hidden><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script id="ttBundledSpatialEngine" data-library="turf" data-version="6.5.0">
 /*
@@ -3874,7 +3874,7 @@ function ttDownloadCivilCRSHelper(){
   status(`Civil 3D ${crs.code} helper downloaded. APPLOAD then TTSETCRS after opening the DXF.`);
  }catch(e){alert('CRS helper: '+e.message)}
 }
-const TT_DXF_ATTRIBUTE_READER = "; TerraTrace GIS: inspect a feature's attributes in the current drawing.\n(defun c:TTGISINFO (/ pick entity entry data ext record tags code item)\n  (setq pick (entsel \"\\nSelect an exported TerraTrace GIS feature: \"))\n  (if pick\n    (progn\n      (setq entity (entget (car pick) '(\"TERRATRACE_GIS\"))\n            entry  (cadr (assoc -3 entity))\n            data   (cdr entry))\n      (cond\n        ((null data)\n          (princ \"\\nThis object has no TerraTrace GIS attributes.\"))\n        ((equal (cdr (assoc 1070 data)) 2)\n          (setq ext (cdr (assoc 360 entity)))\n          (if (and ext (setq record (dictsearch ext \"TERRATRACE_GIS\")))\n            (setq tags record code 1)\n            (princ \"\\nThe full GIS attribute record could not be found on this object.\")))\n        (T (setq tags data code 1000)))\n      (if tags\n        (progn\n          (textscr)\n          (princ \"\\nTerraTrace GIS attributes\\n\")\n          (foreach item tags\n            (if (= (car item) code)\n              (progn (princ (cdr item)) (princ \"\\n\"))))))))\n  (princ))\n(princ \"\\nType TTGISINFO and select a TerraTrace GIS object to read its attributes.\")\n(princ)\n";
+const TT_DXF_ATTRIBUTE_READER = "; TerraTrace: inspect complete source metadata on an exported feature or its native child geometry.\n(defun c:TTGISINFO (/ pick entity entry data mode ext record item tags code)\n  (setq pick (entsel \"\\nSelect an exported TerraTrace feature: \"))\n  (if pick\n    (progn\n      (setq entity (entget (car pick) '(\"TERRATRACE_GIS\"))\n            entry (cadr (assoc -3 entity)) data (cdr entry)\n            mode (cdr (assoc 1070 data)))\n      (cond\n        ((null data) (princ \"\\nThis object has no TerraTrace source record.\"))\n        ((or (= mode 2) (= mode 3))\n          (setq ext (cdr (assoc 360 entity)))\n          (if (and ext (setq record (dictsearch ext \"TERRATRACE_GIS\")))\n            (setq tags record code 1)\n            (princ \"\\nThe complete source record was not found.\")))\n        (T (setq tags data code 1000)))\n      (if tags\n        (progn\n          (textscr) (princ \"\\nTerraTrace complete source record (JSON):\\n\")\n          (foreach item tags\n            (if (= (car item) code)\n              (progn (princ (cdr item)) (if (/= mode 3) (princ \"\\n\")))))\n          (princ \"\\n\")))))\n  (princ))\n(princ \"\\nType TTGISINFO to inspect the complete TerraTrace source record. Block attributes are also available in Properties.\")\n(princ)\n";
 function openDxfExportDialog(){
  try{
   const info=ttCadCrsInfo();
@@ -3939,35 +3939,56 @@ const TT_DXF_GEOGRAPHY = {
  "2278": {"latitude":29.225,"longitude":-99.38,"northAngle":0.0032492235752153553,"record":"  0\nGEODATA\n  5\n31\n102\n{ACAD_REACTORS\n330\n30\n102\n}\n330\n30\n100\nAcDbGeoData\n 90\n        3\n330\n17\n 70\n     2\n 10\n1847301.86795636\n 20\n13629544.6604811\n 30\n0.0\n 11\n-99.38\n 21\n29.225\n 31\n0.0\n 40\n0.3048006096012192\n 91\n21\n 41\n0.3048006096012192\n 92\n21\n210\n0.0\n220\n0.0\n230\n1.0\n 12\n0.00324921785796372\n 22\n0.999994721277723\n 95\n        3\n141\n1.0\n294\n     0\n142\n0.0\n143\n0.0\n303\n<?xml version=\"1.0\" encoding=\"UTF-16\" standalone=\"no\" ?>^J<Dictionary xmlns=\"http://www.osgeo.org/mapguide/coordinatesystem\" version=\"1.0\">^J^J  <ProjectedCoordinateSystem id=\"TX83-SCF\">^J    <Name>TX83-SCF</Name>^J    <Description>NAD83 Texas State Plane\n303\ns, South Central Zone, US Foot</Description>^J    <Authority>Calculated from TX83-SC by Mentor Software</Authority>^J    <AdditionalInformation>^J      <ParameterItem type=\"CsMap\">^J        <Key>CSQuadrantSimplified</Key>^J        <IntegerValue>1</Integer\n303\nValue>^J      </ParameterItem>^J    </AdditionalInformation>^J    <DomainOfValidity>^J      <Extent>^J        <GeographicElement>^J          <GeographicBoundingBox>^J            <WestBoundLongitude>-105</WestBoundLongitude>^J            <EastBoundLongitude>-\n303\n93.76</EastBoundLongitude>^J            <SouthBoundLatitude>27.78</SouthBoundLatitude>^J            <NorthBoundLatitude>30.67</NorthBoundLatitude>^J          </GeographicBoundingBox>^J        </GeographicElement>^J      </Extent>^J    </DomainOfValidity>^J \n303\n   <DatumId>NAD83</DatumId>^J    <Axis uom=\"FOOT\">^J      <CoordinateSystemAxis>^J        <AxisOrder>1</AxisOrder>^J        <AxisName>Easting</AxisName>^J        <AxisAbbreviation>E</AxisAbbreviation>^J        <AxisDirection>east</AxisDirection>^J      </Co\n303\nordinateSystemAxis>^J      <CoordinateSystemAxis>^J        <AxisOrder>2</AxisOrder>^J        <AxisName>Northing</AxisName>^J        <AxisAbbreviation>N</AxisAbbreviation>^J        <AxisDirection>north</AxisDirection>^J      </CoordinateSystemAxis>^J    </Ax\n303\nis>^J    <Conversion>^J      <Projection>^J        <OperationMethodId>Lambert Conic Conformal (2SP)</OperationMethodId>^J        <ParameterValue>^J          <OperationParameterId>Latitude of 1st standard parallel</OperationParameterId>^J          <Value uo\n303\nm=\"degree\">30.2833333333333</Value>^J        </ParameterValue>^J        <ParameterValue>^J          <OperationParameterId>Latitude of 2nd standard parallel</OperationParameterId>^J          <Value uom=\"degree\">28.3833333333333</Value>^J        </Parameter\n303\nValue>^J        <ParameterValue>^J          <OperationParameterId>Longitude of false origin</OperationParameterId>^J          <Value uom=\"degree\">-99</Value>^J        </ParameterValue>^J        <ParameterValue>^J          <OperationParameterId>Latitude of \n303\nfalse origin</OperationParameterId>^J          <Value uom=\"degree\">27.8333333333333</Value>^J        </ParameterValue>^J        <ParameterValue>^J          <OperationParameterId>False easting</OperationParameterId>^J          <Value uom=\"FOOT\">1968500</Va\n303\nlue>^J        </ParameterValue>^J        <ParameterValue>^J          <OperationParameterId>False northing</OperationParameterId>^J          <Value uom=\"FOOT\">13123333.333</Value>^J        </ParameterValue>^J      </Projection>^J    </Conversion>^J  </Project\n303\nedCoordinateSystem>^J^J  <Alias id=\"2278\" type=\"CoordinateSystem\">^J    <ObjectId>TX83-SCF</ObjectId>^J    <Namespace>EPSG Code</Namespace>^J  </Alias>^J^J  <GeodeticDatum id=\"NAD83\">^J    <Name>NAD83</Name>^J    <Description>NAD 1983, Alaska, Canada,Continen\n303\ntal US,Mexico,Central America</Description>^J    <Authority>US Defense Mapping Agency, TR-8350.2-B, August 1993</Authority>^J    <PrimeMeridianId>Greenwich</PrimeMeridianId>^J    <EllipsoidId>GRS1980</EllipsoidId>^J  </GeodeticDatum>^J^J  <Alias id=\"6269\" \n303\ntype=\"Datum\">^J    <ObjectId>NAD83</ObjectId>^J    <Namespace>EPSG Code</Namespace>^J  </Alias>^J^J  <Ellipsoid id=\"GRS1980\">^J    <Name>GRS1980</Name>^J    <Description>Geodetic Reference System of 1980</Description>^J    <Authority>Stem, L.E., Jan 1989, St\n303\nate Plane Coordinate System of 1983</Authority>^J    <SemiMajorAxis uom=\"meter\">6378137</SemiMajorAxis>^J    <SecondDefiningParameter>^J      <SemiMinorAxis uom=\"meter\">6356752.31414035</SemiMinorAxis>^J    </SecondDefiningParameter>^J  </Ellipsoid>^J^J  <A\n303\nlias id=\"7019\" type=\"Ellipsoid\">^J    <ObjectId>GRS1980</ObjectId>^J    <Namespace>EPSG Code</Namespace>^J  </Alias>^J^J  <Transformation id=\"NAD83_to_WGS84\">^J    <Name>NAD83_to_WGS84</Name>^J    <Description>NAD 1983, Alaska, Canada,Continental US,Mexico,\n303\nCentral America</Description>^J    <Authority>US Defense Mapping Agency, TR-8350.2-B, August 1993</Authority>^J    <DomainOfValidity>^J      <Extent>^J        <GeographicElement>^J          <GeographicBoundingBox>^J            <WestBoundLongitude>-189.5387\n303\n5</WestBoundLongitude>^J            <EastBoundLongitude>-180</EastBoundLongitude>^J            <SouthBoundLatitude>16.335</SouthBoundLatitude>^J            <NorthBoundLatitude>90</NorthBoundLatitude>^J          </GeographicBoundingBox>^J        </Geograph\n303\nicElement>^J      </Extent>^J    </DomainOfValidity>^J    <OperationVersion>1</OperationVersion>^J    <CoordinateOperationAccuracy>^J      <Accuracy uom=\"meter\">4</Accuracy>^J    </CoordinateOperationAccuracy>^J    <SourceDatumId>NAD83</SourceDatumId>^J    <\n303\nTargetDatumId>WGS84</TargetDatumId>^J    <IsReversible>true</IsReversible>^J    <OperationMethod>^J      <OperationMethodId>Null transformation (no coordinate change)</OperationMethodId>^J    </OperationMethod>^J  </Transformation>^J^J  <Alias id=\"1188\" typ\n303\ne=\"Transformation\">^J    <ObjectId>NAD83_to_WGS84</ObjectId>^J    <Namespace>EPSG Code</Namespace>^J  </Alias>^J^J  <TransformationPath id=\"NAD83-WGS84\">^J    <Name>NAD83-WGS84</Name>^J    <Description>TRIAL</Description>^J    <SourceDatumId>NAD83</SourceDat\n303\numId>^J    <TargetDatumId>WGS84</TargetDatumId>^J    <TransformationOperationGroup>^J      <TransformationOperation>^J        <TransformationId>NAD83_to_WGS84</TransformationId>^J        <Direction>forward</Direction>^J      </TransformationOperation>^J    \n301\n</TransformationOperationGroup>^J  </TransformationPath>^J^J</Dictionary>^J\n302\n\n305\n\n306\n\n307\n\n 93\n        9\n 13\n28737.7670312747\n 23\n13103942.5422559\n 14\n-104.992119991265\n 24\n27.6433335937293\n 13\n3662735.39258123\n 23\n13103942.5422559\n 14\n-93.7652512108272\n 24\n27.6757269597761\n 13\n3662735.39258123\n 23\n14203231.98439\n 14\n-93.6087859218837\n 24\n30.6956451747294\n 13\n28737.7670312747\n 23\n14203231.98439\n 14\n-105.171145291899\n 24\n30.6622946751733\n 13\n1845736.57980625\n 23\n13653587.2633229\n 14\n-99.3851559657816\n 24\n29.2911096440229\n 13\n937237.173418764\n 23\n13653587.2633229\n 14\n-102.234653920148\n 24\n29.2524401295298\n 13\n2754235.98619374\n 23\n13653587.2633229\n 14\n-96.5352007330797\n 24\n29.2688927692298\n 13\n392137.529586271\n 23\n13653587.2633229\n 14\n-103.942726987158\n 24\n29.2000367749509\n 13\n3299335.63002624\n 23\n13653587.2633229\n 14\n-94.8264153949237\n 24\n29.2263489678021\n 96\n        0\n"},
  "2279": {"latitude":27.02,"longitude":-98.525,"northAngle":0.00019809785817795944,"record":"  0\nGEODATA\n  5\n31\n102\n{ACAD_REACTORS\n330\n30\n102\n}\n330\n30\n100\nAcDbGeoData\n 90\n        3\n330\n17\n 70\n     2\n 10\n976111.327853943\n 20\n16896088.2634511\n 30\n0.0\n 11\n-98.525\n 21\n27.02\n 31\n0.0\n 40\n0.3048006096012192\n 91\n21\n 41\n0.3048006096012192\n 92\n21\n210\n0.0\n220\n0.0\n230\n1.0\n 12\n0.000198097856882308\n 22\n0.999999980378619\n 95\n        3\n141\n1.0\n294\n     0\n142\n0.0\n143\n0.0\n303\n<?xml version=\"1.0\" encoding=\"UTF-16\" standalone=\"no\" ?>^J<Dictionary xmlns=\"http://www.osgeo.org/mapguide/coordinatesystem\" version=\"1.0\">^J^J  <ProjectedCoordinateSystem id=\"TX83-SF\">^J    <Name>TX83-SF</Name>^J    <Description>NAD83 Texas State Planes,\n303\n South Zone, US Foot</Description>^J    <Authority>Calculated from TX83-S by Mentor Software</Authority>^J    <AdditionalInformation>^J      <ParameterItem type=\"CsMap\">^J        <Key>CSQuadrantSimplified</Key>^J        <IntegerValue>1</IntegerValue>^J    \n303\n  </ParameterItem>^J    </AdditionalInformation>^J    <DomainOfValidity>^J      <Extent>^J        <GeographicElement>^J          <GeographicBoundingBox>^J            <WestBoundLongitude>-100.2</WestBoundLongitude>^J            <EastBoundLongitude>-96.85</Ea\n303\nstBoundLongitude>^J            <SouthBoundLatitude>25.83</SouthBoundLatitude>^J            <NorthBoundLatitude>28.21</NorthBoundLatitude>^J          </GeographicBoundingBox>^J        </GeographicElement>^J      </Extent>^J    </DomainOfValidity>^J    <Datum\n303\nId>NAD83</DatumId>^J    <Axis uom=\"FOOT\">^J      <CoordinateSystemAxis>^J        <AxisOrder>1</AxisOrder>^J        <AxisName>Easting</AxisName>^J        <AxisAbbreviation>E</AxisAbbreviation>^J        <AxisDirection>east</AxisDirection>^J      </CoordinateS\n303\nystemAxis>^J      <CoordinateSystemAxis>^J        <AxisOrder>2</AxisOrder>^J        <AxisName>Northing</AxisName>^J        <AxisAbbreviation>N</AxisAbbreviation>^J        <AxisDirection>north</AxisDirection>^J      </CoordinateSystemAxis>^J    </Axis>^J    <\n303\nConversion>^J      <Projection>^J        <OperationMethodId>Lambert Conic Conformal (2SP)</OperationMethodId>^J        <ParameterValue>^J          <OperationParameterId>Latitude of 1st standard parallel</OperationParameterId>^J          <Value uom=\"degree\n303\n\">27.8333333333333</Value>^J        </ParameterValue>^J        <ParameterValue>^J          <OperationParameterId>Latitude of 2nd standard parallel</OperationParameterId>^J          <Value uom=\"degree\">26.1666666666667</Value>^J        </ParameterValue>^J  \n303\n      <ParameterValue>^J          <OperationParameterId>Longitude of false origin</OperationParameterId>^J          <Value uom=\"degree\">-98.5</Value>^J        </ParameterValue>^J        <ParameterValue>^J          <OperationParameterId>Latitude of false o\n303\nrigin</OperationParameterId>^J          <Value uom=\"degree\">25.6666666666667</Value>^J        </ParameterValue>^J        <ParameterValue>^J          <OperationParameterId>False easting</OperationParameterId>^J          <Value uom=\"FOOT\">984250</Value>^J   \n303\n     </ParameterValue>^J        <ParameterValue>^J          <OperationParameterId>False northing</OperationParameterId>^J          <Value uom=\"FOOT\">16404166.667</Value>^J        </ParameterValue>^J      </Projection>^J    </Conversion>^J  </ProjectedCoordi\n303\nnateSystem>^J^J  <Alias id=\"2279\" type=\"CoordinateSystem\">^J    <ObjectId>TX83-SF</ObjectId>^J    <Namespace>EPSG Code</Namespace>^J  </Alias>^J^J  <GeodeticDatum id=\"NAD83\">^J    <Name>NAD83</Name>^J    <Description>NAD 1983, Alaska, Canada,Continental US,Me\n303\nxico,Central America</Description>^J    <Authority>US Defense Mapping Agency, TR-8350.2-B, August 1993</Authority>^J    <PrimeMeridianId>Greenwich</PrimeMeridianId>^J    <EllipsoidId>GRS1980</EllipsoidId>^J  </GeodeticDatum>^J^J  <Alias id=\"6269\" type=\"Dat\n303\num\">^J    <ObjectId>NAD83</ObjectId>^J    <Namespace>EPSG Code</Namespace>^J  </Alias>^J^J  <Ellipsoid id=\"GRS1980\">^J    <Name>GRS1980</Name>^J    <Description>Geodetic Reference System of 1980</Description>^J    <Authority>Stem, L.E., Jan 1989, State Plane\n303\n Coordinate System of 1983</Authority>^J    <SemiMajorAxis uom=\"meter\">6378137</SemiMajorAxis>^J    <SecondDefiningParameter>^J      <SemiMinorAxis uom=\"meter\">6356752.31414035</SemiMinorAxis>^J    </SecondDefiningParameter>^J  </Ellipsoid>^J^J  <Alias id=\"\n303\n7019\" type=\"Ellipsoid\">^J    <ObjectId>GRS1980</ObjectId>^J    <Namespace>EPSG Code</Namespace>^J  </Alias>^J^J  <Transformation id=\"NAD83_to_WGS84\">^J    <Name>NAD83_to_WGS84</Name>^J    <Description>NAD 1983, Alaska, Canada,Continental US,Mexico,Central A\n303\nmerica</Description>^J    <Authority>US Defense Mapping Agency, TR-8350.2-B, August 1993</Authority>^J    <DomainOfValidity>^J      <Extent>^J        <GeographicElement>^J          <GeographicBoundingBox>^J            <WestBoundLongitude>-189.53875</WestBo\n303\nundLongitude>^J            <EastBoundLongitude>-180</EastBoundLongitude>^J            <SouthBoundLatitude>16.335</SouthBoundLatitude>^J            <NorthBoundLatitude>90</NorthBoundLatitude>^J          </GeographicBoundingBox>^J        </GeographicElement\n303\n>^J      </Extent>^J    </DomainOfValidity>^J    <OperationVersion>1</OperationVersion>^J    <CoordinateOperationAccuracy>^J      <Accuracy uom=\"meter\">4</Accuracy>^J    </CoordinateOperationAccuracy>^J    <SourceDatumId>NAD83</SourceDatumId>^J    <TargetDat\n303\numId>WGS84</TargetDatumId>^J    <IsReversible>true</IsReversible>^J    <OperationMethod>^J      <OperationMethodId>Null transformation (no coordinate change)</OperationMethodId>^J    </OperationMethod>^J  </Transformation>^J^J  <Alias id=\"1188\" type=\"Transf\n303\normation\">^J    <ObjectId>NAD83_to_WGS84</ObjectId>^J    <Namespace>EPSG Code</Namespace>^J  </Alias>^J^J  <TransformationPath id=\"NAD83-WGS84\">^J    <Name>NAD83-WGS84</Name>^J    <Description>TRIAL</Description>^J    <SourceDatumId>NAD83</SourceDatumId>^J   \n303\n <TargetDatumId>WGS84</TargetDatumId>^J    <TransformationOperationGroup>^J      <TransformationOperation>^J        <TransformationId>NAD83_to_WGS84</TransformationId>^J        <Direction>forward</Direction>^J      </TransformationOperation>^J    </Transfo\n301\nrmationOperationGroup>^J  </TransformationPath>^J^J</Dictionary>^J\n302\n\n305\n\n306\n\n307\n\n 93\n        9\n 13\n425010.511289334\n 23\n16463541.1593599\n 14\n-100.199845814587\n 24\n25.8196409871327\n 13\n1527042.21989455\n 23\n16463541.1593599\n 14\n-96.8501409762652\n 24\n25.8202414491188\n 13\n1527042.21989455\n 23\n17332399.0349875\n 14\n-96.814878924804\n 24\n28.2101767799504\n 13\n425010.511289334\n 23\n17332399.0349875\n 14\n-100.236175959182\n 24\n28.2095637004598\n 13\n976026.365591941\n 23\n16897970.0971737\n 14\n-98.5252621402925\n 24\n27.0251770680706\n 13\n700518.438440637\n 23\n16897970.0971737\n 14\n-99.3715796804432\n 24\n27.02248387359\n 13\n1251534.29274324\n 23\n16897970.0971737\n 14\n-97.6789423279707\n 24\n27.0227873121573\n 13\n535213.682149855\n 23\n16897970.0971737\n 14\n-99.8793374488833\n 24\n27.0184282612796\n 13\n1416839.04903403\n 23\n16897970.0971737\n 14\n-97.1711810153518\n 24\n27.0189137462425\n 96\n        0\n"}
 };
-// Keep the source feature ID and its typed property values together on each CAD object.
-// Small records are readable with XDLIST. A larger record is owned by the entity's
-// extension dictionary, so its complete contents travel with that entity.
-function ttDxfFeatureData(feature,source){
- const payload={source,id:feature.id,properties:feature.properties??null};
- if(Object.hasOwn(feature,'description'))payload.description=feature.description;
- if(Object.hasOwn(feature,'attributes'))payload.attributes=feature.attributes;
- // GeoJSON numbers stay numeric. A 64-bit integer supplied as BigInt keeps every digit.
- const json=JSON.stringify(payload,(_,v)=>typeof v==='bigint'?v.toString():v,2)
+// Lossless feature metadata plus ordinary AutoCAD block attributes.
+// Source fields retain their original names/types in a versioned XRECORD. ATTRIB
+// tags are a CAD-safe view of those fields; the attributeMap records each mapping.
+function ttDxfJson(value){
+ return JSON.stringify(value,(_,v)=>typeof v==='bigint'?v.toString():v)
   .replace(/\\\\/g,'\\u005c')
-  .replace(/[\^\u007f-\u009f\u2028\u2029]/g,ch=>'\\u'+ch.charCodeAt(0).toString(16).padStart(4,'0'));
- const parts=[];
- let storageBytes=64; // APPID, storage indicator and record overhead
- for(const line of json.split('\n')){
-  let part='',bytes=0;
-  for(const ch of line){
-   // Bound both UTF-8 and UTF-16 sizes without splitting surrogate pairs.
-   const weight=ch.length===2?4:ch.charCodeAt(0)>0x7ff?3:2;
-   if(bytes+weight>240){
-    parts.push(part);storageBytes+=bytes+8;part='';bytes=0;
-   }
-   part+=ch;bytes+=weight;
-  }
-  parts.push(part);storageBytes+=bytes+8;
- }
- return {parts,large:storageBytes>15000};
+  .replace(/[\^\u007f-\uffff]/g,ch=>'\\u'+ch.charCodeAt(0).toString(16).padStart(4,'0'));
 }
+function ttDxfTextParts(value,max=240){
+ const source=String(value??'').replace(/\r\n?/g,'\n');
+ const parts=[];let part='';
+ // DXF escapes keep backslashes/carets and non-ASCII text literal, with no
+ // newline/control-code injection. Never split a Unicode escape or a surrogate pair.
+ for(const ch of source){
+  let text='';
+  if(ch==='\n')text='\\U+005Cn';else if(ch==='\t')text='\\U+005Ct';
+  else for(let i=0;i<ch.length;i++){const n=ch.charCodeAt(i);text+=(n<32||n>126||ch[i]==='\\'||ch[i]==='^')?'\\U+'+n.toString(16).toUpperCase().padStart(4,'0'):ch[i];}
+  if(part.length+text.length>max&&part){parts.push(part);part='';}
+  part+=text;
+ }
+ parts.push(part);return parts;
+}
+function ttDxfFeatureData(feature,source,extra={}){
+ const properties=feature.properties??null,featureMetadata={};
+ for(const [key,value] of Object.entries(feature))if(!['type','id','properties','geometry'].includes(key))Object.defineProperty(featureMetadata,key,{value,enumerable:true});
+ const payload={schema:'TerraTraceFeature',version:3,source:String(source??''),id:feature.id??null,
+  geometryType:feature.geometry?.type||extra.geometryType||null,sourceGeometry:feature.geometry??null,properties,featureMetadata,terraTrace:extra,attributeMap:[]};
+ const fields=[['TT_SOURCE','/source',payload.source],['TT_FEATURE_ID','/id',payload.id],['TT_GEOMETRY','/geometryType',payload.geometryType]];
+ const pointer=s=>String(s).replace(/~/g,'~0').replace(/\//g,'~1');
+ if(properties&&typeof properties==='object'&&!Array.isArray(properties))for(const [key,value] of Object.entries(properties))fields.push([key,'/properties/'+pointer(key),value]);
+ else fields.push(['PROPERTIES','/properties',properties]);
+ for(const [key,value] of Object.entries(featureMetadata))fields.push(['FEATURE_'+key,'/featureMetadata/'+pointer(key),value]);
+ for(const [key,value] of Object.entries(extra))fields.push(['TT_'+key,'/terraTrace/'+pointer(key),value]);
+ const used=new Set(),attributes=[];
+ for(const [name,path,value] of fields){
+  let base=String(name).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9_$-]+/g,'_').replace(/^_+|_+$/g,'').slice(0,90)||'FIELD';
+  const display=typeof value==='string'?value:value===undefined?'undefined':JSON.stringify(value,(_,v)=>typeof v==='bigint'?v.toString():v);
+  const chunks=ttDxfTextParts(display),total=chunks.length;
+  for(let i=0;i<total;i++){
+   const wanted=base+(total>1?'_PART_'+String(i+1).padStart(4,'0'):'');let tag=wanted,n=2;
+   while(used.has(tag))tag=wanted+'_'+n++;used.add(tag);
+   const map={tag,path,part:i+1,total};payload.attributeMap.push(map);attributes.push({...map,value:chunks[i]});
+  }
+ }
+ const json=ttDxfJson(payload),parts=[];
+ for(let i=0;i<json.length;i+=240)parts.push(json.slice(i,i+240));
+ return {version:3,payload,parts,attributes,large:true};
+}
+
 function ttDxfExportGroups(){
- // Reference imports may be a GeoJSON geometry or an older feature wrapper.
  const references=(state.reference||[]).map(ref=>{
   if(!ref||ref.type==='FeatureCollection'||ref.type==='Feature')return ref;
   if(ref.geometry?.type)return {...ref,type:'Feature'};
@@ -3976,83 +3997,150 @@ function ttDxfExportGroups(){
  });
  return ttKmzExportGroups(references);
 }
+
 function ttCreateGeolocatedDxf(records,layers,bounds,crs){
  const geography=TT_DXF_GEOGRAPHY[crs.epsg];
  if(!geography)throw Error('Select a Texas State Plane zone for this drawing.');
  let serial=0x100000;
  const getHandle=()=> (serial++).toString(16).toUpperCase();
- const layerList=[],out=[],objects=[];
- const group=(...items)=>{
-  let result='';
-  for(let i=0;i<items.length;i+=2)result+=String(items[i]).padStart(3,' ')+'\n'+items[i+1]+'\n';
-  return result;
- };
- for(const [name,color] of layers){
-  if(name==='0'||name==='Defpoints')continue;
-  layerList.push(group(0,'LAYER',5,getHandle(),330,'1',100,'AcDbSymbolTableRecord',100,'AcDbLayerTableRecord',2,name,70,0,62,color,6,'Continuous',370,-3,390,'13',347,'21'));
+ const layerList=[],out=[],objects=[],blockRecords=[],blocks=[],lineTypes=[];
+ const group=(...items)=>{let result='';for(let i=0;i<items.length;i+=2)result+=String(items[i]).padStart(3,' ')+'\n'+items[i+1]+'\n';return result;};
+ const colorValue=c=>typeof c==='number'&&Number.isInteger(c)?c:/^#[0-9a-f]{6}$/i.test(c||'')?parseInt(c.slice(1),16):null;
+ const validWeights=[0,5,9,13,15,18,20,25,30,35,40,50,53,60,70,80,90,100,106,120,140,158,200,211];
+ const lineWeight=v=>v<0?Math.max(-3,Math.min(-1,Math.round(v))):validWeights.reduce((best,n)=>Math.abs(n-v)<Math.abs(best-v)?n:best,validWeights[0]);
+ const patternNames=new Map();
+ function linetype(record){
+  const signed=Array.isArray(record.lineTypePatternSigned);let pattern=signed?record.lineTypePatternSigned:record.lineTypePattern;
+  if(!pattern&&record.lineType)pattern=({dashed:[12,6],dash:[12,6],dotted:[0,5],dot:[0,5],dashdot:[12,5,0,5],centerline:[18,5,4,5],center:[18,5,4,5]})[String(record.lineType).toLowerCase()];
+  if(!Array.isArray(pattern)||!pattern.length||pattern.some(v=>!Number.isFinite(Number(v))||(!signed&&Number(v)<0)))return 'Continuous';
+  pattern=pattern.map(Number);if(!signed&&pattern.length%2)pattern=pattern.concat(pattern);
+  if(!signed)pattern=pattern.map((v,i)=>i%2?-v:v);
+  if(!pattern.some(v=>v!==0))return 'Continuous';
+  // AutoCAD A alignment requires an initial nonnegative dash and at least two
+  // elements. A zero-length dot precedes a phase-shifted starting gap, keeping
+  // the source polyline intact instead of trimming or moving its first vertex.
+  if(pattern[0]<0)pattern.unshift(0);
+  if(pattern.length<2)pattern.push(0);
+  const key=pattern.join(',');if(patternNames.has(key))return patternNames.get(key);
+  const name='TT_PATTERN_'+String(patternNames.size+1).padStart(4,'0');patternNames.set(key,name);
+  lineTypes.push(group(0,'LTYPE',5,getHandle(),330,'2',100,'AcDbSymbolTableRecord',100,'AcDbLinetypeTableRecord',2,name,70,0,3,'TerraTrace source line pattern',72,65,73,pattern.length,40,pattern.reduce((a,b)=>a+Math.abs(b),0)));
+  pattern.forEach(v=>lineTypes.push(group(49,v,74,0)));
+  return name;
  }
- const app='TERRATRACE_GIS';
- const hasGis=records.some(record=>record.gis);
+ for(const [name,value] of layers){
+  if(name==='0'||name==='Defpoints')continue;
+  const style=value&&typeof value==='object'?value:{color:value},aci=Number.isInteger(style.color)?style.color:7,rgb=colorValue(style.trueColor);
+  layerList.push(group(0,'LAYER',5,getHandle(),330,'1',100,'AcDbSymbolTableRecord',100,'AcDbLayerTableRecord',2,name,70,0,62,aci,6,linetype(style),370,Number.isFinite(style.lineWeight)?lineWeight(style.lineWeight):-3,390,'13',347,'21')+(rgb===null?'':group(420,rgb)));
+ }
+ const app='TERRATRACE_GIS',hasGis=records.some(record=>record.gis);
  const appId=hasGis?group(0,'APPID',5,getHandle(),330,'3',100,'AcDbSymbolTableRecord',100,'AcDbRegAppTableRecord',2,app,70,0):'';
  function entityData(handle,gis){
   if(!gis)return {dictionary:'',xdata:''};
-  if(!gis.large)return {dictionary:'',xdata:group(1001,app,1070,1)+gis.parts.map(part=>group(1000,part)).join('')};
   const dict=getHandle(),xrec=getHandle();
   objects.push(group(0,'DICTIONARY',5,dict,330,handle,100,'AcDbDictionary',280,1,281,1,3,app,360,xrec));
   objects.push(group(0,'XRECORD',5,xrec,102,'{ACAD_REACTORS',330,dict,102,'}',330,dict,100,'AcDbXrecord',280,1));
   for(const part of gis.parts)objects.push(group(1,part));
-  return {
-   dictionary:group(102,'{ACAD_XDICTIONARY',360,dict,102,'}'),
-   xdata:group(1001,app,1070,2,1000,'Full GIS attributes: run TTGISINFO and select this object.')+
-    gis.parts.slice(0,12).map(part=>group(1000,part)).join('')
-  };
+  return {dictionary:group(102,'{ACAD_XDICTIONARY',360,dict,102,'}'),xdata:group(1001,app,1070,gis.version===3?3:2,1000,'Full source attributes: TERRATRACE_GIS extension dictionary. Use TTGISINFO to read.')};
  }
- for(const record of records){
-  const {type,layer,points,closed,xyz,label,gis}=record;
-  const handle=getHandle();
-  const {dictionary,xdata}=entityData(handle,gis);
+ function headerFor(kind,handle,owner,record,data){
+  const rgb=colorValue(record.trueColor),lt=linetype(record);
+  // DXF transparency uses method kByAlpha (0x02000000), with 0 transparent
+  // and 255 opaque. SVG opacity is the same alpha fraction, not transparency.
+  const alpha=Number.isFinite(record.opacity)?(0x02000000|Math.round(255*Math.max(0,Math.min(1,record.opacity)))):null;
+  return group(0,kind,5,handle)+(data?.dictionary||'')+group(330,owner,100,'AcDbEntity',8,record.layer||'0')+
+   (record.paperSpace?group(67,1,410,'Layout1'):'')+(rgb===null?'':group(420,rgb))+
+   (alpha===null?'':group(440,alpha))+
+   (lt==='Continuous'?'':group(6,lt,48,1))+(Number.isFinite(record.lineWeight)?group(370,lineWeight(record.lineWeight)):'');
+ }
+ function emit(record,owner='17',sink=out){
+  const {type,points=[],closed,xyz=[0,0,0],label,gis}=record,handle=getHandle(),data=entityData(handle,gis);
   let kind=type;
-  if(type==='POLYLINE'&&points.every(p=>Math.abs(p[2])<=0.0000001))kind='LWPOLYLINE';
-  const header=group(0,kind,5,handle)+dictionary+group(330,'17',100,'AcDbEntity',8,layer);
+  if(type==='POLYLINE'&&points.every(p=>Math.abs(Number(p[2])||0)<=.0000001))kind='LWPOLYLINE';
+  const header=headerFor(kind,handle,owner,record,data),v=p=>[p[0],p[1],p[2]||0];
   switch(kind){
    case 'LWPOLYLINE':
-    out.push(header,group(100,'AcDbPolyline',90,points.length,70,closed?1:0));
-    for(const p of points)out.push(group(10,p[0],20,p[1]));
-    out.push(xdata);break;
+    sink.push(header,group(100,'AcDbPolyline',90,points.length,70,(closed?1:0)|(linetype(record)==='Continuous'?0:128)));for(const p of points)sink.push(group(10,p[0],20,p[1]));sink.push(data.xdata);break;
    case 'POLYLINE':
-    out.push(header,group(100,'AcDb3dPolyline',66,1,10,0,20,0,30,0,70,8|(closed?1:0)),xdata);
-    for(const p of points)out.push(group(0,'VERTEX',5,getHandle(),330,handle,100,'AcDbEntity',8,layer,100,'AcDbVertex',100,'AcDb3dPolylineVertex',10,p[0],20,p[1],30,p[2],70,32));
-    out.push(group(0,'SEQEND',5,getHandle(),330,handle,100,'AcDbEntity',8,layer));break;
+    sink.push(header,group(100,'AcDb3dPolyline',66,1,10,0,20,0,30,0,70,8|(closed?1:0)),data.xdata);
+    for(const p of points)sink.push(group(0,'VERTEX',5,getHandle(),330,handle,100,'AcDbEntity',8,record.layer||'0',100,'AcDbVertex',100,'AcDb3dPolylineVertex',10,p[0],20,p[1],30,p[2]||0,70,32));
+    sink.push(group(0,'SEQEND',5,getHandle(),330,handle,100,'AcDbEntity',8,record.layer||'0'));break;
+   case 'LINE':
+    sink.push(header,group(100,'AcDbLine',10,points[0][0],20,points[0][1],30,points[0][2]||0,11,points[1][0],21,points[1][1],31,points[1][2]||0),data.xdata);break;
    case 'POINT':
-    out.push(header,group(100,'AcDbPoint',10,xyz[0],20,xyz[1],30,xyz[2]),xdata);break;
-   case 'TEXT':
-    out.push(header,group(100,'AcDbText',10,xyz[0],20,xyz[1],30,xyz[2],40,2.5,1,label,100,'AcDbText'),xdata);break;
+    sink.push(header,group(100,'AcDbPoint',10,xyz[0],20,xyz[1],30,xyz[2]||0),data.xdata);break;
+   case 'CIRCLE':
+    sink.push(header,group(100,'AcDbCircle',10,xyz[0],20,xyz[1],30,xyz[2]||0,40,record.radius),data.xdata);break;
+   case 'SOLID':{
+    const p=points.map(v);while(p.length<4)p.push(p.at(-1));
+    sink.push(header,group(100,'AcDbTrace',10,p[0][0],20,p[0][1],30,p[0][2],11,p[1][0],21,p[1][1],31,p[1][2],12,p[2][0],22,p[2][1],32,p[2][2],13,p[3][0],23,p[3][1],33,p[3][2]),data.xdata);break;
+   }
+   case 'TEXT':{
+    const safe=ttDxfTextParts(label,2000).join('');
+    sink.push(header,group(100,'AcDbText',10,xyz[0],20,xyz[1],30,xyz[2]||0,40,record.textHeight||2.5,1,safe,50,record.rotation||0,41,record.widthFactor||1,7,record.textStyle||'Standard',72,record.horizontalAlign||0));
+    if(record.horizontalAlign||record.verticalAlign)sink.push(group(11,xyz[0],21,xyz[1],31,xyz[2]||0));
+    sink.push(group(100,'AcDbText',73,record.verticalAlign||0),data.xdata);break;
+   }
+   case 'HATCH':{
+    const loops=(record.loops||[]).filter(loop=>Array.isArray(loop)&&loop.length>=3);
+    sink.push(header,group(100,'AcDbHatch',10,0,20,0,30,xyz[2]||0,210,0,220,0,230,1,2,'SOLID',70,1,71,0,91,loops.length));
+    for(const loop of loops){const ring=loop.length>3&&loop[0][0]===loop.at(-1)[0]&&loop[0][1]===loop.at(-1)[1]?loop.slice(0,-1):loop;sink.push(group(92,2,72,0,73,1,93,ring.length));for(const p of ring)sink.push(group(10,p[0],20,p[1]));sink.push(group(97,0));}
+    sink.push(group(75,0,76,1,98,0),data.xdata);break;
+   }
    default:throw Error('Unsupported DXF entity '+kind);
   }
+  return handle;
+ }
+ // A feature block holds each native entity once. Selecting a boundary selects
+ // its own standard attributes; exploding retains the full XRECORD on children.
+ const grouped=new Map(),direct=[];
+ for(const record of records){if(record.gis&&!record.paperSpace){if(!grouped.has(record.gis))grouped.set(record.gis,[]);grouped.get(record.gis).push(record);}else direct.push(record);}
+ for(const record of direct)emit(record,record.paperSpace?'1B':'17');
+ let featureIndex=0;
+ for(const [gis,featureRecords] of grouped){
+  const first=featureRecords[0],name='TT_FEATURE_'+String(++featureIndex).padStart(6,'0'),block=getHandle();
+  const anchor=first.xyz||first.points?.[0]||first.loops?.[0]?.[0]||[0,0,0],anchorZ=anchor[2]||0;
+  blockRecords.push(group(0,'BLOCK_RECORD',5,block,330,'9',100,'AcDbSymbolTableRecord',100,'AcDbBlockTableRecord',2,name,70,0,280,1,281,0));
+  blocks.push(group(0,'BLOCK',5,getHandle(),330,block,100,'AcDbEntity',8,'0',100,'AcDbBlockBegin',2,name,70,2,10,0,20,0,30,0,3,name,1,''));
+  for(const record of featureRecords){
+   const relative=p=>[p[0]-anchor[0],p[1]-anchor[1],(p[2]||0)-anchorZ];
+   emit({...record,points:record.points?.map(relative),xyz:record.xyz?relative(record.xyz):undefined,loops:record.loops?.map(loop=>loop.map(relative))},block,blocks);
+  }
+  const attrs=gis.attributes||[];
+  for(const a of attrs)blocks.push(group(0,'ATTDEF',5,getHandle(),330,block,100,'AcDbEntity',8,first.layer||'0',100,'AcDbText',10,0,20,0,30,0,40,2.5,1,a.value,7,'Standard',100,'AcDbAttributeDefinition',280,0,3,a.tag,2,a.tag,70,1,280,1));
+  blocks.push(group(0,'ENDBLK',5,getHandle(),330,block,100,'AcDbEntity',8,'0',100,'AcDbBlockEnd'));
+  const handle=getHandle(),data=entityData(handle,gis);
+  out.push(headerFor('INSERT',handle,'17',{...first,opacity:undefined},data),group(100,'AcDbBlockReference',66,attrs.length?1:0,2,name,10,anchor[0],20,anchor[1],30,anchorZ,41,1,42,1,43,1,50,0),data.xdata);
+  for(const a of attrs)out.push(group(0,'ATTRIB',5,getHandle(),330,handle,100,'AcDbEntity',8,first.layer||'0',100,'AcDbText',10,anchor[0],20,anchor[1],30,anchorZ,40,2.5,1,a.value,7,'Standard',100,'AcDbAttribute',280,0,2,a.tag,70,1,280,1));
+  if(attrs.length)out.push(group(0,'SEQEND',5,getHandle(),330,handle,100,'AcDbEntity',8,first.layer||'0'));
  }
  const {minE,minN,minZ,maxE,maxN,maxZ}=bounds;
- const fields={
-  NEXT_HANDLE:serial.toString(16).toUpperCase(),
-  MIN_E:minE,MIN_N:minN,MIN_Z:minZ,MAX_E:maxE,MAX_N:maxN,MAX_Z:maxZ,
-  CENTER_E:(minE+maxE)/2,CENTER_N:(minN+maxN)/2,
-  VIEW_HEIGHT:1.2*Math.max(maxN-minN,(maxE-minE)/1.34,100),
+ const fields={NEXT_HANDLE:serial.toString(16).toUpperCase(),MIN_E:minE,MIN_N:minN,MIN_Z:minZ,MAX_E:maxE,MAX_N:maxN,MAX_Z:maxZ,
+  CENTER_E:(minE+maxE)/2,CENTER_N:(minN+maxN)/2,VIEW_HEIGHT:1.2*Math.max(maxN-minN,(maxE-minE)/1.34,100),
   LATITUDE:geography.latitude,LONGITUDE:geography.longitude,NORTH_ANGLE:geography.northAngle,
   LAYER_COUNT:2+layerList.length,LAYERS:layerList.join(''),ENTITIES:out.join(''),GEODATA:geography.record,
-  APPID_COUNT:hasGis?5:4,GIS_APPID:appId,GIS_OBJECTS:objects.join('')
- };
- return TT_DXF_TEMPLATE.replace(/__TT_([A-Z]+(?:_[A-Z]+)*)__/g,(_,key)=>{
-  if(!Object.hasOwn(fields,key))throw Error('Unknown DXF template field '+key);
-  return fields[key];
- }).replace(/\n/g,'\r\n');
+  APPID_COUNT:hasGis?5:4,GIS_APPID:appId,GIS_OBJECTS:objects.join('')};
+ let result=TT_DXF_TEMPLATE.replace(/__TT_([A-Z]+(?:_[A-Z]+)*)__/g,(_,key)=>{if(!Object.hasOwn(fields,key))throw Error('Unknown DXF template field '+key);return fields[key];});
+ function appendTable(name,count,addition){
+  const marker=group(0,'TABLE',2,name),begin=result.indexOf(marker),end=result.indexOf(group(0,'ENDTAB'),begin);
+  if(begin<0||end<0)throw Error('Missing DXF table '+name);
+  const section=result.slice(begin,end).replace(/( 70\n)\d+\n/,(_,prefix)=>prefix+count+'\n');
+  result=result.slice(0,begin)+section+addition+result.slice(end);
+ }
+ appendTable('BLOCK_RECORD',2+featureIndex,blockRecords.join(''));
+ appendTable('LTYPE',3+patternNames.size,lineTypes.join(''));
+ const blockStart=result.indexOf(group(0,'SECTION',2,'BLOCKS')),blockEnd=result.indexOf(group(0,'ENDSEC'),blockStart);
+ if(blockStart<0||blockEnd<0)throw Error('Missing DXF blocks section');
+ result=result.slice(0,blockEnd)+blocks.join('')+result.slice(blockEnd);
+ return result.replace(/\n/g,'\r\n');
 }
-
-function exportDXF(targetEPSG=''){
+function exportDXF(targetEPSG='',options={}){
  try{
   const crs=ttCadCrsInfo(targetEPSG);
   if(typeof proj4!=='function')throw Error('Coordinate transformation library unavailable; reconnect to the internet and retry.');
   // All project entities are exported directly in the selected projected CRS.
   if(!TT_DXF_GEOGRAPHY[crs.epsg])throw Error('Select a Texas State Plane zone for this drawing.');
   const layers=new Map(),records=[];
+  ttLayerManager.prepare();
   const base=[['IFC_CL',4],['EDITED_CL',2],['CAD_LINES',3],['CAD_VERTICES',6],['CAD_POINTS',5],['PHOTO_PINS',1],['DIMENSIONS',7],['ANNOTATIONS',2],['STATION_LABELS',7]];
   for(const [name,color] of base)layers.set(name,color);
   const names=new Map();
@@ -4074,7 +4162,7 @@ function exportDXF(targetEPSG=''){
   // real CAD layer instead of being lumped into CAD_LINES.
   const imported=[];
   for(const group of ttDxfExportGroups())for(const source of group.sources){
-   imported.push({name:layerFor(group.name,source.source),source:source.source,features:source.features});
+   imported.push({name:layerFor(group.name,source.source),category:group.name,source:source.source,features:source.features});
   }
   let entities=0,vertexCount=0,polygonCount=0,lineCount=0,pointCount=0,importedFeatures=0;
   let minE=Infinity,minN=Infinity,minZ=Infinity,maxE=-Infinity,maxN=-Infinity,maxZ=-Infinity;
@@ -4109,50 +4197,57 @@ function exportDXF(targetEPSG=''){
   };
   const maxVerts=2500000,maxEntities=600000;
   const checkLimits=()=>{if(vertexCount>maxVerts||entities>maxEntities)throw Error('Project exceeds DXF limit (2.5 million vertices/600k entities). Reduce GIS features or use corridor filtering.');};
+  let currentStyle={};
   const poly=(coords,layer,closed=false,gis=null)=>{
    if(!Array.isArray(coords))return;
    let pts=coords;
    if(closed&&pts.length>2){const a=pts[0],b=pts[pts.length-1];if(a[0]===b[0]&&a[1]===b[1])pts=pts.slice(0,-1)}
    if(pts.length<(closed?3:2))return;
    // All imported GeoJSON geometries are 2D; project CAD geometry retains Z.
-   records.push({type:'POLYLINE',layer,points:pts,closed,gis});
+   records.push({type:'POLYLINE',layer,points:pts,closed,gis,...currentStyle});
    for(const p of pts)updateExtent(p);
    vertexCount+=pts.length;entities++;if(closed)polygonCount++;else lineCount++;checkLimits();
   };
-  const textValue=x=>String(x??'').replace(/[\r\n\t]+/g,' ').replace(/[^\x20-\x7e]/g,'_').trim().slice(0,180)||'POINT';
+  const textValue=x=>String(x??'').replace(/[\r\n\t]+/g,' ').trim()||'POINT';
   const point=(xyz,layer,name='',label=true,gis=null)=>{
-   updateExtent(xyz);vertexCount++;records.push({type:'POINT',layer,xyz,gis});entities++;pointCount++;
-   if(label&&name){records.push({type:'TEXT',layer,xyz,label:textValue(name)});entities++;}
+   updateExtent(xyz);vertexCount++;records.push({type:'POINT',layer,xyz,gis,...currentStyle});entities++;pointCount++;
+   if(label&&name){records.push({type:'TEXT',layer,xyz,label:textValue(name),gis,trueColor:currentStyle.trueColor});entities++;}
    checkLimits();
   };
-  // Imported features keep all source fields; native TerraTrace geometry also gets
-  // a small, useful set of Property Set metadata (no change to shape or coordinates).
-  const nativeData=(id,type,details={})=>ttDxfFeatureData({id,properties:{TT_FEATURE_TYPE:type,...details}},'TerraTrace CAD');
-  if(state.original?.length>=2)poly(state.original.map(cadPoint),'IFC_CL',false,nativeData('original_cl','Original Centerline',{NAME:'Original Centerline'}));
-  if(state.cl?.length>=2)poly(state.cl.map(cadPoint),'EDITED_CL',false,nativeData('edited_cl','Edited Centerline',{NAME:'Edited Centerline'}));
+  const displayStyle=style=>({trueColor:style?.color||null,lineType:style?.type||'solid',lineWeight:Math.max(9,Math.min(70,Math.round((style?.size||1.5)*10)))});
+  const nativeData=(id,type,details={})=>ttDxfFeatureData({id,properties:details},'TerraTrace CAD',{featureType:type,project:state.projectName,sourceCRS:crs.sourceCRS,exportCRS:crs.code});
+  const lineFields=(line,name)=>({NAME:name,...Object.fromEntries(Object.entries(line).filter(([key])=>!/^\d+$/.test(key))),VERTICES:line});
+  const nativeLayer=(key,fallback)=>{const d=ttLayerManager.cadDescriptor(key);return ttObjectStyles.cadAppearance(key).layer?layerFor('TerraTrace CAD',d.name):fallback;};
+  if(state.original?.length>=2){currentStyle=displayStyle(ttLayerManager.resolveCAD('original'));if(!ttLayerManager.resolveCAD('original').managed)currentStyle.lineTypePattern=[8,7];poly(state.original.map(cadPoint),nativeLayer('original','IFC_CL'),false,nativeData('original_cl','Original Centerline',lineFields(state.original,'Original Centerline')));}
+  if(state.cl?.length>=2){currentStyle=displayStyle(ttLayerManager.resolveCAD('cl'));poly(state.cl.map(cadPoint),nativeLayer('cl','EDITED_CL'),false,nativeData('edited_cl','Edited Centerline',lineFields(state.cl,'Edited Centerline')));}
   for(let i=0;i<(state.lines||[]).length;i++){
    const line=state.lines[i];
-   if(line?.length>=2)poly(line.map(cadPoint),'CAD_LINES',false,nativeData('cad_line_'+(i+1),'User Drawn Line',{NAME:'CAD Line '+(i+1)}));
+   if(line?.length>=2){currentStyle=displayStyle(ttLayerManager.resolveCAD('cad:'+i));poly(line.map(cadPoint),nativeLayer('cad:'+i,'CAD_LINES'),false,nativeData('cad_line_'+(i+1),'User Drawn Line',lineFields(line,'CAD Line '+(i+1))));}
   }
-  for(let i=0;i<(state.cl||[]).length;i++)point(cadPoint(state.cl[i]),'CAD_VERTICES','CL '+(i+1));
-  for(let i=0;i<(state.lines||[]).length;i++)for(let j=0;j<(state.lines[i]||[]).length;j++)point(cadPoint(state.lines[i][j]),'CAD_VERTICES','CAD '+(i+1)+' V'+(j+1),false);
+  currentStyle={};
+  for(let i=0;i<(state.cl||[]).length;i++)point(cadPoint(state.cl[i]),'CAD_VERTICES','CL '+(i+1),true,nativeData('cl_vertex_'+(i+1),'Centerline Vertex',state.cl[i]));
+  for(let i=0;i<(state.lines||[]).length;i++)for(let j=0;j<(state.lines[i]||[]).length;j++)point(cadPoint(state.lines[i][j]),'CAD_VERTICES','CAD '+(i+1)+' V'+(j+1),false,nativeData('cad_'+(i+1)+'_vertex_'+(j+1),'CAD Line Vertex',state.lines[i][j]));
   for(let i=0;i<(state.points||[]).length;i++){
    const p=state.points[i];
-   point(cadPoint(p),'CAD_POINTS',p.name,true,nativeData(p.id??('point_'+(i+1)),'CAD Point',{NAME:p.name||'',DESCRIPTION:p.description||''}));
+   const descriptor=ttObjectStyles.pointDescriptor(p),layer=ttObjectStyles.clean(p._ttAppearance).layer?layerFor('TerraTrace CAD',descriptor.name):p._ttPointImport?layerFor('Survey Points',descriptor.name):'CAD_POINTS';
+   currentStyle={trueColor:ttObjectStyles.resolvePoint(p,p._ttPointImport?'#ff0000':'#23d7f3')};
+   point(cadPoint(p),layer,p.name,true,nativeData(p.id??('point_'+(i+1)),p._ttSymbol?'CAD Symbol':p._ttPointImport?'Imported Survey Point':'CAD Point',p));
   }
   for(let i=0;i<(state.photos||[]).length;i++){
    const p=state.photos[i];
-   point(cadPoint(p),'PHOTO_PINS',p.name,true,nativeData(p.id??('photo_'+(i+1)),'Photo Pin',{NAME:p.name||'',PRIORITY:p.priority??''}));
+   currentStyle={};point(cadPoint(p),'PHOTO_PINS',p.name,true,nativeData(p.id??('photo_'+(i+1)),'Photo Pin',p));
   }
-  for(const d of state.dimensions||[]){const g=dimGeometry(d);if(!g)continue;poly([cadPoint(g.c),cadPoint(g.e)],'DIMENSIONS');for(const seg of g.extensions)poly(seg.map(cadPoint),'DIMENSIONS');point(cadPoint(g.mid),'DIMENSIONS',dimensionLabel(d));}
-  for(const a of state.annotations||[]){
+  currentStyle={};
+  for(const [i,d] of (state.dimensions||[]).entries()){const g=dimGeometry(d);if(!g)continue;const gis=nativeData(d.id??('dimension_'+(i+1)),'Dimension',d);poly([cadPoint(g.c),cadPoint(g.e)],'DIMENSIONS',false,gis);for(const seg of g.extensions)poly(seg.map(cadPoint),'DIMENSIONS',false,gis);point(cadPoint(g.mid),'DIMENSIONS',dimensionLabel(d),true,gis);}
+  for(const [i,a] of (state.annotations||[]).entries()){
    if(!a.tip||!a.label)continue;const g=annotationGeometry(a.tip,a.label);
-   poly(g.shaft.map(cadPoint),'ANNOTATIONS');for(const seg of g.head)poly(seg.map(cadPoint),'ANNOTATIONS');
-   point(cadPoint(a.label),'ANNOTATIONS',a.text||'Annotation');
+   const gis=nativeData(a.id??('annotation_'+(i+1)),'Annotation',a);
+   poly(g.shaft.map(cadPoint),'ANNOTATIONS',false,gis);for(const seg of g.head)poly(seg.map(cadPoint),'ANNOTATIONS',false,gis);
+   point(cadPoint(a.label),'ANNOTATIONS',a.text||'Annotation',true,gis);
   }
-  for(const label of state.stationingOverlay?.labels||[]){
+  for(const [i,label] of (state.stationingOverlay?.labels||[]).entries()){
    if(!Number.isFinite(label.lon)||!Number.isFinite(label.lat))continue;
-   point(geoPoint([label.lon,label.lat]),'STATION_LABELS',label.text||'Station');
+   point(geoPoint([label.lon,label.lat]),'STATION_LABELS',label.text||'Station',true,nativeData(label.id??('station_'+(i+1)),'Station Label',label));
   }
   // Every imported KML/KMZ, GIS Data Hub and ownership feature is written to
   // its own source/category CAD layer; polygons include their interior rings.
@@ -4173,19 +4268,33 @@ function exportDXF(targetEPSG=''){
   };
   for(const group of imported)for(const feature of group.features){
    try{
-    const gis=ttDxfFeatureData(feature,group.source);
-    geoGeometry(feature.geometry,group.name,gis);importedFeatures++;
+    const lineStyle=ttLayerManager.resolveFeature(feature,group.source),descriptor=ttLayerManager.objectDescriptor(feature),related={project:state.projectName,exportCRS:crs.code,style:lineStyle};
+    if(/Polygon/.test(feature.geometry?.type||'')){
+     const key=String(feature.properties?._ownershipKey||ownershipKey(feature));related.ownershipKey=key;
+     if(state.ownershipTracts?.[key])related.ownership={...state.ownershipTracts[key],notes:tractNotesForKey(key)};
+     const notes=tractNotesForKey(key);if(notes.length)related.notes=notes;
+     for(const [field,store] of [['documents',state.tractDocuments],['folder',state.tractFolders],['googleFolder',state.googleTractFolders],['buildSheet',state.buildSheets]])if(store&&Object.hasOwn(store,key))related[field]=store[key];
+     const rows=(state.ownershipRows||[]).filter(row=>row.key===key);if(rows.length)related.stationing=rows;
+    }
+    const parsed=cleanKMZAttributes(feature.properties||{}),rawKeys=new Set(Object.keys(feature.properties||{}));
+    const extraFields=Object.fromEntries(Object.entries(parsed).filter(([key])=>!rawKeys.has(key)));if(Object.keys(extraFields).length)related.descriptionFields=extraFields;
+    const gis=ttDxfFeatureData(feature,group.source,related);
+    currentStyle=displayStyle(lineStyle);
+    const layer=feature.properties?._ttAppearance?.layer?layerFor(group.category,descriptor.name):group.name;
+    geoGeometry(feature.geometry,layer,gis);importedFeatures++;
    }catch(e){throw Error('GIS source '+group.name+': '+e.message)}
   }
   if(!entities)throw Error('No project geometry available for DXF. Import GIS layers or draw a line first.');
   const meta={...crs,entityCount:entities,vertices:vertexCount,importedFeatures,layerCount:layers.size,bounds:{minE,minN,minZ,maxE,maxN,maxZ}};
+  meta.attributeFeatures=new Set(records.filter(r=>r.gis).map(r=>r.gis)).size;
+  if(options.collectOnly)return {records,layers,bounds:meta.bounds,crs,meta};
   const data=ttCreateGeolocatedDxf(records,layers,meta.bounds,crs);
   const filename=`${(state.projectName||'TerraTrace').replace(/[^a-z0-9_-]/gi,'_')}_${crs.code.replace(/[^a-z0-9_-]/gi,'_')}_ALL_LAYERS.dxf`;
   download(filename,new Blob([data],{type:'application/dxf'}));
-  status(`DXF exported: ${entities.toLocaleString()} entities, ${importedFeatures.toLocaleString()} GIS features with attributes, ${layers.size} layers, ${crs.code}. E ${minE.toFixed(2)}-${maxE.toFixed(2)}, N ${minN.toFixed(2)}-${maxN.toFixed(2)}. Civil 3D zone ${crs.code} (EPSG:${crs.epsg}) embedded.`);
+  status(`DXF exported: ${meta.attributeFeatures.toLocaleString()} features with editable attributes, ${entities.toLocaleString()} geometry entities, ${layers.size} layers, ${crs.code}. Select a feature block in CAD and open Properties or Edit Attributes.`);
   window.ttLastDxfExportAudit=meta;
   return true;
- }catch(e){alert('DXF export failed: '+e.message);return false}
+ }catch(e){if(options.collectOnly)throw e;alert('DXF export failed: '+e.message);return false}
 }
 function shiftEquations(insertIndex){}
 function selectStationingSource(source,tap){
@@ -5287,6 +5396,197 @@ async function ownershipFetchForRoute(){
  }finally{ownershipLoading=false;btn.disabled=false;ttPrelimPicking=false}
 }
 // Alignment sheets use the plotted SHEET4 border. Drawing coordinates are 200 units per printed inch.
+// Native per-sheet CAD export. SVG is only the sheet's drawing description;
+// exported geometry is editable DXF at the original project coordinates.
+const ttAlignmentCad = (() => {
+ const I=[1,0,0,1,0,0],S=.005,PLAN=[157,1377,5857,2997];
+ const mul=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];
+ const at=(m,p)=>[m[0]*p[0]+m[2]*p[1]+m[4],m[1]*p[0]+m[3]*p[1]+m[5]];
+ const num=(s)=>String(s||'').match(/[-+]?(?:\d*\.)?\d+(?:e[-+]?\d+)?/gi)?.map(Number)||[];
+ function matrix(value){let m=I;for(const match of String(value||'').matchAll(/(matrix|translate|scale|rotate|skewX|skewY)\s*\(([^)]*)\)/gi)){const v=num(match[2]);let q=I;switch(match[1].toLowerCase()){case 'matrix':q=v;break;case 'translate':q=[1,0,0,1,v[0]||0,v[1]||0];break;case 'scale':q=[v[0],0,0,v[1]??v[0],0,0];break;case 'rotate':{const a=v[0]*Math.PI/180,c=Math.cos(a),s=Math.sin(a);q=[c,s,-s,c,0,0];if(v.length>2)q=mul(mul([1,0,0,1,v[1],v[2]],q),[1,0,0,1,-v[1],-v[2]]);break;}case 'skewx':q=[1,0,Math.tan(v[0]*Math.PI/180),1,0,0];break;case 'skewy':q=[1,Math.tan(v[0]*Math.PI/180),0,1,0,0];}m=mul(m,q);}return m;}
+ const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+ const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
+ function flatness(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1];return Math.abs(dx*(a[1]-p[1])-(a[0]-p[0])*dy)/(Math.hypot(dx,dy)||1);}
+ function pathParts(d,tolerance){
+  const tokens=String(d||'').match(/[a-zA-Z]|[-+]?(?:\d*\.)?\d+(?:e[-+]?\d+)?/g)||[],parts=[];let i=0,cmd='',p=[0,0],start=[0,0],points=[],closed=false,previous='',control=null;
+  const finish=()=>{if(points.length)parts.push({points,closed});points=[];closed=false;};
+  const line=q=>{p=q;points.push(q);};
+  function quad(a,b,c,n=0){if(n>12||flatness(b,a,c)<=tolerance){line(c);return;}const ab=mid(a,b),bc=mid(b,c),q=mid(ab,bc);quad(a,ab,q,n+1);quad(q,bc,c,n+1);}
+  function cubic(a,b,c,d,n=0){if(n>12||Math.max(flatness(b,a,d),flatness(c,a,d))<=tolerance){line(d);return;}const ab=mid(a,b),bc=mid(b,c),cd=mid(c,d),abc=mid(ab,bc),bcd=mid(bc,cd),q=mid(abc,bcd);cubic(a,ab,abc,q,n+1);cubic(q,bcd,cd,d,n+1);}
+  while(i<tokens.length){if(/^[a-z]$/i.test(tokens[i]))cmd=tokens[i++];if(!cmd)throw Error('Invalid sheet path.');const upper=cmd.toUpperCase(),relative=upper!==cmd,origin=p.slice(),get=()=>{const v=Number(tokens[i++]);if(!Number.isFinite(v))throw Error('Invalid sheet path coordinate.');return v;},pos=()=>[get()+(relative?origin[0]:0),get()+(relative?origin[1]:0)];
+   if(upper==='Z'){closed=true;p=start.slice();finish();previous='Z';cmd='';continue;}
+   if(upper==='M'){finish();p=pos();start=p.slice();points=[p];cmd=relative?'l':'L';}
+   else if(upper==='L')line(pos());
+   else if(upper==='H')line([get()+(relative?origin[0]:0),p[1]]);
+   else if(upper==='V')line([p[0],get()+(relative?origin[1]:0)]);
+   else if(upper==='Q'){const c=pos(),q=pos();quad(p,c,q);control=c;}
+   else if(upper==='T'){const c=/[QT]/.test(previous)&&control?[2*p[0]-control[0],2*p[1]-control[1]]:p.slice(),q=pos();quad(p,c,q);control=c;}
+   else if(upper==='C'){const b=pos(),c=pos(),q=pos();cubic(p,b,c,q);control=c;}
+   else if(upper==='S'){const b=/[CS]/.test(previous)&&control?[2*p[0]-control[0],2*p[1]-control[1]]:p.slice(),c=pos(),q=pos();cubic(p,b,c,q);control=c;}
+   else if(upper==='A'){
+    let rx=Math.abs(get()),ry=Math.abs(get());const phi=get()*Math.PI/180,large=get(),sweep=get(),q=pos();
+    if(!rx||!ry||distance(p,q)<1e-10)line(q);else{
+     const cp=Math.cos(phi),sp=Math.sin(phi),dx=(p[0]-q[0])/2,dy=(p[1]-q[1])/2,x=cp*dx+sp*dy,y=-sp*dx+cp*dy,l=x*x/(rx*rx)+y*y/(ry*ry);if(l>1){rx*=Math.sqrt(l);ry*=Math.sqrt(l);}
+     const a=(large===sweep?-1:1)*Math.sqrt(Math.max(0,(rx*rx*ry*ry-rx*rx*y*y-ry*ry*x*x)/(rx*rx*y*y+ry*ry*x*x))),cx=a*rx*y/ry,cy=-a*ry*x/rx,center=[cp*cx-sp*cy+(p[0]+q[0])/2,sp*cx+cp*cy+(p[1]+q[1])/2];
+     const u=[(x-cx)/rx,(y-cy)/ry],v=[(-x-cx)/rx,(-y-cy)/ry],begin=Math.atan2(u[1],u[0]);let delta=Math.atan2(u[0]*v[1]-u[1]*v[0],u[0]*v[0]+u[1]*v[1]);if(!sweep&&delta>0)delta-=2*Math.PI;if(sweep&&delta<0)delta+=2*Math.PI;
+     const n=Math.min(2048,Math.max(4,Math.ceil(Math.abs(delta)/Math.max(.01,2*Math.acos(Math.max(-1,1-tolerance/Math.max(rx,ry)))))));for(let j=1;j<=n;j++){const t=begin+delta*j/n;line([center[0]+cp*rx*Math.cos(t)-sp*ry*Math.sin(t),center[1]+sp*rx*Math.cos(t)+cp*ry*Math.sin(t)]);}p=q;points[points.length-1]=q;
+    }
+   }else throw Error('Unsupported sheet path command '+upper);
+   if(!/[QCTS]/.test(upper))control=null;previous=upper;
+  }finish();return parts;
+ }
+ function declarations(s){const o={};for(const part of String(s||'').split(';')){const at=part.indexOf(':');if(at>=0)o[part.slice(0,at).trim()]=part.slice(at+1).trim();}return o;}
+ const colorCache=new Map();let colorContext=null;
+ function color(value){
+  if(!value||value==='none')return null;if(colorCache.has(value))return colorCache.get(value);
+  if(!colorContext){const canvas=document.createElement('canvas');canvas.width=canvas.height=1;colorContext=canvas.getContext('2d',{willReadFrequently:true});}
+  colorContext.clearRect(0,0,1,1);colorContext.fillStyle='#000000';colorContext.fillStyle=value;colorContext.fillRect(0,0,1,1);
+  const rgba=colorContext.getImageData(0,0,1,1).data,result={hex:'#'+[rgba[0],rgba[1],rgba[2]].map(v=>v.toString(16).padStart(2,'0')).join(''),alpha:rgba[3]/255};colorCache.set(value,result);return result;
+ }
+ function clipLine(a,b,box){let lo=0,hi=1;for(let k=0;k<2;k++){const d=b[k]-a[k];if(Math.abs(d)<1e-12){if(a[k]<box[k]||a[k]>box[k+2])return null;}else{let u=(box[k]-a[k])/d,v=(box[k+2]-a[k])/d;if(u>v)[u,v]=[v,u];lo=Math.max(lo,u);hi=Math.min(hi,v);if(lo>hi)return null;}}return [[a[0]+lo*(b[0]-a[0]),a[1]+lo*(b[1]-a[1])],[a[0]+hi*(b[0]-a[0]),a[1]+hi*(b[1]-a[1])]];}
+ function clipPolygon(points,box){let out=points;for(const [axis,edge,sign] of [[0,box[0],1],[0,box[2],-1],[1,box[1],1],[1,box[3],-1]]){const input=out;out=[];if(!input.length)break;let a=input.at(-1),ina=sign*(a[axis]-edge)>=0;for(const b of input){const inb=sign*(b[axis]-edge)>=0;if(ina!==inb){const t=(edge-a[axis])/(b[axis]-a[axis]);out.push([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])]);}if(inb)out.push(b);a=b;ina=inb;}}return out;}
+ function imageSize(uri){const bytes=Uint8Array.from(atob(uri.split(',')[1]||''),x=>x.charCodeAt(0));if(bytes[0]===137&&bytes[1]===80){const d=new DataView(bytes.buffer);return [d.getUint32(16),d.getUint32(20)];}if(bytes[0]===255&&bytes[1]===216){let i=2;while(i+8<bytes.length){if(bytes[i++]!==255)continue;const m=bytes[i++];if(m===216||m===217)continue;const n=bytes[i]*256+bytes[i+1];if([192,193,194,195,197,198,199,201,202,203,205,206,207].includes(m))return [bytes[i+5]*256+bytes[i+6],bytes[i+3]*256+bytes[i+4]];if(n<2)break;i+=n;}}throw Error('The CAD sheet includes an unsupported image format.');}
+ function svgRecords(svg,doc,{model,sh,k,metadata,layers,images,assets}){
+  const records=[],css=[];for(const style of doc.querySelectorAll('style'))for(const m of style.textContent.matchAll(/([^{}]+)\{([^{}]*)\}/g))for(const sel of m[1].split(','))if(/^\.[\w-]+$/.test(sel.trim()))css.push([sel.trim(),declarations(m[2])]);
+  const paper=p=>[(p[0]+190)*S,(4700-p[1])*S,0],world=p=>{const q=sh.f.inverse(p);return [q[0]/k,q[1]/k,0];},convert=model?world:paper;
+  const push=record=>{if(records.length>500000)throw Error('This sheet has too many CAD entities. Shorten the alignment sheet.');records.push(record);layers.set(record.layer,7);};
+  const styleKeys=['fill','stroke','stroke-width','stroke-dasharray','stroke-dashoffset','font-size','font-family','font-weight','text-anchor','dominant-baseline','fill-rule','fill-opacity','stroke-opacity','opacity','display','visibility','letter-spacing'];
+  function walk(el,parentMatrix=I,parentStyle={fill:'#000000','stroke':'none','font-size':'40'},ctx={layer:model?'TT_PLAN':'TT_SHEET_TEMPLATE',gis:null},clip=null,depth=0){
+   if(depth>80)throw Error('Sheet template nesting is too deep.');const tag=el.localName?.toLowerCase();if(!tag||['defs','style','clippath','title','desc'].includes(tag))return;
+   if(el.classList.contains('ttReducedScale'))return;
+   const isPlan=el.classList.contains('tt-plan-linework');if(isPlan&&!model)return;
+   const m=mul(parentMatrix,matrix(el.getAttribute('transform'))),scale=Math.hypot(m[0],m[1])||1,style={...parentStyle},own={};for(const key of styleKeys)if(el.hasAttribute(key))own[key]=el.getAttribute(key);for(const [selector,props] of css)if(el.matches(selector))Object.assign(own,props);Object.assign(own,declarations(el.getAttribute('style')));Object.assign(style,own);style.__alpha=(parentStyle.__alpha??1)*Number(own.opacity??1);
+   if(style.display==='none'||style.visibility==='hidden'||style.__alpha<=0)return;
+   const id=el.getAttribute('data-alignment-item-id'),info=id?metadata.get(id):null;if(info)ctx=info;
+   if(el.classList.contains('tt-alignment-centerline'))ctx=metadata.get('centerline')||ctx;
+   if(el.classList.contains('tt-pipe-change-line')||el.classList.contains('tt-pipe-change-edge')||el.classList.contains('tt-pipe-change-halo'))ctx=metadata.get('centerline')||ctx;
+   const rowId=el.getAttribute('data-alignment-row-index');if(rowId!==null)ctx=metadata.get('row:'+rowId)||ctx;
+   if(!model){const label=el.getAttribute('aria-label')||'';if(/Bill of materials/i.test(label))ctx={layer:'TT_BILL_OF_MATERIALS'};else if(/Notice to Contractor/i.test(label))ctx={layer:'TT_CONTRACTOR_NOTICE'};}
+   const clipRef=el.getAttribute('clip-path')?.match(/#([^)]*)/);if(clipRef&&!model){const rect=doc.getElementById(clipRef[1])?.querySelector('rect');if(rect){const x=+rect.getAttribute('x')||0,y=+rect.getAttribute('y')||0,w=+rect.getAttribute('width'),h=+rect.getAttribute('height');clip=[x,y,x+w,y+h];}}
+   if(tag==='use'){const target=doc.getElementById((el.getAttribute('href')||el.getAttribute('xlink:href')||'').replace(/^#/,''));if(target)walk(target,m,style,ctx,clip,depth+1);return;}
+   if(['g','svg','a','symbol'].includes(tag)){for(const child of el.children)walk(child,m,style,ctx,clip,depth+1);return;}
+   const common={layer:ctx.layer,paperSpace:!model,gis:ctx.gis||null},fillSpec=color(style.fill),strokeSpec=color(style.stroke),fill=fillSpec?.hex,stroke=strokeSpec?.hex,strokeWidth=(Number.parseFloat(style['stroke-width'])||1)*scale;
+   if(tag==='image'){
+    const uri=el.getAttribute('href')||el.getAttribute('xlink:href');if(!/^data:image\/(png|jpeg);base64,/i.test(uri||''))throw Error('A sheet image is not embedded. Generate with imagery loaded, or uncheck aerial imagery.');
+    const dims=imageSize(uri);let x=+el.getAttribute('x')||0,y=+el.getAttribute('y')||0,w=+el.getAttribute('width'),h=+el.getAttribute('height');
+    if((el.getAttribute('preserveAspectRatio')||'xMidYMid meet')!=='none'){const s=Math.min(w/dims[0],h/dims[1]),nw=dims[0]*s,nh=dims[1]*s;x+=(w-nw)/2;y+=(h-nh)/2;w=nw;h=nh;}
+    let asset=assets.get(uri);if(!asset){asset={name:'assets/image_'+String(assets.size+1).padStart(3,'0')+(uri.startsWith('data:image/png')?'.png':'.jpg'),base64:uri.split(',')[1]};assets.set(uri,asset);}
+    const origin=convert(at(m,[x,y+h])),right=convert(at(m,[x+w,y+h])),top=convert(at(m,[x,y]));images.push({...common,path:asset.name,width:dims[0],height:dims[1],origin,u:right.map((v,i)=>(v-origin[i])/dims[0]),v:top.map((v,i)=>(v-origin[i])/dims[1])});layers.set(common.layer,7);return;
+   }
+   if(tag==='text'){
+    const value=el.textContent.replace(/[\r\n\t]+/g,' ').trim();if(!value)return;const size=Number.parseFloat(style['font-size'])||40;let x=Number.parseFloat(el.getAttribute('x'))||0,y=Number.parseFloat(el.getAttribute('y'))||0;
+    if(/central|middle/.test(style['dominant-baseline']||''))y+=size*.35;
+    const p=at(m,[x,y]);if(clip&&(p[0]<clip[0]-size||p[0]>clip[2]+size||p[1]<clip[1]-size||p[1]>clip[3]+size))return;
+    const xyz=convert(p),end=convert(at(m,[x+1,y])),axis=[end[0]-xyz[0],end[1]-xyz[1]],factor=Math.hypot(...axis),bold=/bold|[6-9]00/.test(style['font-weight']||'');
+    const canvas=document.createElement('canvas').getContext('2d');canvas.font=(bold?'bold ':'')+size+'px Arial';const measured=canvas.measureText(value).width||1,length=Number(el.getAttribute('textLength'))||measured+(Number.parseFloat(style['letter-spacing'])||0)*Math.max(0,value.length-1);
+    const chunks=value.match(/.{1,220}(?:\s|$)|.{1,220}/gu)||[value];let offset=0;
+    for(const text of chunks){push({...common,type:'TEXT',xyz:[xyz[0]+axis[0]*offset,xyz[1]+axis[1]*offset,0],label:text,trueColor:fill||stroke||'#000000',opacity:style.__alpha*Number(style['fill-opacity']??1)*(fillSpec?.alpha??1),textHeight:size*factor*.72,textStyle:bold?'TT_ARIAL_BOLD':'TT_ARIAL',widthFactor:length/measured,horizontalAlign:style['text-anchor']==='middle'?1:style['text-anchor']==='end'?2:0,rotation:Math.atan2(axis[1],axis[0])*180/Math.PI});offset+=canvas.measureText(text).width*length/measured;}return;
+   }
+   let parts=[];
+   if(tag==='path')parts=pathParts(el.getAttribute('d'),.3/scale);
+   else if(tag==='rect'){
+    const x=+el.getAttribute('x')||0,y=+el.getAttribute('y')||0,w=+el.getAttribute('width'),h=+el.getAttribute('height');if(!w||!h)return;
+    // A CAD paper layout already supplies the white page. A page-wide white
+    // hatch would cover the real model-space viewport.
+    if(!model&&fill==='#ffffff'&&w*scale>6000&&h*scale>4000)return;
+    parts=[{points:[[x,y],[x+w,y],[x+w,y+h],[x,y+h]],closed:true}];
+   }else if(tag==='line')parts=[{points:[[+el.getAttribute('x1')||0,+el.getAttribute('y1')||0],[+el.getAttribute('x2')||0,+el.getAttribute('y2')||0]],closed:false}];
+   else if(tag==='polyline'||tag==='polygon'){const v=num(el.getAttribute('points'));parts=[{points:v.reduce((a,x,i)=>{if(i%2===0)a.push([x,v[i+1]]);return a;},[]),closed:tag==='polygon'}];}
+   else if(tag==='circle'||tag==='ellipse'){
+    const x=+el.getAttribute('cx')||0,y=+el.getAttribute('cy')||0,rx=+(el.getAttribute('r')||el.getAttribute('rx')),ry=+(el.getAttribute('r')||el.getAttribute('ry'));if(!rx||!ry)return;const n=Math.min(512,Math.max(24,Math.ceil(Math.PI*Math.sqrt(Math.max(rx,ry)*scale/.3))));parts=[{points:Array.from({length:n},(_,i)=>[x+rx*Math.cos(2*Math.PI*i/n),y+ry*Math.sin(2*Math.PI*i/n)]),closed:true}];
+   }else return;
+   let shaped=parts.map(part=>({...part,points:part.points.map(p=>at(m,p))}));
+   if(ctx.snap){shaped=shaped.map(part=>({...part,points:part.points.map(p=>ctx.snap.get(p.map(x=>x.toFixed(2)).join(','))||p)}));}
+   if(fill&&Number(style['fill-opacity']??1)>0){const loops=shaped.filter(p=>p.points.length>2).map(p=>clip?clipPolygon(p.points,clip):p.points).filter(p=>p.length>2).map(p=>p.map(convert));if(loops.length)push({...common,type:'HATCH',loops,trueColor:fill,opacity:style.__alpha*Number(style['fill-opacity']??1)*fillSpec.alpha});}
+   if(stroke&&Number(style['stroke-opacity']??1)>0){let dash=num(style['stroke-dasharray']).map(v=>v*scale*(model?1/k:S));if(dash.length%2)dash=dash.concat(dash);const lineWeight=Math.max(5,Math.min(211,Math.round(strokeWidth*S*25.4*100))),signed=dash.map((v,i)=>i%2?-v:v),period=dash.reduce((a,b)=>a+b,0);let phase=period?((Number.parseFloat(style['stroke-dashoffset']||0)*scale*(model?1/k:S))%period+period)%period:0;
+    if(phase>1e-8){let j=0;while(j<dash.length-1&&phase>=dash[j]){phase-=dash[j];j++;}const sign=j%2?-1:1;dash=[sign*(dash[j]-phase),...signed.slice(j+1),...signed.slice(0,j),sign*phase].filter(v=>Math.abs(v)>1e-8);}else dash=signed;
+    for(const part of shaped){let paths=[part.points],closed=part.closed;if(clip){paths=[];const pts=closed?[...part.points,part.points[0]]:part.points;for(let i=1;i<pts.length;i++){const seg=clipLine(pts[i-1],pts[i],clip);if(seg)paths.push(seg);}closed=false;}
+     for(const points of paths)if(points.length>1)push({...common,type:'POLYLINE',points:points.map(convert),closed,trueColor:stroke,opacity:style.__alpha*Number(style['stroke-opacity']??1)*strokeSpec.alpha,lineWeight,lineTypePatternSigned:dash.length?dash:undefined});
+    }
+   }
+  }
+  walk(svg);return records;
+ }
+ function tags(...a){let s='';for(let i=0;i<a.length;i+=2)s+=String(a[i]).padStart(3,' ')+'\n'+a[i+1]+'\n';return s;}
+ function addLayout(dxf,{name,sh,k,images}){
+  const lines=dxf.replace(/\r/g,'').trimEnd().split('\n'),pairs=[];for(let i=0;i<lines.length;i+=2)pairs.push([Number(lines[i]),lines[i+1]]);
+  const records=[];let curr=[];for(const pair of pairs){if(pair[0]===0){if(curr.length)records.push(curr);curr=[];}curr.push(pair);}if(curr.length)records.push(curr);
+  const value=(r,code)=>r.find(p=>p[0]===code)?.[1],handle=r=>value(r,5),kind=r=>value(r,0),serialize=r=>r.map(p=>tags(...p)).join('');let serial=0;
+  for(const r of records)for(const [code,v]of r)if(code===5||code===105)serial=Math.max(serial,parseInt(v,16)||0);serial++;
+  const next=()=> (serial++).toString(16).toUpperCase(),parse=s=>{const a=s.replace(/\n$/,'').split('\n'),r=[];for(let i=0;i<a.length;i+=2)r.push([Number(a[i]),a[i+1]]);return r;};
+  const rec=(...a)=>parse(tags(...a)),findSection=section=>records.findIndex(r=>kind(r)==='SECTION'&&value(r,2)===section);
+  const appendSection=(section,newRecords)=>{const s=findSection(section),end=records.findIndex((r,i)=>i>s&&kind(r)==='ENDSEC');records.splice(end,0,...newRecords);};
+  const setHeader=(key,code,v)=>{const r=records[findSection('HEADER')];const i=r.findIndex(p=>p[0]===9&&p[1]===key);if(i>=0)r[i+1]=[code,String(v)];else r.push([9,key],[code,String(v)]);};
+  const sheetLayout=records.find(r=>kind(r)==='LAYOUT'&&handle(r)==='1E');if(!sheetLayout)throw Error('CAD template paper layout missing.');
+  const base=sh.f.inverse([(PLAN[0]+PLAN[2])/2,(PLAN[1]+PLAN[3])/2]),east=sh.f.inverse([(PLAN[0]+PLAN[2])/2+1,(PLAN[1]+PLAN[3])/2]),twist=-Math.atan2(east[1]-base[1],east[0]-base[0])*180/Math.PI;
+  const paperX=((PLAN[0]+PLAN[2])/2+190)*S,paperY=(4700-(PLAN[1]+PLAN[3])/2)*S,paperW=(PLAN[2]-PLAN[0])*S,paperH=(PLAN[3]-PLAN[1])*S;
+  const mainVP=next(),planVP=next();
+  const viewport=(h,id,x,y,w,hgt,target,viewHeight,angle)=>rec(0,'VIEWPORT',5,h,330,'1B',100,'AcDbEntity',67,1,8,'TT_VIEWPORT',410,name,100,'AcDbViewport',10,x,20,y,30,0,40,w,41,hgt,68,id===1?1:2,69,id,12,0,22,0,13,0,23,0,14,1,24,1,15,1,25,1,16,0,26,0,36,1,17,target[0],27,target[1],37,0,42,50,43,0,44,0,45,viewHeight,50,0,51,angle,72,100,90,49152,281,0,71,0,74,0,110,0,120,0,130,0,111,1,121,0,131,0,112,0,122,1,132,0,79,0,146,0);
+  const entitySection=findSection('ENTITIES');records.splice(entitySection+1,0,viewport(mainVP,1,18,12,36,24,[18,12],24,0),viewport(planVP,2,paperX,paperY,paperW,paperH,base.map(v=>v/k),1620/k,twist));
+  const layout=rec(0,'LAYOUT',5,'1E',330,'D',100,'AcDbPlotSettings',1,'TerraTrace 24x36',2,'',4,'ARCH_D_(36.00_x_24.00_Inches)',6,'',40,0,41,0,42,0,43,0,44,914.4,45,609.6,46,0,47,0,48,0,49,0,140,36,141,24,142,1,143,1,70,688,72,0,73,0,74,5,7,'',75,16,76,0,77,2,78,300,147,1,148,0,149,0,100,'AcDbLayout',1,name,70,1,71,1,10,0,20,0,11,36,21,24,12,0,22,0,32,0,14,0,24,0,34,0,15,36,25,24,35,0,146,0,13,0,23,0,33,0,16,1,26,0,36,0,17,0,27,1,37,0,76,1,330,'1B',331,planVP);
+  records[records.indexOf(sheetLayout)]=layout;
+  for(const r of records){if(kind(r)==='DICTIONARY'&&handle(r)==='D')for(const p of r)if(p[0]===3&&p[1]==='Layout1')p[1]=name;for(const p of r)if(p[0]===410&&p[1]==='Layout1')p[1]=name;if(kind(r)==='LAYER'&&value(r,2)==='TT_VIEWPORT')r.push([290,'0']);}
+  // Editable Arial text, instead of relying on a CAD application's default SHX font.
+  const styleTable=records.find(r=>kind(r)==='TABLE'&&value(r,2)==='STYLE');if(styleTable){const owner=handle(styleTable),idx=records.indexOf(styleTable),end=records.findIndex((r,i)=>i>idx&&kind(r)==='ENDTAB');records.splice(end,0,...[['TT_ARIAL','arial.ttf'],['TT_ARIAL_BOLD','arialbd.ttf']].map(([n,f])=>rec(0,'STYLE',5,next(),330,owner,100,'AcDbSymbolTableRecord',100,'AcDbTextStyleTableRecord',2,n,70,0,40,0,41,1,50,0,71,0,42,.2,3,f,4,'')));const count=styleTable.find(p=>p[0]===70);if(count)count[1]=String(Number(count[1])+2);}
+  if(images.length){
+   const root=records.find(r=>kind(r)==='DICTIONARY'&&handle(r)==='A'),dictHandle=next(),dict=rec(0,'DICTIONARY',5,dictHandle,330,'A',100,'AcDbDictionary',280,1,281,1),imageObjects=[],modelImages=[],paperImages=[];root.push([3,'ACAD_IMAGE_DICT'],[350,dictHandle]);
+   for(const [i,im]of images.entries()){
+    const h=next(),definition=next(),reactor=next();dict.push([3,'IMAGE_'+(i+1)],[350,definition]);
+    imageObjects.push(rec(0,'IMAGEDEF',5,definition,102,'{ACAD_REACTORS',330,dictHandle,330,reactor,102,'}',330,dictHandle,100,'AcDbRasterImageDef',90,0,1,im.path,10,im.width,20,im.height,11,1,21,1,280,1,281,0),rec(0,'IMAGEDEF_REACTOR',5,reactor,330,h,100,'AcDbRasterImageDefReactor',90,2,330,h));
+    const r=rec(0,'IMAGE',5,h,330,im.paperSpace?'1B':'17',100,'AcDbEntity',67,im.paperSpace?1:0,8,im.layer,410,im.paperSpace?name:'Model',100,'AcDbRasterImage',90,0,10,im.origin[0],20,im.origin[1],30,0,11,im.u[0],21,im.u[1],31,0,12,im.v[0],22,im.v[1],32,0,13,im.width,23,im.height,340,definition,70,3,280,0,281,50,282,50,283,0,360,reactor,71,1,91,2,14,-.5,24,-.5,14,im.width-.5,24,im.height-.5,290,0);(im.paperSpace?paperImages:modelImages).push(r);
+   }
+   appendSection('OBJECTS',[dict,...imageObjects]);const s=findSection('ENTITIES');records.splice(s+1,0,...modelImages);appendSection('ENTITIES',paperImages);
+   const classes=[['IMAGE','AcDbRasterImage',127,1],['IMAGEDEF','AcDbRasterImageDef',0,0],['IMAGEDEF_REACTOR','AcDbRasterImageDefReactor',1,0]];appendSection('CLASSES',classes.map(([n,c,flags,entity])=>rec(0,'CLASS',1,n,2,c,3,'ISM',90,flags,91,images.length,280,0,281,entity)));
+  }
+  setHeader('$TILEMODE',70,0);setHeader('$CTAB',1,name);setHeader('$PLIMMIN',10,0);setHeader('$PLIMMAX',10,36);setHeader('$LWDISPLAY',290,1);setHeader('$PSLTSCALE',70,0);setHeader('$LTSCALE',40,1);setHeader('$IMAGEFRAME',70,0);setHeader('$HANDSEED',5,serial.toString(16).toUpperCase());
+  const header=records[findSection('HEADER')],plim=header.findIndex(p=>p[0]===9&&p[1]==='$PLIMMAX');if(plim>=0&&header[plim+2]?.[0]===20)header[plim+2][1]='24';
+  return records.map(serialize).join('').replace(/\n/g,'\r\n');
+ }
+ function safeLayer(value){return String(value||'TT_PLAN').normalize('NFKC').replace(/[<>\/\\":;?*|=\x00-\x1f]/g,'_').trim().slice(0,200)||'TT_PLAN';}
+ async function buildPackage({html,pages,r,items,row,widths,k,source,valid,progress}){
+  if(typeof JSZip!=='function')throw Error('ZIP export is unavailable. Reload TerraTrace and retry.');const crs=ttCadCrsInfo();if(!TT_DXF_GEOGRAPHY[crs.epsg])throw Error('Set a Texas State Plane project coordinate system before creating CAD alignment sheets.');
+  const doc=new DOMParser().parseFromString(html,'text/html'),svgs=[...doc.querySelectorAll('section>svg')],zip=new JSZip(),assets=new Map(),manifest=[];
+  const filename=(state.projectName||'TerraTrace').replace(/[^a-z0-9_-]/gi,'_'),allMetadata=new Map();
+  const nativeFeature=(object,id,name)=>({type:'Feature',id,properties:{NAME:name,...(Array.isArray(object)?{vertices:object}:object||{})}});
+  function info(item,id,defaultName){
+   const f=item.sourceFeature,p=item.sourcePoint,line=item.sourceLine,appearance=f?.properties?._ttAppearance||p?._ttAppearance||(line?ttObjectStyles.lineAppearance(line):null),desc=f?ttLayerManager.objectDescriptor(f):p?ttObjectStyles.pointDescriptor(p):null;
+   const layer=safeLayer(appearance?.layer?.name||desc?.name||f?.properties?.CAD_LAYER||f?.properties?._kmzLayer||f?.properties?._layer||item.sourceName||defaultName);
+   const feature=f||nativeFeature(p||line,id,item.label||defaultName),extra={project:state.projectName,exportCRS:crs.code,style:item.lineStyle||null};
+   if(f){
+    const key=String(f.properties?._ownershipKey||ownershipKey(f));extra.ownershipKey=key;
+    if(state.ownershipTracts?.[key])extra.ownership={...state.ownershipTracts[key],notes:tractNotesForKey(key)};
+    const notes=tractNotesForKey(key);if(notes.length)extra.notes=notes;
+    for(const [field,store]of [['documents',state.tractDocuments],['folder',state.tractFolders],['googleFolder',state.googleTractFolders],['buildSheet',state.buildSheets]])if(store&&Object.hasOwn(store,key))extra[field]=store[key];
+    const rows=(state.ownershipRows||[]).filter(row=>row.key===key);if(rows.length)extra.stationing=rows;
+   }
+   const gis=ttDxfFeatureData(feature,item.sourceName||'TerraTrace',extra);return {layer,gis};
+  }
+  for(const item of items)allMetadata.set(String(item.alignmentItemId),info(item,item.alignmentItemId,item.parcel?'Landowners':item.label||'Map features'));
+  const clFeature=source.feature||(source.type==='reference'?state.reference[source.referenceIndex]?.features?.[source.featureIndex]:null),clLine=source.type==='cl'?state.cl:source.type==='original'?state.original:source.type==='cad'?state.lines[source.index]:null;
+  allMetadata.set('centerline',info({sourceFeature:clFeature,sourceLine:clLine,sourceName:source.name},'selected_cl','Centerline'));
+  row.forEach((o,i)=>allMetadata.set('row:'+i,info({sourceFeature:o.sourceFeature||o.feature,sourceName:o.name,sourceLine:o.source?.type==='cad'?state.lines[o.source.index]:null},'row_'+i,o.name||'ROW')));
+  for(let i=0;i<pages.length;i++){
+   if(!valid())throw Error('Alignment export cancelled because the project changed.');progress('Creating CAD sheet '+(i+1)+' of '+pages.length+'…');await new Promise(resolve=>setTimeout(resolve,0));
+   const sh=pages[i],svg=svgs[i],layers=new Map([['TT_VIEWPORT',7],['TT_SHEET_TEMPLATE',7],['TT_SHEET_TEXT',7],['TT_PLAN',7]]),images=[],metadata=new Map([...allMetadata].map(([id,d])=>[id,{...d}]));
+   const snap=paths=>new Map(paths.flat().map(p=>{const q=sh.f.map(p);return [q.map(v=>v.toFixed(2)).join(','),q];}));
+   for(const item of items){const d=metadata.get(String(item.alignmentItemId));if(d)d.snap=snap(item.paths||[item.point?[item.point]:[]]);}metadata.get('centerline').snap=snap([r.part(sh.a,sh.b)]);
+   const plan=svg.querySelector('.tt-plan-linework');if(!plan)throw Error('CAD sheet geometry is missing; regenerate the alignment sheets.');
+   const records=svgRecords(plan,doc,{model:true,sh,k,metadata,layers,images,assets});records.push(...svgRecords(svg,doc,{model:false,sh,k,metadata,layers,images,assets}));
+   const xyz=records.filter(x=>!x.paperSpace).flatMap(x=>x.points||x.loops?.flat()||[x.xyz]).filter(Boolean);if(!xyz.length)throw Error('No model geometry on CAD sheet '+(i+1));
+   const bounds=xyz.reduce((b,p)=>({minE:Math.min(b.minE,p[0]),maxE:Math.max(b.maxE,p[0]),minN:Math.min(b.minN,p[1]),maxN:Math.max(b.maxN,p[1]),minZ:0,maxZ:0}),{minE:Infinity,maxE:-Infinity,minN:Infinity,maxN:-Infinity,minZ:0,maxZ:0});
+   const name='Sheet_'+String(i+1).padStart(3,'0'),dxf=addLayout(ttCreateGeolocatedDxf(records,layers,bounds,crs),{name,sh,k,images}),file=filename+'_ALIGNMENT_'+String(i+1).padStart(3,'0')+'.dxf';zip.file(file,dxf);
+   manifest.push({file,sheet:i+1,startStation:r.station(sh.a,true),endStation:r.station(sh.b,true),crs:crs.code,epsg:crs.epsg,units:crs.unit,paperSize:'36 x 24 inches',modelEntities:records.filter(r=>!r.paperSpace).length,paperEntities:records.filter(r=>r.paperSpace).length});
+  }
+  for(const asset of assets.values())zip.file(asset.name,asset.base64,{base64:true});
+  zip.file('Sheet_Index.json',JSON.stringify({project:state.projectName,format:'TerraTrace alignment CAD sheets',sheets:manifest},null,2));
+  zip.file('README.txt','TERRATRACE — PRELIMINARY ALIGNMENT CAD SHEETS\r\n\r\nExtract the entire ZIP before opening a DXF. Keep the assets folder beside the drawings; it contains their aerial imagery and logos.\r\n\r\nEach DXF is one alignment sheet. Open its Sheet layout for the 24 x 36 inch template, bands, tables and plan viewport. Model-space geometry retains the project coordinate system and original map layers.\r\n\r\nSelect an exported feature block to inspect its Attributes in CAD. Full typed source data is also retained on the block and its geometry in TERRATRACE_GIS extension records; TTGISINFO.lsp reads it.\r\n\r\nThese are preliminary sheets. Check the coordinate system, a known control point, plot setup, and sheet content before use.\r\n');
+  zip.file('TTGISINFO.lsp',TT_DXF_ATTRIBUTE_READER.replace(/\n/g,'\r\n'));progress('Packaging '+pages.length+' CAD sheet'+(pages.length===1?'':'s')+'…');
+  const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:5}});if(!valid())throw Error('Alignment export cancelled because the project changed.');return {blob,filename:filename+'_ALIGNMENT_DXF_SHEETS.zip',manifest};
+ }
+ return {buildPackage,svgRecords,addLayout,pathParts};
+})();
+
+
 const ttAlignment = (() => {
  const MILE = 5280, EPS = 0.001;
  const allowed=()=>!!window.ttEnterpriseSessionToken?.()&&window.ttEnterpriseUser?.()?.role==='super_admin';
@@ -5584,6 +5884,29 @@ const ttAlignment = (() => {
   }
   return result;
  }
+ // Capture the displayed style, including unassigned/imported dash patterns.
+ // Editing highlights and wide invisible hit targets are not export styling.
+ function alignmentStrokeOptions(layer){
+  const o=layer.options||{},raw=o.dashArray;
+  const dash=(Array.isArray(raw)?raw:String(raw||'').split(/[ ,]+/)).map(Number).filter(n=>Number.isFinite(n)&&n>=0);
+  return {color:mapStroke(o.color,null),type:o.ttLineType||null,dashArray:dash.some(n=>n>0)?dash:[],dashOffset:Number.parseFloat(o.dashOffset)||0,size:Number(o.ttStrokeWidth??o.weight)||1.5,lineCap:/^(butt|round|square)$/.test(o.lineCap)?o.lineCap:'round',lineScale:Number(o.ttLineScale)||1,opacity:clamp(Number(o.opacity??1),0,1)};
+ }
+ function alignmentCenterlineStyle(source,snapshot){
+  const feature=source.feature||pickedFeature(source),key=source.type==='cad'?'cad:'+source.index:source.type;
+  const saved=feature?ttLayerManager.resolveFeature(feature):(['cl','cad','original'].includes(source.type)?ttLayerManager.resolveCAD(key):null);
+  const live=feature?snapshot.lineStyles?.get(feature):snapshot.cadStyles?.get(key);
+  const selectedCAD=source.type==='cad'&&(state.selectedLine===source.index||state.trimTarget===key);
+  const color=mapStroke((selectedCAD?saved?.color:null)||live?.color||(feature?snapshot.visible.get(feature):snapshot.cad.get(key))||saved?.color||source.mapColor,red);
+  const type=live?.type||saved?.type||'solid',scale=4.6*(live?.lineScale||1),definition=window.TTSurveyLineTypes?.get(type);
+  return {...saved,...live,managed:true,type,color,size:selectedCAD?saved?.size:(live?.size??saved?.size??3),printScale:scale,
+   dashArray:live?live.dashArray.map(n=>n*4.6):(definition?.dash||[]).map(n=>n*scale),dashOffset:(live?.dashOffset||0)*4.6,printedDash:true};
+ }
+ function alignmentMarkerStyle(layer){
+  const o=layer.options||{},icon=o.icon?.options||{};
+  if(String(icon.className||'').includes('tt-well-marker'))return {kind:'well',size:Number(icon.iconSize?.[0])||18,color:mapStroke(o.color,'#ffcc3e'),opacity:Number(o.opacity??1)};
+  if(typeof layer.getRadius==='function')return {kind:'circle',size:2*layer.getRadius(),color:mapStroke(o.color,'#d2a9ff'),weight:Number(o.weight)||1,fill:o.fill!==false,fillColor:mapStroke(o.fillColor,o.color||'#d2a9ff'),fillOpacity:clamp(Number(o.fillOpacity??.2),0,1),opacity:clamp(Number(o.opacity??1),0,1)};
+  return null;
+ }
  // Snapshot the rendered map linework before any optional corridor search.
  // Leaflet includes invisible wide hit targets: never count those as map geometry.
  function alignmentMapSnapshot(){
@@ -5595,24 +5918,38 @@ const ttAlignment = (() => {
    allowedRefs.add(f);
   }
   const renderedRefs=new Set(),visible=new Map(),outlines=new Set(),previews=[],cad=new Map(),materialVisible=new Map(),materialCad=new Map();
+  const lineStyles=new Map(),cadStyles=new Map(),points=new Map(),pointFeatures=new Map(),photos=new Map();
   const rememberRef=layer=>{if(!map.hasLayer(layer))return;renderedRefs.add(layer);layer.eachLayer?.(rememberRef);};
   rememberRef(refLayer);
   const visibleStroke=layer=>{const o=layer.options||{};return o.stroke!==false&&Number(o.opacity??1)>.01&&Number(o.weight??1)>0;};
   map.eachLayer(layer=>{
-   const f=layer.feature,o=layer.options||{},stroke=visibleStroke(layer);
-   if(stroke&&layer._ttAlignmentCADKey){cad.set(layer._ttAlignmentCADKey,o.color);materialCad.set(layer._ttAlignmentCADKey,o.ttSourceColor||layer.ttSourceColor||o.color);}
-   if(!map.hasLayer(layer)||!f?.geometry||!/(LineString|Polygon|Point)$/.test(f.geometry.type))return;
+   if(!map.hasLayer(layer))return;
    const pane=layer.getPane?.();if(pane&&typeof getComputedStyle==='function'){const css=getComputedStyle(pane);if(css.display==='none'||css.visibility==='hidden'||Number(css.opacity)===0)return;}
+   const f=layer.feature,o=layer.options||{},stroke=visibleStroke(layer),record=layer._ttPointRecord;
+   if(record&&Number(o.opacity??1)>.01&&!o.ttCadSymbolPreview){
+    if(o.ttCadSymbol&&window.TTCADSymbols?.get?.(record._ttSymbol?.type)){
+     const symbol={...record._ttSymbol,size:Number(o.icon?.options?.iconSize?.[0])||40};
+     if(o.ttPointColor)symbol.color=o.ttPointColor;else delete symbol.color;
+     points.set(record,{symbol});
+    }else points.set(record,{pointSymbol:{kind:record._ttPointImport||record._ttPointStyle?.shape==='circle-x'?'circle-x':'circle',iconCircle:true,size:Number(o.ttPointSize)||ttPointImport.sizeFor(record),color:mapStroke(o.ttPointColor,ttPointImport.colorFor(record)),labels:ttPointImport.labels(record)}});
+   }
+   if(stroke&&layer._ttAlignmentCADKey){cad.set(layer._ttAlignmentCADKey,o.color);cadStyles.set(layer._ttAlignmentCADKey,alignmentStrokeOptions(layer));materialCad.set(layer._ttAlignmentCADKey,o.ttSourceColor||layer.ttSourceColor||o.color);}
+   if(!f?.geometry||!/(LineString|Polygon|Point)$/.test(f.geometry.type))return;
    const marker=/Point$/.test(f.geometry.type)&&layer.getLatLng&&Number(o.opacity??1)>.01;
    if(!stroke&&!marker&&!(o.fill&&Number(o.fillOpacity??0)>.01&&/Polygon$/.test(f.geometry.type)))return;
    if(referenceFeatures.has(f)){
-    if(allowedRefs.has(f)&&renderedRefs.has(layer)){visible.set(f,o.color||f.properties?._color);materialVisible.set(f,o.ttSourceColor||layer.ttSourceColor||f.properties?._color||o.color);if(stroke)outlines.add(f);}
+    if(allowedRefs.has(f)&&renderedRefs.has(layer)){visible.set(f,o.color||f.properties?._color);materialVisible.set(f,o.ttSourceColor||layer.ttSourceColor||f.properties?._color||o.color);if(stroke){outlines.add(f);lineStyles.set(f,alignmentStrokeOptions(layer));}}
    }else if(layer._ttAlignmentPreviewSource!==undefined){
     if(!visible.has(f))previews.push({name:layer._ttAlignmentPreviewSource,features:[f],livePreview:true});
-    visible.set(f,o.color||f.properties?._color);materialVisible.set(f,o.ttSourceColor||layer.ttSourceColor||f.properties?._color||o.color);if(stroke)outlines.add(f);
+    visible.set(f,o.color||f.properties?._color);materialVisible.set(f,o.ttSourceColor||layer.ttSourceColor||f.properties?._color||o.color);if(stroke){outlines.add(f);lineStyles.set(f,alignmentStrokeOptions(layer));}
+   }
+   if(visible.has(f)&&marker){
+    const style=alignmentMarkerStyle(layer),ll=layer.getLatLng();
+    if(style){if(!pointFeatures.has(f))pointFeatures.set(f,[]);pointFeatures.get(f).push({coordinates:[ll.lng,ll.lat],pointSymbol:style});}
    }
   });
-  originalLayer.eachLayer(layer=>{if(map.hasLayer(layer)&&visibleStroke(layer)){cad.set('original',layer.options.color);materialCad.set('original',layer.options.ttSourceColor||layer.ttSourceColor||layer.options.color);}});
+  originalLayer.eachLayer(layer=>{if(map.hasLayer(layer)&&visibleStroke(layer)){cad.set('original',layer.options.color);cadStyles.set('original',alignmentStrokeOptions(layer));materialCad.set('original',layer.options.ttSourceColor||layer.ttSourceColor||layer.options.color);}});
+  let photoIndex=0;photoLayer.eachLayer(layer=>{const p=state.photos[photoIndex++];if(p&&map.hasLayer(layer)&&Number(layer.options?.opacity??1)>.01)photos.set(p,{kind:'photo',size:24,color:priorityColor(p.priority)});});
   const hiddenDesign=[];
   for(const g of state.reference)for(const f of g.features||(g.type==='Feature'?[g]:[])){
    if(visible.has(f)||!f.geometry||g._terraGISSearch||g._ownershipSearch)continue;
@@ -5627,7 +5964,7 @@ const ttAlignment = (() => {
   }
   if(!cad.has('original')&&state.original.length>1)hiddenDesign.push({projectPoints:state.original});
   if(!cad.has('cl')&&state.cl.length>1)hiddenDesign.push({projectPoints:state.cl});
-  return {visible,outlines,previews,cad,hiddenDesign,materialVisible,materialCad};
+  return {visible,outlines,previews,cad,hiddenDesign,materialVisible,materialCad,lineStyles,cadStyles,points,pointFeatures,photos};
  }
  function pickedVisible(source,feature,snapshot){
   if(feature)return snapshot.visible.has(feature);
@@ -5745,9 +6082,15 @@ const ttAlignment = (() => {
    if(!owner&&row.some(o=>o.paths.some(p=>matches(pts,p))))return;
    if(!area&&(sameCL(pts)||followsCL(pts)||extra.alignmentName||(!extra.operator&&namedCL(label))))return;
    const key=JSON.stringify([owner||label,extra.tract||'',paths]);if(seen.has(key))return;seen.add(key);
-   items.push({paths,area,owner,label,box,...extra,hiddenEdges:extra.parcel?hiddenEdges.filter(h=>overlaps([box[0]-1,box[1]-1,box[2]+1,box[3]+1],h.box)):[]});
+   items.push({paths,area,owner,label,box,...extra,alignmentItemId:items.length,hiddenEdges:extra.parcel?hiddenEdges.filter(h=>overlaps([box[0]-1,box[1]-1,box[2]+1,box[3]+1],h.box)):[]});
   }
-  function point(p,label,extra={}){items.push({...extra,point:p,label,box:[p[0]-1,p[1]-1,p[0]+1,p[1]+1]});}
+  const pointSources=new Map();
+  function point(p,label,extra={}){
+   if(!p.every(Number.isFinite)||!overlaps(buffer,[p[0],p[1],p[0],p[1]]))return;
+   const record=extra.sourcePoint||extra.sourceFeature,key=p.join(',');
+   if(record){if(!pointSources.has(record))pointSources.set(record,new Set());if(pointSources.get(record).has(key))return;pointSources.get(record).add(key);}
+   items.push({...extra,point:p,label,alignmentItemId:items.length,box:[p[0]-1,p[1]-1,p[0]+1,p[1]+1]});
+  }
   for(const set of sets)for(const [featureIndex,f] of set.features.entries()){
    const g=f.geometry,p=f.properties||{};
    const fallbackParcel=set.hubFallback===true&&snapshot.ownership?.mode==='hub'&&snapshot.ownership.features.has(f)&&/Polygon$/.test(g?.type||'');
@@ -5774,9 +6117,16 @@ const ttAlignment = (() => {
    const alignmentName=!operator&&[p.name,p.Name,p.NAME,p._kmzLayer,p._layer,cat,set.name].some(namedCL);
    const lineColor=mapStroke(visiblePipelines.get(f)||(set.referenceIndex!==undefined?(p._color||'#d2a9ff'):null),'#526a79');
    const lineStyle=ttLayerManager.resolveFeature(f,set.name);
-   const meta={crossingLabel:crossingLayerLabel(p,set.name,label,operator),alignmentName,operator,pipeline:isPipeline,pipelineId,pipelineColor,lineColor,lineStyle,road,roadEdge,roadName:/^(edge of road|road edge|edge of pavement|eop|road|roads)$/i.test(roadName)?'':roadName};
+   const meta={sourceFeature:f,sourceName:set.name,crossingLabel:crossingLayerLabel(p,set.name,label,operator),alignmentName,operator,pipeline:isPipeline,pipelineId,pipelineColor,lineColor,lineStyle,road,roadEdge,roadName:/^(edge of road|road edge|edge of pavement|eop|road|roads)$/i.test(roadName)?'':roadName};
 
-   if(g.type==='Point'||g.type==='MultiPoint'){if(alignmentName||(!operator&&namedCL(label)))continue;for(const pos of g.type==='Point'?[g.coordinates]:g.coordinates)point(project(pos),label,meta);continue;}
+   if(g.type==='Point'||g.type==='MultiPoint'){
+    if(alignmentName||(!operator&&namedCL(label)))continue;
+    for(const pos of g.type==='Point'?[g.coordinates]:g.coordinates){
+     const markers=snapshot.pointFeatures?.get(f)||[],shown=markers.find(m=>Math.abs(m.coordinates[0]-pos[0])<1e-8&&Math.abs(m.coordinates[1]-pos[1])<1e-8);
+     point(project(pos),label,{...meta,...(shown?{pointSymbol:shown.pointSymbol}:{pointSymbol:{kind:'circle',size:10,color:lineColor,fill:true,fillColor:lineColor,fillOpacity:.2,weight:1.5}})});
+    }
+    continue;
+   }
    if(/LineString$/.test(g.type)){
     for(const [partIndex,part] of lineParts(g).entries()){
      // Exclude the precise picked feature part, not unrelated crossing lines.
@@ -5799,14 +6149,14 @@ const ttAlignment = (() => {
    }
   }
   const cad=p=>p.e!=null?xy(p,k):project([p.lon,p.lat]);
-  if(snapshot.cad.has('cl')&&state.cl.length>1&&source.type!=='cl')add([state.cl.map(cad)],false,'','PROJECT CENTERLINE',{lineColor:mapStroke(snapshot.cad.get('cl'),'#1be7ff'),lineStyle:ttLayerManager.resolveCAD('cl')});
-  state.lines.forEach((line,i)=>{if(snapshot.cad.has('cad:'+i)&&(source.type!=='cad'||source.index!==i))add([line.map(cad)],false,'',line.name||'CAD LINE '+(i+1),{crossingLabel:crossingLayerLabel({LAYER:line.name||'CAD LINE '+(i+1)},'',''),lineColor:mapStroke(snapshot.cad.get('cad:'+i),'#77f39b'),lineStyle:ttLayerManager.resolveCAD('cad:'+i)});});
+  if(snapshot.cad.has('cl')&&state.cl.length>1&&source.type!=='cl')add([state.cl.map(cad)],false,'','PROJECT CENTERLINE',{sourceCADKey:'cl',sourceLine:state.cl,sourceName:'Edited centerline',lineColor:mapStroke(snapshot.cad.get('cl'),'#1be7ff'),lineStyle:ttLayerManager.resolveCAD('cl')});
+  state.lines.forEach((line,i)=>{if(snapshot.cad.has('cad:'+i)&&(source.type!=='cad'||source.index!==i))add([line.map(cad)],false,'',line.name||'CAD LINE '+(i+1),{sourceCADKey:'cad:'+i,sourceLine:line,sourceName:line.name||'CAD LINE '+(i+1),crossingLabel:crossingLayerLabel({LAYER:line.name||'CAD LINE '+(i+1)},'',''),lineColor:mapStroke(snapshot.cad.get('cad:'+i),'#77f39b'),lineStyle:ttLayerManager.resolveCAD('cad:'+i)});});
   for(const p of state.points){
-   const label=p.name||p.code||p.desc||'CAD POINT',symbol=p._ttSymbol;
-   if(symbol&&window.TTCADSymbols?.get?.(symbol.type)){
-    if($('showCad')?.checked)point(cad(p),label,{symbol:{...symbol}});
-   }else if(!namedCL(label))point(cad(p),label);
+   const shown=snapshot.points?.get(p);if(!shown)continue;
+   const label=p.name||p.code||p.desc||'CAD POINT';
+   if(shown.symbol||!namedCL(label))point(cad(p),label,{...shown,sourcePoint:p,sourceName:p._ttPointImport?.file||'CAD points'});
   }
+  for(const [p,pointSymbol] of snapshot.photos||[])point(cad(p),p.name||'PHOTO PIN',{pointSymbol,sourcePoint:p,sourceName:'Photo pins',photo:true});
   return items;
  }
  const red='#bb1824';
@@ -6094,7 +6444,8 @@ const ttAlignment = (() => {
     g+=segment([-220,outer[tempSide]],[220,outer[tempSide]],'stroke="'+esc(tc)+'" stroke-width="5" stroke-dasharray="16 7"');
     g+=text(tempSide===0?-136:151,'TEMP '+ft(s.tw[tempSide]),42);
    }
-   g+=segment([-270,cl],[270,cl],'stroke="'+red+'" stroke-width="7"')+fitted(0,10,'CL',40,120,mid+' fill="white" stroke="'+red+'" stroke-width="3" paint-order="stroke" font-weight="bold"');
+   const clStyle=widths.clStyle||{color:widths.clColor||red},clColor=mapStroke(clStyle.color,widths.clColor||red);
+   g+=alignmentStroke([[-270,cl],[270,cl]],clStyle,alignmentCenterlineWeight(clStyle),0,clColor)+fitted(0,10,'CL',40,120,mid+' fill="white" stroke="'+esc(clColor)+'" stroke-width="2" paint-order="stroke" font-weight="bold"');
    const top=tempSide===0&&s.tw[0]>.005?outer[0]:ys[0],bottom=tempSide===1&&s.tw[1]>.005?outer[1]:ys[1];
    g+=segment([-285,top],[-285,bottom],'stroke="'+ink+'" stroke-width="3"');for(const yy of [top,bottom])g+=segment([-295,yy],[-275,yy],'stroke="'+ink+'" stroke-width="3"');
    g+=text(226,ft(s.permTotal)+' PERM  ·  '+ft(s.total)+' TOTAL ROW',42);
@@ -6136,14 +6487,38 @@ const ttAlignment = (() => {
  }
  // Keep chosen map strokes readable on reduced sheets without enlarging glyphs.
  function alignmentLineWeight(style,fallback){return style?.explicitSize?clamp(Number(style.size)*2.4,2,12):fallback;}
+ // Centerlines use thinner print strokes than map display widths.
+ function alignmentCenterlineWeight(style){
+  const size=Number(style?.size);return Number.isFinite(size)&&size>0?clamp(size*1.15,2.5,5):3.5;
+ }
+ function alignmentDash(style){
+  const scale=Number(style?.printScale)||4.6;
+  if(Array.isArray(style?.dashArray))return style.dashArray.map(n=>Number(n)*(style.printedDash?1:4.6)).filter(n=>Number.isFinite(n)&&n>=0);
+  return (window.TTSurveyLineTypes?.get(style?.type)?.dash||[]).map(n=>n*scale);
+ }
+ function alignmentDashAttributes(style,distance=0){
+  const dash=alignmentDash(style);return dash.some(n=>n>0)?' stroke-dasharray="'+dash.join(' ')+'" stroke-dashoffset="'+((Number(style?.dashOffset)||0)+distance)+'"':'';
+ }
+ function alignmentStroke(points,style={},weight=3.5,distance=0,color){
+  const stroke=mapStroke(color||style.color,red),scale=Number(style.printScale)||4.6;
+  let svg=TTSurveyLineTypes.svg(points,{type:style.type||'solid',color:stroke,strokeWidth:weight,scale,halo:false,opacity:style.opacity??1});
+  // The first path is the base stroke; decorative glyphs retain their own paths.
+  // Apply the real map dash even when no Layer Manager override exists.
+  svg=svg.replace(/<path\b[^>]*\/>/,tag=>tag.replace(/\s+stroke-dash(?:array|offset)="[^"]*"/g,'').replace(/\/>$/,alignmentDashAttributes(style,distance)+'/>' ));
+  return svg;
+ }
+ function drawAlignmentCenterline(r,sh,widths){
+  const style=widths.clStyle||{color:widths.clColor||red},color=mapStroke(style.color,widths.clColor||red),weight=alignmentCenterlineWeight(style);
+  return '<g class="tt-alignment-centerline" data-line-type="'+esc(style.type||'solid')+'" data-centerline-color="'+esc(color)+'" data-stroke-width="'+weight+'" data-dash-array="'+alignmentDash(style).join(' ')+'">'+alignmentStroke(sh.f.pts.map(sh.f.map),style,weight,sh.a,color)+'</g>';
+ }
  // Emphasize accepted pipe-material intervals on the selected CL only.
  // Source linework is never redrawn here; the route supplies exact endpoints and bends.
  function drawPipeChangePlan(r,sh,widths){
   const materials=r.pipeMaterials,rules=materials?.schedule?.rules||[];
   const runs=materials?.colorRuns||materials?.runs||[];
   if(!runs.length||!rules.length)return '';
-  const baseWidth=alignmentLineWeight(widths?.clStyle,7);
-  const weight=Math.max(14,Math.min(24,baseWidth*2));
+  const baseWidth=alignmentCenterlineWeight(widths?.clStyle);
+  const weight=clamp(baseWidth*1.65,4.5,8.25);
   const halos=[],edges=[],lines=[];
   for(const run of runs){
    if(!Number.isInteger(run.rule)||run.rule<0||!rules[run.rule])continue;
@@ -6151,11 +6526,11 @@ const ttAlignment = (() => {
    if(!Number.isFinite(a)||!Number.isFinite(b)||b-a<=EPS)continue;
    const color=mapStroke(rules[run.rule].color,null);if(!color)continue;
    const d=path(r.part(a,b).map(sh.f.map));
-   const shape='d="'+d+'" fill="none" stroke-linecap="butt" stroke-linejoin="round"';
-   // Draw the casing for every run first so adjoining colors retain their common limit.
-   halos.push('<path class="tt-pipe-change-halo" '+shape+' stroke="#ffffff" stroke-width="'+(weight+6)+'"/>');
+   const shape='d="'+d+'" fill="none" stroke-linecap="butt" stroke-linejoin="round"'+alignmentDashAttributes(widths?.clStyle,a);
+   // Dash phase follows the selected CL so overlays never fill its gaps.
+   halos.push('<path class="tt-pipe-change-halo" '+shape+' stroke="#ffffff" stroke-width="'+(weight+1.8)+'"/>');
    const rgb=pipeRGB(color),bright=rgb&&(.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]>180);
-   if(bright)edges.push('<path class="tt-pipe-change-edge" '+shape+' stroke="#34434b" stroke-width="'+(weight+3)+'"/>');
+   if(bright)edges.push('<path class="tt-pipe-change-edge" '+shape+' stroke="#34434b" stroke-width="'+(weight+1)+'"/>');
    lines.push('<path class="tt-pipe-change-line" data-pipe-rule="'+run.rule+'" data-start-distance="'+a+'" data-end-distance="'+b+'" '+shape+' stroke="'+esc(color)+'" stroke-width="'+weight+'"/>');
   }
   return lines.length?'<g class="tt-pipe-changes" aria-label="Pipe material sections" pointer-events="none">'+halos.join('')+edges.join('')+lines.join('')+'</g>':'';
@@ -6176,14 +6551,40 @@ const ttAlignment = (() => {
   const rotation=((mapRotation+northAngle)%360+360)%360,rad=rotation*Math.PI/180;
   const half=size*(Math.abs(Math.cos(rad))+Math.abs(Math.sin(rad)))/2+8;
   const box=[x-half,y-half,x+half,y+half],color=mapStroke(meta.color,null)||undefined;
-  return {x,y,size,rotation,box,html:'<g class="tt-cad-symbol-plan" data-symbol-type="'+esc(meta.type)+'" data-symbol-box="'+box.join(' ')+'" aria-label="'+esc(item.label||meta.type)+'" transform="translate('+x+' '+y+') rotate('+rotation+') scale('+(size/64)+')">'+catalog.body(meta.type,color,{paper:true})+'</g>'};
+  return {x,y,size,rotation,box,html:'<g class="tt-cad-symbol-plan" data-alignment-item-id="'+esc(item.alignmentItemId??'')+'" data-symbol-type="'+esc(meta.type)+'" data-symbol-box="'+box.join(' ')+'" aria-label="'+esc(item.label||meta.type)+'" transform="translate('+x+' '+y+') rotate('+rotation+') scale('+(size/64)+')">'+catalog.body(meta.type,color,{paper:true})+'</g>'};
+ }
+ // Reproduce the point symbol actually displayed on the map. These vector
+ // shapes use the same source sizes/colors as the map; editing grips are omitted.
+ function alignmentMapSymbolLayout(item,proj){
+  const m=item.pointSymbol;if(!item.point||!m)return null;
+  const [x,y]=proj(item.point),size=clamp(Number(m.size)||10,2,128)*2.4,color=mapStroke(m.color,'#d2a9ff');
+  let body='',box=[x-size/2-5,y-size/2-5,x+size/2+5,y+size/2+5];
+  if(m.kind==='circle-x'){
+   body='<g transform="scale('+(size/16)+') translate(-8 -8)" fill="none" stroke-linecap="round"><circle cx="8" cy="8" r="6" stroke="#ffffff" stroke-width="2.5"/><path d="M3.76 3.76L12.24 12.24M3.76 12.24L12.24 3.76" stroke="#ffffff" stroke-width="2.5"/><circle cx="8" cy="8" r="6" stroke="'+esc(color)+'" stroke-width="1.3"/><path d="M3.76 3.76L12.24 12.24M3.76 12.24L12.24 3.76" stroke="'+esc(color)+'" stroke-width="1.3"/></g>';
+  }else if(m.kind==='well'){
+   body='<g transform="scale('+(size/18)+') translate(-9 -9)"><path d="M9 2 L16 15 H2 Z" fill="'+esc(color)+'" stroke="#161b22" stroke-width="2"/></g>';
+  }else if(m.kind==='photo'){
+   body='<g transform="scale('+(size/24)+') translate(-10 -21) rotate(-45 9.5 9.5)"><path d="M9.5 0 C14.747 0 19 4.253 19 9.5 C19 14.747 14.747 19 9.5 19 H2 Q0 19 0 17 V9.5 C0 4.253 4.253 0 9.5 0 Z" fill="'+esc(color)+'" stroke="#fff" stroke-width="2"/><circle cx="7.5" cy="7.5" r="2.5" fill="#fff"/></g>';
+   box=[x-size*.58-5,y-size-5,x+size*.58+5,y+size*.12+5];
+  }else if(m.iconCircle){
+   body='<circle r="'+size*6/16+'" fill="'+esc(color)+'" stroke="#ffffff" stroke-width="'+size/8+'"/>';
+  }else{
+   body='<circle r="'+size/2+'" stroke="'+esc(color)+'" stroke-width="'+(clamp(Number(m.weight)||1,0,12)*2.4)+'" fill="'+(m.fill===false?'none':esc(mapStroke(m.fillColor,color)))+'" fill-opacity="'+clamp(Number(m.fillOpacity??.2),0,1)+'" opacity="'+clamp(Number(m.opacity??1),0,1)+'"/>';
+  }
+  const labelLines=(m.labels||[]).map(String).filter(Boolean),font=28,lineHeight=34,lx=size/2+12,ly=-(labelLines.length-1)*lineHeight/2+font*.35;
+  if(labelLines.length){
+   const labelWidth=Math.min(700,Math.max(...labelLines.map(s=>s.length*font*.6)));
+   body+=labelLines.map((value,i)=>fitted(lx,ly+i*lineHeight,value,font,700,'fill="'+esc(color)+'" stroke="white" stroke-width="3" paint-order="stroke"')).join('');
+   box=[Math.min(box[0],x+lx),Math.min(box[1],y+ly-font),Math.max(box[2],x+lx+labelWidth+5),Math.max(box[3],y+ly+(labelLines.length-1)*lineHeight+6)];
+  }
+  return {x,y,size,rotation:0,box,html:'<g class="tt-map-symbol-plan" data-alignment-item-id="'+esc(item.alignmentItemId??'')+'" data-symbol-type="'+esc(m.kind)+'" data-symbol-color="'+esc(color)+'" data-symbol-box="'+box.join(' ')+'" aria-label="'+esc(item.label||m.kind)+'" transform="translate('+x+' '+y+')">'+body+'</g>'};
  }
  function drawPlan(r,sh,items,spans,k,row,widths){
   const {a,b,f}=sh,proj=f.map,plan=[],symbols=[],symbolBoxes=[],labels=[],geometry=[],noticeExtras=[];
   if(sh.aerial)plan.push('<image x="157" y="1377" width="5700" height="1620" preserveAspectRatio="none" opacity="1" href="'+sh.aerial+'"/>');
   const symbolLayouts=new Map();
-  for(const item of items){if(item.symbol){const layout=alignmentSymbolLayout(item,proj,k);if(layout)symbolLayouts.set(item,layout);}}
-  const local=items.filter(item=>overlaps(item.box,f.box)||(symbolLayouts.has(item)&&overlaps(symbolLayouts.get(item).box,[157,1377,5857,2997])));
+  for(const item of items){const layout=item.symbol?alignmentSymbolLayout(item,proj,k):alignmentMapSymbolLayout(item,proj);if(layout)symbolLayouts.set(item,layout);}
+  const local=items.filter(item=>{if(!item.point)return overlaps(item.box,f.box);const layout=symbolLayouts.get(item),p=proj(item.point);return overlaps(layout?.box||[...p,...p],[157,1377,5857,2997]);});
   const ranges=spans.filter(s=>s.a<b&&s.b>a);
   const subject=new Set(ranges.map(s=>s.item));
   const occupied=[[5400,1390,5857,1840]];
@@ -6195,6 +6596,7 @@ const ttAlignment = (() => {
     else{const [x,y]=proj(item.point);plan.push('<circle cx="'+x+'" cy="'+y+'" r="7" fill="#334d60"/>');}
     continue;
    }
+   plan.push('<g class="tt-plan-feature" data-alignment-item-id="'+esc(item.alignmentItemId??'')+'">');
    const d=item.paths.map(pts=>path(pts.map(proj))+(item.area?'Z':'')).join('');for(const pts of item.paths){geometry.push(pts.map(proj));if(item.area&&pts.length>2)noticeExtras.push([proj(pts.at(-1)),proj(pts[0])]);}
    const lineStyle=item.lineStyle;
    if(item.parcel||item.owner){
@@ -6211,10 +6613,10 @@ const ttAlignment = (() => {
    }else{
     plan.push('<path d="'+d+'" fill="none" fill-rule="evenodd" stroke="'+esc(item.area?'#526a79':mapStroke(item.lineColor,'#526a79'))+'" stroke-width="3" '+(item.area?'':'stroke-dasharray="18 7"')+'/>');
    }
+   plan.push('</g>');
   }
-  for(const o of row){if(!overlaps(o.box,f.box))continue;const t=types[o.type],color=mapStroke(o.color,t.color),dash=t.dash?' stroke-dasharray="'+t.dash+'"':'';for(const pts of o.paths){const projected=pts.map(proj);geometry.push(projected);if(o.lineStyle?.managed){plan.push(TTSurveyLineTypes.svg(projected,{type:o.lineStyle.type,color:mapStroke(o.lineStyle.color,color),weight:5.5,strokeWidth:alignmentLineWeight(o.lineStyle,5.5),scale:4.6,bounds:[157,1377,5857,2997],halo:true}));}else{const d=path(projected);plan.push('<path d="'+d+'" fill="none" stroke="white" stroke-width="10"'+dash+'/><path d="'+d+'" fill="none" stroke="'+esc(color)+'" stroke-width="5.5"'+dash+'/>');}}}
-  if(widths.clStyle?.managed){plan.push(TTSurveyLineTypes.svg(f.pts.map(proj),{type:widths.clStyle.type,color:mapStroke(widths.clStyle.color,widths.clColor||red),weight:7,strokeWidth:alignmentLineWeight(widths.clStyle,7),scale:4.6,bounds:[157,1377,5857,2997],halo:true}));}
-  else plan.push('<path d="'+path(f.pts.map(proj))+'" fill="none" stroke="white" stroke-width="14"/><path d="'+path(f.pts.map(proj))+'" fill="none" stroke="'+red+'" stroke-width="7" stroke-linejoin="round"/>');
+  for(const [rowIndex,o] of row.entries()){if(!overlaps(o.box,f.box))continue;plan.push('<g class="tt-plan-row" data-alignment-row-index="'+rowIndex+'">');const t=types[o.type],color=mapStroke(o.color,t.color),dash=t.dash?' stroke-dasharray="'+t.dash+'"':'';for(const pts of o.paths){const projected=pts.map(proj);geometry.push(projected);if(o.lineStyle?.managed){plan.push(TTSurveyLineTypes.svg(projected,{type:o.lineStyle.type,color:mapStroke(o.lineStyle.color,color),weight:5.5,strokeWidth:alignmentLineWeight(o.lineStyle,5.5),scale:4.6,bounds:[157,1377,5857,2997],halo:true}));}else{const d=path(projected);plan.push('<path d="'+d+'" fill="none" stroke="white" stroke-width="10"'+dash+'/><path d="'+d+'" fill="none" stroke="'+esc(color)+'" stroke-width="5.5"'+dash+'/>');}}plan.push('</g>');}
+  plan.push(drawAlignmentCenterline(r,sh,widths));
   plan.push(drawPipeChangePlan(r,sh,widths));
   plan.push(...symbols);
   // Existing label positions stay identical unless a placed symbol blocks them.
@@ -6236,7 +6638,7 @@ const ttAlignment = (() => {
    let nx=(v[1]-u[1])/den,ny=(u[0]-v[0])/den;if(ny>0){nx=-nx;ny=-ny;}
    const size=end?90:20;
    noticeExtras.push([[p[0]-size*nx,p[1]-size*ny],[p[0]+size*nx,p[1]+size*ny]]);
-   plan.push(segment([p[0]-size*nx,p[1]-size*ny],[p[0]+size*nx,p[1]+size*ny],'stroke="'+(end?'#141b21':red)+'" stroke-width="3"'+(end?' stroke-dasharray="10 6"':'')));
+   plan.push(segment([p[0]-size*nx,p[1]-size*ny],[p[0]+size*nx,p[1]+size*ny],'stroke="'+(end?'#141b21':mapStroke(widths.clColor,red))+'" stroke-width="3"'+(end?' stroke-dasharray="10 6"':'')));
    const x=p[0]+(end?0:28*nx),y=p[1]+(end?-105:32*ny);
    if(end&&label){const preferredX=clamp(x,650,5350),w=label.length*42*.66/2+10,boxAt=(tx,ty)=>[tx-w,ty-48,tx+w,ty+14],[cx,cy]=avoidSymbolLabel(preferredX,y,boxAt);symbolLabelLeader(p,cx,cy,boxAt,preferredX,y);labels.push(txt(cx,cy,label,42,mid+' '+halo+' font-weight="bold"'));occupied.push(boxAt(cx,cy));}
    else if(!end){const rad=-55*Math.PI/180,c=Math.cos(rad),s=Math.sin(rad),w=label.length*40*.68,boxAt=(tx,ty)=>bounds([[-8,-46],[w+8,-46],[-8,12],[w+8,12]].map(([u,v])=>[tx+u*c-v*s,ty+u*s+v*c])),[lx,ly]=avoidSymbolLabel(x,y,boxAt);symbolLabelLeader(p,lx,ly,boxAt,x,y);labels.push(txt(lx,ly,label,40,'transform="rotate(-55 '+lx+' '+ly+')" '+halo));occupied.push(boxAt(lx,ly));}
@@ -6316,7 +6718,7 @@ const ttAlignment = (() => {
    'STRUCTURES SHOULD BE UNCOVERED OR OTHERWISE LOCATED BY THE OWNERS OF',
    'THE FACILITIES.'
   ].map((t,i)=>fitted(1120,85+39*i,t,36,2200,mid)).join('')+'</g>';
-  return '<g clip-path="url(#planWindow)">'+plan.join('')+txt(3010,2880,'PRELIMINARY',118,mid+' fill="'+red+'" fill-opacity=".27" font-weight="900" letter-spacing="6"')+(noticePos.outside?'':contractor)+labels.join('')+arrow+survey.html+rowDetail+'</g>'+(noticePos.outside?contractor:'');
+  return '<g clip-path="url(#planWindow)"><g class="tt-plan-linework">'+plan.join('')+'</g>'+txt(3010,2880,'PRELIMINARY',118,mid+' fill="'+red+'" fill-opacity=".27" font-weight="900" letter-spacing="6"')+(noticePos.outside?'':contractor)+labels.join('')+arrow+survey.html+rowDetail+'</g>'+(noticePos.outside?contractor:'');
  }
  // Workspace intervals use the same sheet-local detection as the bubble.
  // Both sides can appear on one sheet; gaps remain unhatched.
@@ -6339,7 +6741,7 @@ const ttAlignment = (() => {
    for(let x=x0-height;x<x1;x+=15){const a=Math.max(0,x0-x),b=Math.min(height,x1-x);if(b>a)hatch+='M'+(x+a)+' '+(lo+a)+'L'+(x+b)+' '+(lo+b)+' ';}
    parts.push('<path d="'+hatch+'" fill="none" stroke="#59636a" stroke-width="2.8"/>',line(x0,outer,x1,outer,runColor,8,'35 13'),line(x0,inner,x0,outer,runColor,4,'15 8'),line(x1,inner,x1,outer,runColor,4,'15 8'));
   }
-  parts.push(line(left,upper,right,upper,pc,8,'35 13'),line(left,lower,right,lower,pc,8,'35 13'),line(left,cy,right,cy,cc,9));
+  parts.push(line(left,upper,right,upper,pc,8,'35 13'),line(left,lower,right,lower,pc,8,'35 13'),'<g class="tt-workspace-centerline">'+alignmentStroke([[left,cy],[right,cy]],widths.clStyle||{color:cc},alignmentCenterlineWeight(widths.clStyle),0,cc)+'</g>');
   parts.push('<rect x="'+(c-655)+'" y="'+(cy-31)+'" width="1310" height="62" fill="white"/>',fitted(c,cy+17,'℄ OF PROPOSED EASEMENT',50,1270,mid+' fill="'+esc(cc)+'" stroke="#555" stroke-width=".8" paint-order="stroke" font-weight="bold"'));
   function dimension(x,y1,y2,value){
    const y=(y1+y2)/2,span=Math.abs(y2-y1),size=43;
@@ -6781,7 +7183,7 @@ const ttAlignment = (() => {
    const {source,pts,groups}=chosen;
    const overlay=state.stationingOverlay,same=sourceMatch(source,overlay?.source);
    const project=state.projectName,crs=state.crs,identity=state.reference,eqs=structuredClone(state.stationEquations||[]);
-   const options='<label for="alignStart">Beginning station</label><input id="alignStart" value="'+formatStation(same?overlay.start:0,2)+'">'+(eqs.length?'<label><input id="alignEq" type="checkbox" style="width:auto" '+(same?'checked':'')+'> Apply project station equations ('+eqs.length+')</label>':'');
+   const options='<label for="alignOutput">Output</label><select id="alignOutput"><option value="html">Printable alignment sheets</option><option value="dxf">DXF — one drawing per sheet (ZIP)</option><option value="both">Printable sheets + DXF package</option></select><p class="note">Each CAD drawing includes one sheet layout, the template, bands, tables, and geolocated plan geometry with layers and feature attributes. Extract the entire ZIP to keep imagery and logos with the drawings.</p><label for="alignStart">Beginning station</label><input id="alignStart" value="'+formatStation(same?overlay.start:0,2)+'">'+(eqs.length?'<label><input id="alignEq" type="checkbox" style="width:auto" '+(same?'checked':'')+'> Apply project station equations ('+eqs.length+')</label>':'');
    openModal('Preliminary alignment sheets','<p><b>'+esc(source.name||'Selected line')+'</b></p>'+options+'<label for="alignAFE">AFE number (optional)</label><input id="alignAFE" maxlength="30" placeholder="Enter project AFE number">'+pipeMaterialEditor()+'<label for="alignPermWidth">Permanent ROW total width (ft)</label><input type="number" min="0.01" step="any" id="alignPermWidth" value="50"><label for="alignTempWidth">Additional temporary ROW width (one side, ft)</label><input type="number" min="0" step="any" id="alignTempWidth" value="25"><p class="note">One ROW detail per sheet at the midpoint. Dimensions are user-defined only, not measured from the map. Permanent width is total (50 ft = 25 ft each side); temporary width is additional on one side only (50 ft permanent + 25 ft temporary = 75 ft total ROW). The detail is not to scale and does not add or alter map geometry. The workspace band uses the entered widths and follows TEMP station intervals on each rotated plan view, including side changes within a sheet. ATWS boxes stay in the plan view only; short isolated automatic reversals under 100 ft may be omitted to avoid mistaking ATWS fragments for TEMP. If no TEMP boundary is picked, visible parallel design lines near the entered outer ROW offset are checked automatically. Unmatched limits are left unhatched and flagged for review. The single bubble uses the side at the sheet midpoint when verified.</p><label><input type="checkbox" id="alignAerial" checked> Include aerial imagery in plan view</label><p class="note">'+types.map((t,i)=>t.name+': '+groups[i].length).join(' · ')+'</p><p class="note">24 × 36 in template · Larger labels for 11 × 17 reduced prints · Print buttons for both sizes · Up to 5,280 ft per sheet. The plan view includes coordinate and line bearing/distance tables (grid feet and WGS84). Dense vertex or tract sections may be shortened to fit. Tracts are numbered in route order; displayed feet and rods are the crossed length on each sheet. Visible landowner KML/KMZ takes priority for all ownership and property crossings; otherwise use visible parcel polygons. Only if neither is visible, and Search Cloudflare FlatGeobuf GIS is enabled, perform a fresh Data Hub land_parcels search for this route. Never combine KML/KMZ with GIS ownership; hidden cached parcels are excluded. Other linework remains visible-map only. OWNERSHIP FALLBACK · v4. Property-line labels within 2 feet of one another are consolidated. Road crossings between tracts use the two facing tract edges for edge-of-road stations. Point features within 1 ft of the route also appear in the band. Pipeline crossing edges within 10 ft with matching operator and parallel geometry are combined at their midpoint (different pipeline IDs stay separate).</p><div class="note" role="status" id="alignProgress"></div>',async()=>{
     const btn=$('modalOK'),progress=$('alignProgress');
     if(btn.disabled)return;
@@ -6789,7 +7191,8 @@ const ttAlignment = (() => {
     let phase='project';
     try{
      if(!valid())return;
-     const aerial=$('alignAerial').checked;
+     const aerial=$('alignAerial').checked,output=$('alignOutput')?.value||'html';
+     if(output!=='html'&&!TT_DXF_GEOGRAPHY[ttCadCrsInfo().epsg])throw Error('Set a Texas State Plane project coordinate system before creating CAD alignment sheets.');
      const afe=$('alignAFE').value.trim();
      const pipeSchedule=readPipeMaterials();
      const perm=Number($('alignPermWidth').value),temp=Number($('alignTempWidth').value);
@@ -6823,23 +7226,25 @@ const ttAlignment = (() => {
      }
      if(!valid())return;
      phase='geometry';progress.textContent='Calculating stations, parcel limits and crossings…';await new Promise(resolve=>setTimeout(resolve,0));if(!valid())return;
-     const row=groups.flatMap((g,type)=>g.filter(o=>pickedVisible(o.source,o.feature,mapSnapshot)&&(!o.feature?.geometry||!/Polygon$/.test(o.feature.geometry.type)||mapSnapshot.outlines.has(o.feature))).map(o=>{const paths=o.paths.map(p=>p.map(q=>xy(q,k)));return {type,paths,name:[o.name,o.feature?.properties?.name,o.feature?.properties?.Name,o.feature?.properties?._kmzLayer,o.feature?.properties?._layer].filter(Boolean).join(' · '),color:mapStroke(mapSnapshot.visible.get(o.feature)||mapSnapshot.cad.get(o.source?.type==='cad'?'cad:'+o.source.index:o.source?.type)||o.feature?.properties?._color||o.color,types[type].color),lineStyle:o.feature?ttLayerManager.resolveFeature(o.feature):ttLayerManager.resolveCAD(o.source?.type==='cad'?'cad:'+o.source.index:o.source?.type),box:bounds(paths.flat())};}));
+     const row=groups.flatMap((g,type)=>g.filter(o=>pickedVisible(o.source,o.feature,mapSnapshot)&&(!o.feature?.geometry||!/Polygon$/.test(o.feature.geometry.type)||mapSnapshot.outlines.has(o.feature))).map(o=>{const paths=o.paths.map(p=>p.map(q=>xy(q,k)));return {type,paths,sourceFeature:o.feature,source:o.source,name:[o.name,o.feature?.properties?.name,o.feature?.properties?.Name,o.feature?.properties?._kmzLayer,o.feature?.properties?._layer].filter(Boolean).join(' · '),color:mapStroke(mapSnapshot.visible.get(o.feature)||mapSnapshot.cad.get(o.source?.type==='cad'?'cad:'+o.source.index:o.source?.type)||o.feature?.properties?._color||o.color,types[type].color),lineStyle:o.feature?ttLayerManager.resolveFeature(o.feature):ttLayerManager.resolveCAD(o.source?.type==='cad'?'cad:'+o.source.index:o.source?.type),box:bounds(paths.flat())};}));
      const items=collect(r,source,sets,k,row,mapSnapshot),spans=analyze(r,items),tractGroups=groupAlignmentTracts(spans);
      const roadStations=r.events.filter(e=>e.item?.road||/^EDGE OF ROAD/i.test(e.label)).map(e=>e.d);
      const materialResult=pipeIntervals(r,pipeCandidates(r,source,groups,k,mapSnapshot,pipeSchedule),pipeSchedule,roadStations);
      r.pipeMaterials={...materialResult,schedule:pipeSchedule};
      setPipeChangeEvents(r,materialResult.runs);
-     const clFeature=source.feature||pickedFeature(source),clColor=mapStroke((clFeature?mapSnapshot.visible.get(clFeature):mapSnapshot.cad.get(source.type==='cad'?'cad:'+source.index:source.type))||source.mapColor,red);
-     const clStyle=clFeature?ttLayerManager.resolveFeature(clFeature):(['cad','cl','original'].includes(source.type)?ttLayerManager.resolveCAD(source.type==='cad'?'cad:'+source.index:source.type):null);
-     const pages=sheets(r,tractGroups),widths={nominal:{perm,temp},row,items,clColor,clStyle:clStyle?.managed?clStyle:null};
+     const clStyle=alignmentCenterlineStyle(source,mapSnapshot),clColor=clStyle.color;
+     const pages=sheets(r,tractGroups),widths={nominal:{perm,temp},row,items,clColor,clStyle};
      phase='aerial';if(aerial){const cache=new Map();for(let i=0;i<pages.length;i++){if(!valid())return;const sh=pages[i],key=sh.a+':'+sh.b;const label='Sheet '+(i+1)+' of '+pages.length;progress.textContent=label+' · loading aerial imagery…';if(!cache.has(key)){try{cache.set(key,await aerialFor(sh,k,valid,msg=>{if(valid())progress.textContent=label+msg;}));}catch(e){if(!valid())return;throw Error('Aerial imagery unavailable on sheet '+(i+1)+' after tile retries. '+e.message+' Your selected lines are retained. Click Generate to retry, or uncheck Include aerial imagery to export without it.');}}sh.aerial=cache.get(key);}}
      if(!valid())return;
      sourceNote+=(partial?' · PARTIAL GIS COVERAGE':'')+' · Other linework: displayed map only';
      if(!spans.length)sourceNote+=' · No intersecting ownership data';
      if(materialResult.skippedRoad)sourceNote+=' · REVIEW: '+materialResult.skippedRoad+' road-only color run(s) without mapped road crossing; default/other pipe used';
      const html=documentHtml(r,items,spans,k,source.name||'Selected alignment',sourceNote,pages,row,widths,tractGroups,afe);
-     download((project.replace(/[^a-z0-9_-]/gi,'_')||'TerraTrace')+'_PRELIMINARY_ALIGNMENT_SHEETS.html',new Blob([html],{type:'text/html;charset=utf-8'}));
-     closeModal();status('Alignment sheets downloaded. Open the file to print or save a PDF.'+(partial?' Some GIS datasets were incomplete.':'')+(materialResult.skippedRoad?' REVIEW: '+materialResult.skippedRoad+' road-only material runs lacked a mapped road crossing.':''));
+     const cad=output==='html'?null:await ttAlignmentCad.buildPackage({html,pages,r,items,row,widths,k,source,valid,progress:message=>{if(valid())progress.textContent=message;}});
+     if(!valid())return;
+     if(output!=='dxf')download((project.replace(/[^a-z0-9_-]/gi,'_')||'TerraTrace')+'_PRELIMINARY_ALIGNMENT_SHEETS.html',new Blob([html],{type:'text/html;charset=utf-8'}));
+     if(cad)download(cad.filename,cad.blob);
+     closeModal();status((output==='html'?'Alignment sheets downloaded. Open the file to print or save a PDF.':output==='dxf'?'CAD alignment sheets downloaded. Extract the ZIP and open each drawing’s Sheet layout.':'Printable sheets and CAD alignment package downloaded. Extract the ZIP before opening the DXF drawings.')+(partial?' Some GIS datasets were incomplete.':'')+(materialResult.skippedRoad?' REVIEW: '+materialResult.skippedRoad+' road-only material runs lacked a mapped road crossing.':''));
     }catch(err){progress.textContent='Alignment sheets: '+err.message+'';}
     finally{btn.disabled=false;}
    });

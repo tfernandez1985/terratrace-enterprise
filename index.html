@@ -5523,11 +5523,19 @@ const ttAlignmentCad = (() => {
   const appendSection=(section,newRecords)=>{const s=findSection(section),end=records.findIndex((r,i)=>i>s&&kind(r)==='ENDSEC');records.splice(end,0,...newRecords);};
   const setHeader=(key,code,v)=>{const r=records[findSection('HEADER')];const i=r.findIndex(p=>p[0]===9&&p[1]===key);if(i>=0)r[i+1]=[code,String(v)];else r.push([9,key],[code,String(v)]);};
   const sheetLayout=records.find(r=>kind(r)==='LAYOUT'&&handle(r)==='1E');if(!sheetLayout)throw Error('CAD template paper layout missing.');
-  const base=sh.f.inverse([(PLAN[0]+PLAN[2])/2,(PLAN[1]+PLAN[3])/2]),east=sh.f.inverse([(PLAN[0]+PLAN[2])/2+1,(PLAN[1]+PLAN[3])/2]),twist=-Math.atan2(east[1]-base[1],east[0]-base[0])*180/Math.PI;
-  const paperX=((PLAN[0]+PLAN[2])/2+190)*S,paperY=(4700-(PLAN[1]+PLAN[3])/2)*S,paperW=(PLAN[2]-PLAN[0])*S,paperH=(PLAN[3]-PLAN[1])*S;
+  // A crowded sheet can reserve the left part of the plan band for cautions.
+  // Only its model viewport narrows; paper annotations still use the full sheet.
+  // Retain complete native model geometry and attributes. The rectangular CAD
+  // viewport supplies the same visibility clip as the SVG map window.
+  const plan=sh.f.planWindow==null?PLAN:sh.f.planWindow;
+  if(!Array.isArray(plan)||plan.length!==4||!plan.every(Number.isFinite)||plan[2]<=plan[0]||plan[3]<=plan[1]||plan[0]<PLAN[0]||plan[1]<PLAN[1]||plan[2]>PLAN[2]||plan[3]>PLAN[3])throw Error('The CAD sheet map window is invalid. Regenerate the alignment sheets.');
+  const center=[(plan[0]+plan[2])/2,(plan[1]+plan[3])/2],base=sh.f.inverse(center),east=sh.f.inverse([center[0]+1,center[1]]),twist=-Math.atan2(east[1]-base[1],east[0]-base[0])*180/Math.PI;
+  const viewHeight=distance(sh.f.inverse([center[0],plan[1]]),sh.f.inverse([center[0],plan[3]]))/k;
+  if(!Number.isFinite(viewHeight)||viewHeight<=0)throw Error('The CAD sheet map scale is invalid. Regenerate the alignment sheets.');
+  const paperX=(center[0]+190)*S,paperY=(4700-center[1])*S,paperW=(plan[2]-plan[0])*S,paperH=(plan[3]-plan[1])*S;
   const mainVP=next(),planVP=next();
   const viewport=(h,id,x,y,w,hgt,target,viewHeight,angle)=>rec(0,'VIEWPORT',5,h,330,'1B',100,'AcDbEntity',67,1,8,'TT_VIEWPORT',410,name,100,'AcDbViewport',10,x,20,y,30,0,40,w,41,hgt,68,id===1?1:2,69,id,12,0,22,0,13,0,23,0,14,1,24,1,15,1,25,1,16,0,26,0,36,1,17,target[0],27,target[1],37,0,42,50,43,0,44,0,45,viewHeight,50,0,51,angle,72,100,90,49152,281,0,71,0,74,0,110,0,120,0,130,0,111,1,121,0,131,0,112,0,122,1,132,0,79,0,146,0);
-  const entitySection=findSection('ENTITIES');records.splice(entitySection+1,0,viewport(mainVP,1,18,12,36,24,[18,12],24,0),viewport(planVP,2,paperX,paperY,paperW,paperH,base.map(v=>v/k),1620/k,twist));
+  const entitySection=findSection('ENTITIES');records.splice(entitySection+1,0,viewport(mainVP,1,18,12,36,24,[18,12],24,0),viewport(planVP,2,paperX,paperY,paperW,paperH,base.map(v=>v/k),viewHeight,twist));
   const layout=rec(0,'LAYOUT',5,'1E',330,'D',100,'AcDbPlotSettings',1,'TerraTrace 24x36',2,'',4,'ARCH_D_(36.00_x_24.00_Inches)',6,'',40,0,41,0,42,0,43,0,44,914.4,45,609.6,46,0,47,0,48,0,49,0,140,36,141,24,142,1,143,1,70,688,72,0,73,0,74,5,7,'',75,16,76,0,77,2,78,300,147,1,148,0,149,0,100,'AcDbLayout',1,name,70,1,71,1,10,0,20,0,11,36,21,24,12,0,22,0,32,0,14,0,24,0,34,0,15,36,25,24,35,0,146,0,13,0,23,0,33,0,16,1,26,0,36,0,17,0,27,1,37,0,76,1,330,'1B',331,planVP);
   records[records.indexOf(sheetLayout)]=layout;
   for(const r of records){if(kind(r)==='DICTIONARY'&&handle(r)==='D')for(const p of r)if(p[0]===3&&p[1]==='Layout1')p[1]=name;for(const p of r)if(p[0]===410&&p[1]==='Layout1')p[1]=name;if(kind(r)==='LAYER'&&value(r,2)==='TT_VIEWPORT')r.push([290,'0']);}
@@ -5850,14 +5858,14 @@ const ttAlignment = (() => {
   if(line)lines.push(line);return lines;
  }
  const bandSlot=(r,e)=>bandLines(r,e).length*bandPitch+12;
- function sheets(r,spans=[],start=0,end=r.total){
+ function sheets(r,spans=[],start=0,end=r.total,makeFrame=frame){
   const result=[];
   for(let a=start;a<end;){
-   let b=end-a<=MILE+EPS?end:a+MILE,f=frame(r,a,b);
-   if(!f.fits){let lo=a,hi=b;for(let i=0;i<18;i++){const m=(lo+hi)/2;if(frame(r,a,m).fits)lo=m;else hi=m;}b=Math.max(a+1,Math.floor(lo));f=frame(r,a,b);}
+   let b=end-a<=MILE+EPS?end:a+MILE,f=makeFrame(r,a,b);
+   if(!f.fits){let lo=a,hi=b;for(let i=0;i<18;i++){const m=(lo+hi)/2;if(makeFrame(r,a,m).fits)lo=m;else hi=m;}b=Math.max(a+1,Math.floor(lo));f=makeFrame(r,a,b);}
    // Larger table rows require fewer vertices per sheet to retain plan space.
    const interior=r.chain.filter(d=>d>a+EPS&&d<b-EPS);
-   if(interior.length>7){b=interior[7];f=frame(r,a,b);}
+   if(interior.length>7){b=interior[7];f=makeFrame(r,a,b);}
    // Cut before the first tract that would exhaust the readable label budget.
    // Matchlines may be shorter than a mile; never drop or move actual limits.
    for(let attempt=0;attempt<16;attempt++){
@@ -5867,7 +5875,7 @@ const ttAlignment = (() => {
      if(i>=8||used>bandWidth){cut=tracts[i].lo;break;}
     }
     if(cut===null||cut<=a+EPS||cut>=b-EPS)break;
-    b=cut;f=frame(r,a,b);
+    b=cut;f=makeFrame(r,a,b);
    }
    // Shorten crowded station bands too, wherever the next event provides a
    // usable matchline. Truly coincident events retain continuation bands.
@@ -5875,11 +5883,11 @@ const ttAlignment = (() => {
     let used=bandSlot(r,{d:a,label:a?'MATCHLINE':'BEGIN ALIGNMENT'})+bandSlot(r,{d:b,label:b===r.total?'END ALIGNMENT':'MATCHLINE'}),cut=null;
     for(const e of r.events){if(e.d<a||e.d>b||(e.d===b&&b!==r.total))continue;used+=bandSlot(r,e);if(used>bandWidth){cut=e.d;break;}}
     if(cut===null||cut<=a+EPS||cut>=b-EPS)break;
-    b=cut;f=frame(r,a,b);
+    b=cut;f=makeFrame(r,a,b);
    }
    // Reserve readable cells in the material and minimum-cover bands.
    const materialCells=pipeBandRuns(r,{a,b}),materialCapacity=Math.floor((pipeBandRight-pipeBandLeft)/pipeBandMinWidth);
-   if(materialCells.length>materialCapacity){const cut=materialCells[materialCapacity].a;if(cut>a+EPS&&cut<b-EPS){b=cut;f=frame(r,a,b);}}
+   if(materialCells.length>materialCapacity){const cut=materialCells[materialCapacity].a;if(cut>a+EPS&&cut<b-EPS){b=cut;f=makeFrame(r,a,b);}}
    const entries=r.events.filter(e=>e.d>=a&&(e.d<b||(b===r.total&&e.d<=b)));
    const reserved=bandSlot(r,{d:a,label:a?'MATCHLINE':'BEGIN ALIGNMENT'})+bandSlot(r,{d:b,label:b===r.total?'END ALIGNMENT':'MATCHLINE'});
    const groups=[[]];let used=reserved;
@@ -6852,11 +6860,89 @@ function alignmentCautionRoute(start, normal, tip, ownBox, mask) {
  return {path:commands.join(' '),samples,arrow,cost:total*.04+hits*8};
 }
 
+// A dedicated annotation rail changes the viewport, never the world scale.
+// Both SVG clipping and the CAD layout viewport must use f.planWindow.
+function alignmentCautionRailFrame(r,a,b){
+ const planWindow=[1095,1377,5857,2997],center=[(planWindow[0]+planWindow[2])/2,(planWindow[1]+planWindow[3])/2];
+ const distance=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
+ const bounds=points=>points.reduce((box,p)=>[Math.min(box[0],p[0]),Math.min(box[1],p[1]),Math.max(box[2],p[0]),Math.max(box[3],p[1])],[Infinity,Infinity,-Infinity,-Infinity]);
+ const pts=r.part(a,b),origin=pts[0];let end=pts[pts.length-1];
+ if(distance(origin,end)<1)end=pts.reduce((far,p)=>distance(origin,p)>distance(origin,far)?p:far,origin);
+ const length=distance(origin,end)||1,ux=(end[0]-origin[0])/length,uy=(end[1]-origin[1])/length;
+ const rotate=p=>[(p[0]-origin[0])*ux+(p[1]-origin[1])*uy,(p[0]-origin[0])*uy-(p[1]-origin[1])*ux];
+ const routeBox=bounds(pts.map(rotate)),cx=(routeBox[0]+routeBox[2])/2,cy=(routeBox[1]+routeBox[3])/2;
+ const map=p=>{const q=rotate(p);return [center[0]+q[0]-cx,center[1]+q[1]-cy];};
+ const inverse=p=>{const x=p[0]-center[0]+cx,y=p[1]-center[1]+cy;return [origin[0]+x*ux+y*uy,origin[1]+x*uy-y*ux];};
+ const corners=[[planWindow[0],planWindow[1]],[planWindow[2],planWindow[1]],[planWindow[2],planWindow[3]],[planWindow[0],planWindow[3]]];
+ return {map,inverse,pts,planWindow,box:bounds(corners.map(inverse)),fits:routeBox[2]-routeBox[0]<=4412+1e-7&&routeBox[3]-routeBox[1]<=1180+1e-7,cautionRail:true};
+}
+
+// buildSheets(a,b,makeFrame) must call the existing sheets() implementation
+// with makeFrame. That keeps its tract, station, material and table limits.
+// Splits are based on actual fifth-cluster stations; no whitespace retries or
+// arbitrary minimum-length floor can prevent a rail page from being generated.
+function alignmentCautionRailPages(r,start,end,buildSheets){
+ const epsilon=1e-6,capacity=4;
+ const includes=(d,a,b)=>d>=a-epsilon&&(d<b-epsilon||(Math.abs(b-r.total)<epsilon&&d<=b+epsilon));
+ function clusters(sh){
+  const targets=(r.cautionTargets||[]).filter(t=>includes(t.d,sh.a,sh.b)).map(t=>({...t,screen:sh.f.map(t.point)})),groups=[];
+  for(const kind of ['overhead','pipeline']){
+   let current=null;
+   for(const target of targets.filter(t=>t.kind===kind).sort((a,b)=>a.d-b.d)){
+    if(!current||target.d-current.targets[0].d>250||current.targets.some(t=>Math.hypot(t.screen[0]-target.screen[0],t.screen[1]-target.screen[1])>350)){
+     current={kind,targets:[]};groups.push(current);
+    }
+    current.targets.push(target);
+   }
+  }
+  return groups.sort((a,b)=>a.targets[0].d-b.targets[0].d||a.kind.localeCompare(b.kind));
+ }
+ if(!(end>start))return [];
+ const generate=(a,b)=>buildSheets(a,b,alignmentCautionRailFrame).map(sh=>({...sh,cautionRail:true}));
+ const result=generate(start,end);
+ for(let i=0;i<result.length;){
+  const sh=result[i],groups=clusters(sh);
+  if(groups.length<=capacity){i++;continue;}
+  let cut=groups[capacity].targets[0].d;
+  // A fifth cluster at the route's final endpoint needs a real final interval,
+  // not a zero-length page. Split the gap between cluster starts instead.
+  if(cut>=sh.b-epsilon){
+   const before=groups.slice(0,capacity).map(g=>g.targets[0].d).filter(d=>d<sh.b-epsilon);
+   const previous=before.length?Math.max(...before):sh.a;
+   cut=previous+(sh.b-previous)/2;
+  }
+  // With two utility kinds there can be at most two clusters at a station.
+  // Therefore the fifth cluster always supplies a strictly later cut.
+  // The alternate gap calculation avoids floating-point equality at an edge.
+  if(!(cut>sh.a&&cut<sh.b)){
+   const later=groups.map(g=>g.targets[0].d).filter(d=>d>sh.a&&d<sh.b);
+   if(later.length)cut=sh.a+(Math.min(...later)-sh.a)/2;
+  }
+  if(!(cut>sh.a&&cut<sh.b)){
+   // This only concerns inconsistent targets whose stated station maps to
+   // different geographic locations. Keep their sources on continuation
+   // pages instead of abandoning generation or dropping a warning.
+   let first=i,last=i+1;while(first>0&&result[first-1].a===sh.a&&result[first-1].b===sh.b)first--;while(last<result.length&&result[last].a===sh.a&&result[last].b===sh.b)last++;
+   const copies=[];
+   for(const original of result.slice(first,last))for(let at=0;at<groups.length;at+=capacity)copies.push({...original,cautionRail:true,cautionTargetIds:groups.slice(at,at+capacity).flatMap(g=>g.targets.map(t=>t.crossingId)),cautionContinuation:Math.floor(at/capacity)+1,cautionContinuations:Math.ceil(groups.length/capacity)});
+   result.splice(first,last-first,...copies);i=first+copies.length;continue;
+  }
+  const replacement=[...generate(sh.a,cut),...generate(cut,sh.b)];
+  // Station-band continuation pages share the same physical interval. Replace
+  // the entire group together so a cut cannot duplicate an earlier interval.
+  let first=i,last=i+1;
+  while(first>0&&result[first-1].a===sh.a&&result[first-1].b===sh.b)first--;
+  while(last<result.length&&result[last].a===sh.a&&result[last].b===sh.b)last++;
+  result.splice(first,last-first,...replacement);i=first;
+ }
+ return result;
+}
+
 // Caution boxes have one physical size for the whole drawing set. Collision
 // clearance comes from rendered vector geometry, never from a low-cost overlap.
 const alignmentCautionDesign=Object.freeze({width:740,height:350,pad:20,resolution:6,groupFeet:250});
 function alignmentCautionGroups(r,sh){
- const targets=(r.cautionTargets||[]).filter(t=>t.d>=sh.a-1e-6&&(t.d<sh.b-1e-6||(Math.abs(sh.b-r.total)<1e-6&&t.d<=sh.b+1e-6))).map(t=>({...t,screen:sh.f.map(t.point)}));
+ const targets=(r.cautionTargets||[]).filter(t=>(!sh.cautionTargetIds||sh.cautionTargetIds.includes(t.crossingId))&&t.d>=sh.a-1e-6&&(t.d<sh.b-1e-6||(Math.abs(sh.b-r.total)<1e-6&&t.d<=sh.b+1e-6))).map(t=>({...t,screen:sh.f.map(t.point)}));
  const groups=[];
  for(const kind of ['overhead','pipeline']){
   let group=null;
@@ -6870,14 +6956,14 @@ function alignmentCautionGroups(r,sh){
  for(const group of groups)group.center=[0,1].map(axis=>group.targets.reduce((s,t)=>s+t.screen[axis],0)/group.targets.length);
  return groups.sort((a,b)=>a.targets[0].d-b.targets[0].d||a.kind.localeCompare(b.kind));
 }
-function alignmentCautionObstacles(markup,occupied){
+function alignmentCautionObstacles(markup,occupied,mapWindow=[157,1377,5857,2997]){
  const windowBox=[157,1377,5857,2997],R=alignmentCautionDesign.resolution,W=Math.ceil((windowBox[2]-windowBox[0])/R),H=Math.ceil((windowBox[3]-windowBox[1])/R);
  const doc=new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg">'+markup+'</svg>','image/svg+xml'),svg=doc.documentElement;
  if(doc.querySelector('parsererror'))throw Error('The alignment plan could not be checked for caution-label clearance.');
  // Aerial photographs are backgrounds, not obstacles. Other raster symbols
  // still reserve their entire displayed bounds without loading a remote image.
  for(const image of [...svg.querySelectorAll('image')]){
-  if(Number(image.getAttribute('width'))>5500&&Number(image.getAttribute('height'))>1500){image.remove();continue;}
+  if(image.classList.contains('tt-plan-aerial')||(Number(image.getAttribute('width'))>5500&&Number(image.getAttribute('height'))>1500)){image.remove();continue;}
   const rect=doc.createElementNS('http://www.w3.org/2000/svg','rect');
   for(const name of ['x','y','width','height','transform'])if(image.hasAttribute(name))rect.setAttribute(name,image.getAttribute(name));
   rect.setAttribute('fill','#000');image.replaceWith(rect);
@@ -6888,6 +6974,9 @@ function alignmentCautionObstacles(markup,occupied){
  const annotationRecords=convert(annotations);
  function canvas(){const c=document.createElement('canvas');c.width=W;c.height=H;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.scale(1/R,1/R);ctx.translate(-windowBox[0],-windowBox[1]);ctx.fillStyle=ctx.strokeStyle='#000';ctx.lineCap=ctx.lineJoin='round';return {canvas:c,ctx};}
  const base=canvas(),hard=canvas();
+ // The map is clipped to a smaller viewport on crowded sheets. Do not treat
+ // clipped model context as ink in the separate, genuinely empty label area.
+ for(const c of [base,hard]){c.ctx.save();c.ctx.beginPath();c.ctx.rect(mapWindow[0],mapWindow[1],mapWindow[2]-mapWindow[0],mapWindow[3]-mapWindow[1]);c.ctx.clip();}
  function polygon(ctx,points,pad=0){if(points.length<2)return;ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(const p of points.slice(1))ctx.lineTo(p[0],p[1]);ctx.closePath();ctx.fill();if(pad){ctx.lineWidth=2*pad;ctx.stroke();}}
  function line(ctx,points,width,closed){if(!points.length)return;ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(const p of points.slice(1))ctx.lineTo(p[0],p[1]);if(closed)ctx.closePath();ctx.lineWidth=width;ctx.stroke();}
  const corners=box=>[[box[0],box[1]],[box[2],box[1]],[box[2],box[3]],[box[0],box[3]]];
@@ -6920,8 +7009,9 @@ function alignmentCautionObstacles(markup,occupied){
   }
  }
  const sourceSymbolBoxes=(occupied||[]).filter(box=>box.sourceSymbol);
- for(const box of occupied||[]){polygon(base.ctx,corners(box),alignmentCautionDesign.pad);if(!box.cautionTip&&!box.sourceSymbol)polygon(hard.ctx,corners(box),5);}
- function build(placed){
+ for(const box of occupied||[]){if(box.cautionRailReserve)continue;polygon(base.ctx,corners(box),alignmentCautionDesign.pad);if(!box.cautionTip&&!box.sourceSymbol)polygon(hard.ctx,corners(box),5);}
+ for(const c of [base,hard])c.ctx.restore();
+ function build(placed,ignoreSourceSymbols=false){
   const full=canvas(),blocks=canvas();
   for(const [dest,src] of [[full,base],[blocks,hard]]){dest.ctx.save();dest.ctx.setTransform(1,0,0,1,0,0);dest.ctx.drawImage(src.canvas,0,0);dest.ctx.restore();}
   for(const p of placed){
@@ -6931,7 +7021,7 @@ function alignmentCautionObstacles(markup,occupied){
   const rgba=full.ctx.getImageData(0,0,W,H).data,solid=blocks.ctx.getImageData(0,0,W,H).data,integral=new Uint32Array((W+1)*(H+1));
   for(let y=0;y<H;y++){let sum=0;for(let x=0;x<W;x++){if(rgba[(y*W+x)*4+3])sum++;integral[(y+1)*(W+1)+x+1]=integral[y*(W+1)+x+1]+sum;}}
   const pixel=p=>{const x=Math.floor((p[0]-windowBox[0])/R),y=Math.floor((p[1]-windowBox[1])/R);return x<0||y<0||x>=W||y>=H?-1:(y*W+x)*4+3;};
-  return {free(box){const x0=Math.max(0,Math.floor((box[0]-windowBox[0])/R)),x1=Math.min(W,Math.ceil((box[2]-windowBox[0])/R)),y0=Math.max(0,Math.floor((box[1]-windowBox[1])/R)),y1=Math.min(H,Math.ceil((box[3]-windowBox[1])/R));return integral[y1*(W+1)+x1]-integral[y0*(W+1)+x1]-integral[y1*(W+1)+x0]+integral[y0*(W+1)+x0]===0;},ink(p){const i=pixel(p);return i<0||rgba[i]>0;},blocked(p,target){const i=pixel(p);if(i<0||solid[i]>0)return true;return sourceSymbolBoxes.some(box=>{
+  return {free(box){const x0=Math.max(0,Math.floor((box[0]-windowBox[0])/R)),x1=Math.min(W,Math.ceil((box[2]-windowBox[0])/R)),y0=Math.max(0,Math.floor((box[1]-windowBox[1])/R)),y1=Math.min(H,Math.ceil((box[3]-windowBox[1])/R));return integral[y1*(W+1)+x1]-integral[y0*(W+1)+x1]-integral[y1*(W+1)+x0]+integral[y0*(W+1)+x0]===0;},ink(p){const i=pixel(p);return i<0||rgba[i]>0;},blocked(p,target){const i=pixel(p);if(i<0||solid[i]>0)return true;return !ignoreSourceSymbols&&p[0]>=mapWindow[0]&&p[0]<=mapWindow[2]&&p[1]>=mapWindow[1]&&p[1]<=mapWindow[3]&&sourceSymbolBoxes.some(box=>{
    const own=target&&Math.hypot(target[0]-box.sourceSymbol[0],target[1]-box.sourceSymbol[1])<1;
    if(own&&Math.hypot(p[0]-target[0],p[1]-target[1])<=65)return false;
    return p[0]>=box[0]-5&&p[0]<=box[2]+5&&p[1]>=box[1]-5&&p[1]<=box[3]+5;
@@ -6939,9 +7029,9 @@ function alignmentCautionObstacles(markup,occupied){
  }
  return {build,bounds:windowBox};
 }
-function alignmentCautionLeaders(group,box,mask,allowRouted=true){
- const center=[(box[0]+box[2])/2,(box[1]+box[3])/2],dx=group.center[0]-center[0],dy=group.center[1]-center[1],vertical=Math.abs(dy)/(box[3]-box[1])>=Math.abs(dx)/(box[2]-box[0]);
- const side=vertical?(dy<0?'top':'bottom'):(dx<0?'left':'right'),normal=side==='top'?[0,-1]:side==='bottom'?[0,1]:side==='left'?[-1,0]:[1,0];
+function alignmentCautionLeaders(group,box,mask,allowRouted=true,forceSide=null){
+ const center=[(box[0]+box[2])/2,(box[1]+box[3])/2],dx=group.center[0]-center[0],dy=group.center[1]-center[1],vertical=forceSide?['top','bottom'].includes(forceSide):Math.abs(dy)/(box[3]-box[1])>=Math.abs(dx)/(box[2]-box[0]);
+ const side=forceSide||(vertical?(dy<0?'top':'bottom'):(dx<0?'left':'right')),normal=side==='top'?[0,-1]:side==='bottom'?[0,1]:side==='left'?[-1,0]:[1,0];
  const targets=group.targets.slice().sort((a,b)=>a.screen[vertical?0:1]-b.screen[vertical?0:1]||a.d-b.d),leaders=[];
  for(let i=0;i<targets.length;i++){
   const target=targets[i],q=target.screen,f=targets.length===1?.5:.25+.5*i/(targets.length-1),start=vertical?[box[0]+(box[2]-box[0])*f,side==='top'?box[1]:box[3]]:[side==='left'?box[0]:box[2],box[1]+(box[3]-box[1])*f];
@@ -6970,7 +7060,7 @@ function alignmentCautionLeaders(group,box,mask,allowRouted=true){
 }
 function alignmentCautionLayout(r,sh,markup,occupied){
  const groups=alignmentCautionGroups(r,sh);if(!groups.length)return {html:'',placements:[]};
- const obstacles=alignmentCautionObstacles(markup,occupied),D=alignmentCautionDesign,W=D.width,H=D.height;
+ const obstacles=alignmentCautionObstacles(markup,occupied,sh.f.planWindow),D=alignmentCautionDesign,W=D.width,H=D.height;
  const orders=[groups,groups.slice().reverse(),groups.slice().sort((a,b)=>Math.abs(b.center[0]-3008)-Math.abs(a.center[0]-3008))];let chosen=null;
  for(const order of orders){
   const placed=[];let failed=false;
@@ -6986,14 +7076,18 @@ function alignmentCautionLayout(r,sh,markup,occupied){
    for(const option of options){
     // Test a broad set of distinct placements rather than many adjacent pixels.
     const p=option.box;if(tested.some(q=>Math.abs(p[0]-q[0])<45&&Math.abs(p[1]-q[1])<35))continue;
-    tested.push(p);const leaders=alignmentCautionLeaders(group,p,mask,attempts<12);attempts++;
-    if(leaders){result={...group,box:p,leaders};break;}if(attempts>=220)break;
+    tested.push(p);const leaders=alignmentCautionLeaders(group,p,mask,attempts<4);attempts++;
+    if(leaders){result={...group,box:p,leaders};break;}if(attempts>=48)break;
    }
    if(!result){failed=true;break;}placed.push(result);
   }
   if(!failed){chosen=placed;break;}
  }
  if(!chosen){const error=Error('Fixed-size caution labels need more clear plan space between '+r.station(sh.a)+' and '+r.station(sh.b)+'. No label has been placed over linework.');error.code='TT_CAUTION_NO_SPACE';throw error;}
+ return alignmentCautionMarkup(chosen);
+}
+function alignmentCautionMarkup(chosen){
+ const W=alignmentCautionDesign.width,H=alignmentCautionDesign.height;
  chosen.sort((a,b)=>a.targets[0].d-b.targets[0].d||a.kind.localeCompare(b.kind));
  const n=value=>Number(value.toFixed(3)),point=p=>p.map(n).join(' ');
  const html=chosen.map(p=>{
@@ -7005,9 +7099,41 @@ function alignmentCautionLayout(r,sh,markup,occupied){
  }).join('');
  return {html,placements:chosen.map(p=>({kind:p.kind,id:p.id,box:p.box,targetIds:p.targets.map(t=>t.crossingId)}))};
 }
+function alignmentCautionRailLayout(r,sh,markup,occupied){
+ const groups=alignmentCautionGroups(r,sh).sort((a,b)=>a.center[1]-b.center[1]||a.targets[0].d-b.targets[0].d||a.kind.localeCompare(b.kind));
+ if(!groups.length)return {html:'',placements:[]};
+ const obstacles=alignmentCautionObstacles(markup,occupied,sh.f.planWindow),placed=[];
+ // sheets() and alignmentCautionRailPages() limit this to four unchanged-size
+ // boxes. The actual map viewport starts to the right of the entire column.
+ const boxes=groups.map((group,i)=>[175,1395+(4-groups.length)*190+380*i,915,1745+(4-groups.length)*190+380*i]);
+ for(let i=0;i<groups.length;i++){
+  const group=groups[i],box=boxes[i],others=boxes.filter((_,j)=>j!==i).map(b=>({box:b,leaders:[]}));
+  let leaders=alignmentCautionLeaders(group,box,obstacles.build(others),true,'right');
+  // A source glyph can enclose its crossing. Allow a thin leader to reach its
+  // exact target through source glyphs, while keeping annotation text protected.
+  if(!leaders)leaders=alignmentCautionLeaders(group,box,obstacles.build(others,true),true,'right');
+  if(!leaders){
+   // No label box is ever moved over geometry. Even a fully enclosed target
+   // keeps its real arrow rather than aborting every sheet in the export.
+   const mask={ink:()=>false,blocked:p=>p[0]<163||p[0]>5851||p[1]<1383||p[1]>2991||others.some(o=>p[0]>=o.box[0]-8&&p[0]<=o.box[2]+8&&p[1]>=o.box[1]-8&&p[1]<=o.box[3]+8)};
+   leaders=alignmentCautionLeaders(group,box,mask,true,'right');
+  }
+  if(!leaders){
+   // The rigid route-fit invariant keeps every target inside the map. A
+   // right-going monotone cubic is a deterministic final path to that target.
+   leaders=group.targets.map((target,j)=>{
+    const f=group.targets.length===1?.5:.25+.5*j/(group.targets.length-1),start=[box[2],box[1]+(box[3]-box[1])*f],tip=target.screen,c1=[start[0]+90,start[1]],c2=[tip[0]-Math.min(180,(tip[0]-start[0])*.24),tip[1]],samples=[];
+    for(let at=0;at<=80;at++){const t=at/80,u=1-t;samples.push([u*u*u*start[0]+3*u*u*t*c1[0]+3*u*t*t*c2[0]+t*t*t*tip[0],u*u*u*start[1]+3*u*u*t*c1[1]+3*u*t*t*c2[1]+t*t*t*tip[1]]);}
+    return {target,start,tip,c1,c2,samples,arrow:[tip,[tip[0]-34,tip[1]-11],[tip[0]-34,tip[1]+11]],cost:0};
+   });
+  }
+  placed.push({...group,box,leaders});
+ }
+ return alignmentCautionMarkup(placed);
+}
 async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGroups,valid=()=>true,progress=()=>{}){
  if(!(r.cautionTargets||[]).length)return pages;
- let result=pages.slice(),splits=0;
+ const result=pages.slice();
  for(let i=0;i<result.length;){
   const sh=result[i];
   if(!valid())throw Error('Alignment generation was cancelled.');
@@ -7015,12 +7141,12 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
   await new Promise(resolve=>setTimeout(resolve,0));
   try{drawPlan(r,sh,items,spans,k,row,widths);i++;}
   catch(error){
-   if(error.code!=='TT_CAUTION_NO_SPACE')throw error;
-   if(sh.b-sh.a<=160||splits>=48)throw error;
-   const cut=Math.round((sh.a+sh.b)/2*100)/100;if(cut<=sh.a+.01||cut>=sh.b-.01)throw error;
-   const replacement=[...sheets(r,tractGroups,sh.a,cut),...sheets(r,tractGroups,cut,sh.b)];
+   if(error.code!=='TT_CAUTION_NO_SPACE'||sh.cautionRail)throw error;
+   // Rebuild the original interval with a clear annotation column. Halving the
+   // interval in the same fixed viewport cannot clear a dense surrounding grid.
+   const replacement=alignmentCautionRailPages(r,sh.a,sh.b,(a,b,makeFrame)=>sheets(r,tractGroups,a,b,makeFrame));
    let first=i,last=i+1;while(first>0&&result[first-1].a===sh.a&&result[first-1].b===sh.b)first--;while(last<result.length&&result[last].a===sh.a&&result[last].b===sh.b)last++;
-   result.splice(first,last-first,...replacement);i=first;splits++;
+   result.splice(first,last-first,...replacement);i=first;
   }
  }
  return result;
@@ -7028,14 +7154,16 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
 
  function drawPlan(r,sh,items,spans,k,row,widths){
   const {a,b,f}=sh,proj=f.map,plan=[],symbols=[],symbolBoxes=[],labels=[],geometry=[],noticeExtras=[];
+  const mapWindow=f.planWindow||[157,1377,5857,2997],mapWidth=mapWindow[2]-mapWindow[0],mapHeight=mapWindow[3]-mapWindow[1];
+  const railReserve=sh.cautionRail?[Object.assign([157,1377,mapWindow[0]-1,2997],{cautionRailReserve:true})]:[];
   const cautionTipBoxes=alignmentCautionGroups(r,sh).flatMap(group=>group.targets.map(t=>Object.assign([t.screen[0]-40,t.screen[1]-40,t.screen[0]+40,t.screen[1]+40],{cautionTip:true})));
-  if(sh.aerial)plan.push('<image x="157" y="1377" width="5700" height="1620" preserveAspectRatio="none" opacity="1" href="'+sh.aerial+'"/>');
+  if(sh.aerial)plan.push('<image class="tt-plan-aerial" x="'+mapWindow[0]+'" y="'+mapWindow[1]+'" width="'+mapWidth+'" height="'+mapHeight+'" preserveAspectRatio="none" opacity="1" href="'+sh.aerial+'"/>');
   const symbolLayouts=new Map();
   for(const item of items){const layout=item.symbol?alignmentSymbolLayout(item,proj,k):alignmentMapSymbolLayout(item,proj);if(layout)symbolLayouts.set(item,layout);}
-  const local=items.filter(item=>{if(!item.point)return overlaps(item.box,f.box);const layout=symbolLayouts.get(item),p=proj(item.point);return overlaps(layout?.box||[...p,...p],[157,1377,5857,2997]);});
+  const local=items.filter(item=>{if(!item.point)return overlaps(item.box,f.box);const layout=symbolLayouts.get(item),p=proj(item.point);return overlaps(layout?.box||[...p,...p],mapWindow);});
   const ranges=spans.filter(s=>s.a<b&&s.b>a);
   const subject=new Set(ranges.map(s=>s.item));
-  const occupied=[[5400,1390,5857,1840],...cautionTipBoxes];
+  const occupied=[[5400,1390,5857,1840],...cautionTipBoxes,...railReserve];
   for(const item of local){
    if(item.planOutline===false)continue;
    if(item.point){
@@ -7050,12 +7178,12 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
    if(item.parcel||item.owner){
     // Preserve visible property-edge geometry and leave ownership fills out of the plan.
     if(lineStyle?.managed&&(lineStyle.explicitType||lineStyle.explicitSize)){
-     for(const pts of parcelPlanParts(item,proj))plan.push(TTSurveyLineTypes.svg(pts,{type:lineStyle.type,color:mapStroke(lineStyle.overrideColor,'#000000'),weight:5,strokeWidth:alignmentLineWeight(lineStyle,5),scale:4.6,bounds:[157,1377,5857,2997],halo:false}));
+     for(const pts of parcelPlanParts(item,proj))plan.push(TTSurveyLineTypes.svg(pts,{type:lineStyle.type,color:mapStroke(lineStyle.overrideColor,'#000000'),weight:5,strokeWidth:alignmentLineWeight(lineStyle,5),scale:4.6,bounds:mapWindow,halo:false}));
     }else{
      plan.push('<path d="'+parcelPlanPath(item,proj)+'" fill="none" stroke="'+esc(mapStroke(lineStyle?.overrideColor,'#000000'))+'" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>');
     }
    }else if(lineStyle?.managed){
-    for(const pts of item.paths){const projected=pts.map(proj);if(item.area&&projected.length>1&&dist(projected[0],projected.at(-1))>.001)projected.push(projected[0]);plan.push(TTSurveyLineTypes.svg(projected,{type:lineStyle.type,color:mapStroke(lineStyle.color,item.lineColor||item.pipelineColor||'#526a79'),weight:item.pipeline?5:3.5,strokeWidth:alignmentLineWeight(lineStyle,item.pipeline?5:3.5),scale:4.6,bounds:[157,1377,5857,2997],halo:false}));}
+    for(const pts of item.paths){const projected=pts.map(proj);if(item.area&&projected.length>1&&dist(projected[0],projected.at(-1))>.001)projected.push(projected[0]);plan.push(TTSurveyLineTypes.svg(projected,{type:lineStyle.type,color:mapStroke(lineStyle.color,item.lineColor||item.pipelineColor||'#526a79'),weight:item.pipeline?5:3.5,strokeWidth:alignmentLineWeight(lineStyle,item.pipeline?5:3.5),scale:4.6,bounds:mapWindow,halo:false}));}
    }else if(item.pipeline){
     plan.push('<path d="'+d+'" fill="none" stroke="'+esc(item.pipelineColor)+'" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>');
    }else{
@@ -7063,17 +7191,17 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
    }
    plan.push('</g>');
   }
-  for(const [rowIndex,o] of row.entries()){if(!overlaps(o.box,f.box))continue;plan.push('<g class="tt-plan-row" data-alignment-row-index="'+rowIndex+'">');const t=types[o.type],color=mapStroke(o.color,t.color),dash=t.dash?' stroke-dasharray="'+t.dash+'"':'';for(const pts of o.paths){const projected=pts.map(proj);geometry.push(projected);if(o.lineStyle?.managed){plan.push(TTSurveyLineTypes.svg(projected,{type:o.lineStyle.type,color:mapStroke(o.lineStyle.color,color),weight:5.5,strokeWidth:alignmentLineWeight(o.lineStyle,5.5),scale:4.6,bounds:[157,1377,5857,2997],halo:true}));}else{const d=path(projected);plan.push('<path d="'+d+'" fill="none" stroke="white" stroke-width="10"'+dash+'/><path d="'+d+'" fill="none" stroke="'+esc(color)+'" stroke-width="5.5"'+dash+'/>');}}plan.push('</g>');}
+  for(const [rowIndex,o] of row.entries()){if(!overlaps(o.box,f.box))continue;plan.push('<g class="tt-plan-row" data-alignment-row-index="'+rowIndex+'">');const t=types[o.type],color=mapStroke(o.color,t.color),dash=t.dash?' stroke-dasharray="'+t.dash+'"':'';for(const pts of o.paths){const projected=pts.map(proj);geometry.push(projected);if(o.lineStyle?.managed){plan.push(TTSurveyLineTypes.svg(projected,{type:o.lineStyle.type,color:mapStroke(o.lineStyle.color,color),weight:5.5,strokeWidth:alignmentLineWeight(o.lineStyle,5.5),scale:4.6,bounds:mapWindow,halo:true}));}else{const d=path(projected);plan.push('<path d="'+d+'" fill="none" stroke="white" stroke-width="10"'+dash+'/><path d="'+d+'" fill="none" stroke="'+esc(color)+'" stroke-width="5.5"'+dash+'/>');}}plan.push('</g>');}
   plan.push(drawAlignmentCenterline(r,sh,widths));
   plan.push(drawPipeChangePlan(r,sh,widths));
   plan.push(...symbols);
   // Existing label positions stay identical unless a placed symbol blocks them.
   function avoidSymbolLabel(x,y,boxAt){
-   const protectedSymbols=[...symbolBoxes,...cautionTipBoxes];
+   const protectedSymbols=[...symbolBoxes,...cautionTipBoxes,...railReserve];
    if(!protectedSymbols.length||!protectedSymbols.some(box=>overlaps(boxAt(x,y),box)))return [x,y];
-   const clear=(px,py)=>{const box=boxAt(px,py);return box[0]>=165&&box[1]>=1390&&box[2]<=5845&&box[3]<=2980&&!occupied.some(ob=>overlaps(box,ob));};
+   const clear=(px,py)=>{const box=boxAt(px,py);return box[0]>=mapWindow[0]+8&&box[1]>=mapWindow[1]+13&&box[2]<=mapWindow[2]-12&&box[3]<=mapWindow[3]-17&&!occupied.some(ob=>overlaps(box,ob));};
    for(const step of [80,160,240,320,400,480])for(const [dx,dy] of [[0,-step],[0,step],[-step,0],[step,0],[-step,-step],[step,-step],[-step,step],[step,step]])if(clear(x+dx,y+dy))return [x+dx,y+dy];
-   for(let py=1450;py<=2880;py+=80)for(let px=300;px<=5600;px+=100)if(clear(px,py))return [px,py];
+   for(let py=1450;py<=2880;py+=80)for(let px=Math.max(300,mapWindow[0]+150);px<=5600;px+=100)if(clear(px,py))return [px,py];
    throw Error('A station label cannot fit around the CAD symbols. Reduce symbol size or move nearby symbols.');
   }
   function symbolLabelLeader(anchor,x,y,boxAt,originalX,originalY){
@@ -7105,11 +7233,11 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
    for(const [v,dy,label] of [[p,-106,'BEGIN '+r.station(a)],[q,124,'END '+r.station(b)]]){const preferredX=clamp(v[0],650,5350),preferredY=v[1]+dy,w=label.length*42*.66/2+10,boxAt=(tx,ty)=>[tx-w,ty-48,tx+w,ty+14],[x,y]=avoidSymbolLabel(preferredX,preferredY,boxAt);symbolLabelLeader(v,x,y,boxAt,preferredX,preferredY);labels.push(txt(x,y,label,42,mid+' '+halo));occupied.push(boxAt(x,y));}
   }else{tick(a,(a?'MATCHLINE ':'BEGIN ')+r.station(a),true);tick(b,(b<r.total?'MATCHLINE ':'END ')+r.station(b),true);}
   const beforeTables=occupied.slice();
-  let survey=surveyTables(r,sh,k,occupied,null,[...symbolBoxes,...cautionTipBoxes]),rowDetail=rowWidthBubble(r,sh,widths,occupied,geometry);
+  let survey=surveyTables(r,sh,k,occupied,null,[...symbolBoxes,...cautionTipBoxes,...railReserve]),rowDetail=rowWidthBubble(r,sh,widths,occupied,geometry);
   if(!rowDetail){
    const firstBubble=beforeTables.slice(),retry=rowWidthBubble(r,sh,widths,firstBubble,geometry);
    if(retry){
-    const retrySurvey=surveyTables(r,sh,k,firstBubble,firstBubble.at(-1),[...symbolBoxes,...cautionTipBoxes]);
+    const retrySurvey=surveyTables(r,sh,k,firstBubble,firstBubble.at(-1),[...symbolBoxes,...cautionTipBoxes,...railReserve]);
     occupied.splice(0,occupied.length,...firstBubble);survey=retrySurvey;rowDetail=retry;
    }
   }
@@ -7170,11 +7298,14 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
    'THE FACILITIES.'
   ].map((t,i)=>fitted(1120,85+39*i,t,36,2200,mid)).join('')+'</g>';
   const planContents='<g class="tt-plan-linework">'+plan.join('')+'</g>'+txt(3010,2880,'PRELIMINARY',118,mid+' fill="'+red+'" fill-opacity=".27" font-weight="900" letter-spacing="6"')+(noticePos.outside?'':contractor)+labels.join('')+arrow+survey.html+rowDetail;
-  const planMarkup='<g clip-path="url(#planWindow)">'+planContents+'</g>'+(noticePos.outside?contractor:'');
-  const cautionKey=planContents.replace(/<image x="157" y="1377"[^>]*\/>/g,'');
-  const caution=sh._cautionCache?.key===cautionKey?sh._cautionCache.value:alignmentCautionLayout(r,sh,planMarkup,occupied);
+  const mapClipId='planMap_'+[a,b,sh.batch||1,sh.cautionContinuation||0].map(value=>String(value).replace(/[^a-z0-9]/gi,'_')).join('_');
+  const mapDefs='<defs><clipPath id="'+mapClipId+'"><rect x="'+mapWindow[0]+'" y="'+mapWindow[1]+'" width="'+mapWidth+'" height="'+mapHeight+'" data-plan-map-window="true"/></clipPath></defs>';
+  const mappedContents='<g class="tt-plan-map-content" data-plan-map-window="'+[mapWindow[0],mapWindow[1],mapWidth,mapHeight].join(',')+'" clip-path="url(#'+mapClipId+')">'+planContents+'</g>';
+  const planMarkup=mapDefs+'<g clip-path="url(#planWindow)">'+mappedContents+'</g>'+(noticePos.outside?contractor:'');
+  const cautionKey=mapWindow.join(',')+'|'+(sh.cautionRail?'rail':'floating')+'|'+planContents.replace(/<image class="tt-plan-aerial"[^>]*\/>/g,'');
+  const caution=sh._cautionCache?.key===cautionKey?sh._cautionCache.value:(sh.cautionRail?alignmentCautionRailLayout:alignmentCautionLayout)(r,sh,planMarkup,occupied);
   sh._cautionCache={key:cautionKey,value:caution};sh.cautionLabels=caution.placements;
-  return '<g clip-path="url(#planWindow)">'+planContents+caution.html+'</g>'+(noticePos.outside?contractor:'');
+  return mapDefs+'<g clip-path="url(#planWindow)">'+mappedContents+caution.html+'</g>'+(noticePos.outside?contractor:'');
  }
  // Workspace intervals use the same sheet-local detection as the bubble.
  // Both sides can appear on one sheet; gaps remain unhatched.
@@ -7355,7 +7486,7 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
   return {img,bb:[-world+x0*unit,world-(y1+1)*unit,-world+(x1+1)*unit,world-y0*unit]};
  }
  async function aerialFor(sh,k,valid,report){
-  const X=157,Y=1377,PW=5700,PH=1620,W=5700,H=1620;
+  const box=sh.f.planWindow||[157,1377,5857,2997],X=box[0],Y=box[1],PW=box[2]-X,PH=box[3]-Y,W=Math.round(PW),H=Math.round(PH);
   const merc=(u,v)=>{const [e,n]=sh.f.inverse([X+u*PW/W,Y+v*PH/H]);const [lat,lon]=toLL({e:e/k,n:n/k});const p=L.CRS.EPSG3857.project(L.latLng(lat,lon));return [p.x,p.y];};
   const corners=[];for(let j=0;j<=4;j++)for(let i=0;i<=12;i++)corners.push(merc(i*W/12,j*H/4));
   let bb=bounds(corners);if(!bb.every(Number.isFinite))throw Error('Invalid projected imagery extent.');

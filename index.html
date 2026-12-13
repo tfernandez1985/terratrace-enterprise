@@ -5601,8 +5601,8 @@ const ttAlignmentCad = (() => {
 
 
 const ttAlignment = (() => {
- const alignmentBuild = 'FULL-MAP-ROW-STYLES-20261213-11';
- const alignmentBuildNote = 'Full-width map · ROW lines match map · v11';
+ const alignmentBuild = 'AUTO-ROW-LIGHT-STROKES-20261213-12';
+ const alignmentBuildNote = 'Auto ROW selection · Lighter ROW lines · v12';
  window.ttAlignmentBuild = alignmentBuild;
  const MILE = 5280, EPS = 0.001;
  const allowed=()=>!!window.ttEnterpriseSessionToken?.()&&window.ttEnterpriseUser?.()?.role==='super_admin';
@@ -5612,21 +5612,33 @@ const ttAlignment = (() => {
  function clearPick(){panel?.remove();panel=null;if(highlight){highlight.remove();highlight=null;}selection=null;step=-1;}
  function cancel(){job++;clearPick();if(state.mode==='alignmentPick')setMode('select');if($('alignProgress')?.isConnected&&$('modalbg').classList.contains('show'))closeModal();}
  function roleUpdate(){const btn=$('ttAlignmentSheets');if(btn){btn.hidden=!allowed();btn.style.display=allowed()?'':'none';}if(!allowed())cancel();}
+ function finishAlignmentPick(){
+  if(!sameContext())return cancel();
+  const chosen=selection;clearPick();setMode('select');showOptions(chosen);
+ }
  function drawPicker(){
   if(!sameContext()){cancel();return;}
-  if(!panel){panel=document.createElement('div');panel.id='ttAlignPickPanel';panel.style.cssText='position:fixed;z-index:1150;top:110px;right:12px;width:min(340px,calc(100vw - 24px));padding:12px;background:#101418f5;border:1px solid #456477;border-radius:10px;box-shadow:0 4px 16px #0008';document.body.append(panel);}
-  const title=step<0?'1 / 4 · Pick centerline':(step+2)+' / 4 · Pick '+types[step].name;
-  panel.innerHTML='<b style="color:#56d9ef">ALIGNMENT SHEETS · SUPER ADMIN</b><h3 style="margin:10px 0">'+title+'</h3><div class="note">'+(step<0?'Tap the CL near the end where stationing begins.':'Tap every '+types[step].name+' line or boundary. Tap a selected line again to remove it, then press Next. You can skip an empty category.')+'</div><div style="margin:9px 0">'+(selection.source?'CL: '+esc(selection.source.name||'Selected line'):'CL: not selected')+'</div>'+types.map((t,i)=>'<div style="margin:4px 0"><span style="color:'+t.color+'">●</span> '+t.name+': '+selection.groups[i].length+' selected</div>').join('')+'<div class="flex" style="margin-top:10px"><button class="btn" id="alignPickCancel">Cancel</button>'+(step>=0?'<button class="btn" id="alignPickBack">'+(step===0?'Repick CL':'Back')+'</button><button class="btn primary" id="alignPickNext">'+(step===2?'Sheet options':'Next')+'</button>':'')+'</div>';
+  if(!panel){panel=document.createElement('div');panel.id='ttAlignPickPanel';panel.style.cssText='position:fixed;z-index:1150;top:110px;right:12px;width:min(340px,calc(100vw - 24px));max-height:calc(100vh - 130px);overflow:auto;padding:12px;background:#101418f5;border:1px solid #456477;border-radius:10px;box-shadow:0 4px 16px #0008';document.body.append(panel);}
+  const title=step<0?'1 / 4 · Pick centerline':(step+2)+' / 4 · Review '+types[step].name;
+  const help=step<0?'Tap the CL near the end where stationing begins. Visible PERM, TEMP and ATWS layers near that CL will be selected automatically.':
+   (selection.autoRow?.error?'Automatic detection was unavailable. ':'Detected ROW is already included. ')+'Tap a missing '+types[step].name+' line or boundary to add it. Tap one selected in this category to remove it. You can review the next category or continue to Sheet options.';
+  panel.innerHTML='<b style="color:#56d9ef">ALIGNMENT SHEETS · SUPER ADMIN</b><h3 style="margin:10px 0">'+title+'</h3><div class="note">'+help+'</div><div style="margin:9px 0">'+(selection.source?'CL: '+esc(selection.source.name||'Selected line'):'CL: not selected')+'</div>'+types.map((t,i)=>'<div style="margin:4px 0"><span style="color:'+t.color+'">●</span> '+t.name+': <b data-row-count="'+i+'">'+selection.groups[i].length+'</b> selected</div>').join('')+(step>=0?'<div class="note" id="alignAutoROWNote" style="margin-top:9px">'+(selection.autoRow?.error?'Use the category steps to pick your ROW.':'Auto-detected by layer near the selected CL. Your manual changes are kept as you review.')+'</div>':'')+'<div class="flex" style="margin-top:10px"><button class="btn" id="alignPickCancel">Cancel</button>'+(step>=0?'<button class="btn" id="alignPickBack">'+(step===0?'Repick CL':'Back')+'</button><button class="btn" id="alignPickClearROW">Clear this category</button><button class="btn '+(step===2?'primary':'')+'" id="alignPickNext">'+(step===2?'Sheet options':'Next category')+'</button>'+(step<2?'<button class="btn primary" id="alignPickSheetOptions">Sheet options</button>':''):'')+'</div>';
   $('alignPickCancel').onclick=()=>{cancel();status('Alignment selection cancelled.');};
-  if(step>=0){$('alignPickBack').onclick=()=>{if(step===0){selection.source=null;selection.pts=null;step=-1;}else step--;redrawHighlights();drawPicker();};$('alignPickNext').onclick=()=>{if(!sameContext())return cancel();if(step<2){step++;drawPicker();}else{const chosen=selection;clearPick();setMode('select');showOptions(chosen);}};}
+  if(step>=0){
+   $('alignPickBack').onclick=()=>{if(step===0){selection.source=null;selection.pts=null;selection.groups=[[],[],[]];delete selection.autoRow;step=-1;}else step--;redrawHighlights();drawPicker();};
+   $('alignPickClearROW').onclick=()=>{selection.groups[step]=[];redrawHighlights();drawPicker();};
+   $('alignPickNext').onclick=()=>{if(!sameContext())return cancel();if(step<2){step++;drawPicker();}else finishAlignmentPick();};
+   if($('alignPickSheetOptions'))$('alignPickSheetOptions').onclick=finishAlignmentPick;
+  }
   status(title);
  }
+
  function redrawHighlights(){
   if(highlight)highlight.remove();highlight=L.layerGroup().addTo(map);
   const add=(pts,color)=>L.polyline(pts.map(p=>toLL(p)),{color,weight:7,opacity:.8,interactive:false,bubblingMouseEvents:false}).addTo(highlight);
   if(selection.pts)add(selection.pts,'#ff3049');selection.groups.forEach((g,i)=>g.forEach(o=>o.paths.forEach(p=>add(p,types[i].color))));
  }
- const pathKey=pts=>{const a=pts.map(p=>p.e.toFixed(3)+','+p.n.toFixed(3));const x=a.join(';'),y=a.slice().reverse().join(';');return x<y?x:y;};
+ const pathKey=alignmentROWPathKey;
  // Use the original map stroke rather than the temporary selection highlight.
  function mapStroke(value,fallback){return typeof value==='string'&&/^(#[0-9a-f]{3,8}|[a-z]{1,24}|rgba?\([0-9., %]+\))$/i.test(value)?value:fallback;}
  function pickedFeature(source){if(source.type!=='reference')return null;const g=state.reference[source.referenceIndex];return (g?.features||(g?.type==='Feature'?[g]:[]))[source.featureIndex]||null;}
@@ -5635,6 +5647,145 @@ const ttAlignment = (() => {
   const key=source.type==='cad'?'cad:'+source.index:source.type;
   return alignmentMapSnapshot().cad.get(key)||({cad:'#77f39b',cl:'#1be7ff',original:'#f3a65b'}[source.type]);
  }
+// Insert inside ttAlignment. Detection is deliberately read-only: the caller
+// adopts the returned groups once after a new centerline has been picked.
+// Next/back/redraw must not call this function, preserving the user's edits.
+function alignmentROWName(value){
+ return String(value??'').normalize('NFKC').toUpperCase()
+  .replace(/\.(?:KML|KMZ|GEOJSON|SHP|DXF)$/,'')
+  .replace(/\bA[.\s_-]*T[.\s_-]*W[.\s_-]*S\b/g,' ATWS ')
+  .replace(/\bT[.\s_-]*W[.\s_-]*S\b/g,' TWS ')
+  .replace(/\bR\s*\/\s*W\b|\bR[.\s_-]*O[.\s_-]*W\b|\bRIGHT[\s_-]+OF[\s_-]+WAY\b/g,' ROW ')
+  .replace(/[_.,:;()\[\]{}-]+/g,' ').replace(/\s+/g,' ').trim();
+}
+function alignmentROWKind(value){
+ const n=alignmentROWName(value);if(!n)return null;
+ if(/\b(?:EXISTING|FOREIGN|OLD|ABANDONED|RETIRED)\b/.test(n)&&!/\b(?:PROPOSED|CURRENT)\b/.test(n))return null;
+ // "ATWS" and its long form describe additional workspace, even though the
+ // words TEMPORARY WORKSPACE also occur in that same name.
+ const atws=/\bATWS\b|\bADDITIONAL\s+(?:TEMP(?:ORARY)?\s+)?(?:WORK\s*SPACE|WORKING\s+SPACE|TWS)\b/.test(n);
+ const perm=/\bPERM(?:ANENT)?\b/.test(n),temp=/\bTEMP(?:ORARY)?\b|\bTWS\b/.test(n);
+ if(atws)return perm?null:2;
+ if(perm&&temp)return null;
+ const row=/\bROW\b|\bEASEMENTS?\b|\bWORK\s*SPACE\b|\bWORKING\s+SPACE\b/.test(n);
+ // Don't turn a temporary fence/access road/building into construction ROW.
+ const other=/\b(?:FENCE|ROAD|ACCESS|BUILDING|STRUCTURE|POWER|ELECTRIC|WATER|SEWER|PIPELINE|GAS|OIL|DRAINAGE|UTILITY)\b/.test(n);
+ if(temp&&(row||/\bTWS\b/.test(n)||!other))return 1;
+ if(perm&&(row||!other))return 0;
+ return null;
+}
+function alignmentROWClassify(feature,descriptor,sourceName,assignedLayer){
+ const names=values=>[...new Set(values.filter(v=>typeof v==='string'&&v.trim()).map(v=>v.trim()))];
+ const decide=values=>{
+  const rows=names(values).map(name=>({name,kind:alignmentROWKind(name)})).filter(v=>v.kind!==null);
+  const kinds=new Set(rows.map(v=>v.kind));return kinds.size===1?rows[0]:null;
+ };
+ // An individually assigned layer replaces the old layer, including when its
+ // new name isn't a ROW category. Never fall back to the stale imported name.
+ if(assignedLayer?.name)return decide([assignedLayer.name]);
+ const p=feature?.properties||{},entries=Object.entries(p),field=keys=>entries.filter(([key])=>keys.includes(key.toLowerCase().replace(/[\s_-]/g,''))).map(([,v])=>String(v??''));
+ const explicit=names([...field(['cadlayer','layername','layer']),p._kmzLayer]);
+ const generic=n=>/^(?:UNFILED|DEFAULT|FEATURES?|DOCUMENT|UNCATEGORIZED LINES|0)$/i.test(n);
+ const primary=explicit.filter(n=>!generic(n));
+ const level=decide([descriptor?.name,descriptor?.path,...primary]);
+ if(level)return level;
+ // Conflicting ROW labels are intentionally left for the review clicks.
+ if(new Set([descriptor?.name,descriptor?.path,...primary].map(alignmentROWKind).filter(v=>v!==null)).size>1)return null;
+ if(primary.some(n=>/\b(?:EXISTING|FOREIGN|OLD|ABANDONED|RETIRED)\b/.test(alignmentROWName(n))&&!/\b(?:PROPOSED|CURRENT)\b/.test(alignmentROWName(n))))return null;
+ // A definite non-ROW layer should not inherit a ROW filename or placemark.
+ if(primary.some(n=>/\b(?:FENCE|OHE|OVERHEAD|POWER|GAS|PIPELINE|ROAD|PARCELS?|LANDOWNERS?)\b/.test(alignmentROWName(n))))return null;
+ const named=decide([p.name,p.Name,p.NAME]);if(named)return named;
+ return decide([sourceName]);
+}
+function alignmentROWPathsKey(paths){return paths.map(alignmentROWPathKey).sort().join('|');}
+function alignmentROWPathKey(points){
+ const a=[];for(const p of points||[]){const key=Number(p.e).toFixed(3)+','+Number(p.n).toFixed(3);if(key!==a.at(-1))a.push(key);}
+ const closed=a.length>2&&a[0]===a.at(-1);if(closed)a.pop();
+ // Linear-time minimum rotation keeps closed rings independent of start
+ // vertex. Open paths remain independent of drawing direction only.
+ function rotation(values){const n=values.length;if(!n)return '';let i=0,j=1,k=0;while(i<n&&j<n&&k<n){const x=values[(i+k)%n],y=values[(j+k)%n];if(x===y){k++;continue;}if(x>y){i+=k+1;if(i===j)i++;}else{j+=k+1;if(i===j)j++;}k=0;}const at=Math.min(i,j);return values.slice(at).concat(values.slice(0,at)).join(';');}
+ const forward=closed?rotation(a):a.join(';'),reverse=closed?rotation(a.slice().reverse()):a.slice().reverse().join(';');return (closed?'R:':'L:')+(forward<reverse?forward:reverse);
+}
+function alignmentROWFeatureParts(feature){
+ const g=feature?.geometry;if(!g)return [];
+ const project=path=>path.map(p=>{
+  if(!Array.isArray(p)||p.length<2||!Number.isFinite(p[0])||!Number.isFinite(p[1]))throw Error('Invalid ROW source coordinate.');
+  const q=toXY({lat:p[1],lng:p[0]});if(!Number.isFinite(q.e)||!Number.isFinite(q.n))throw Error('Invalid projected ROW coordinate.');return q;
+ });
+ if(g.type==='LineString')return [{paths:[project(g.coordinates)],partIndex:0,polygon:false}];
+ if(g.type==='MultiLineString')return g.coordinates.map((part,partIndex)=>({paths:[project(part)],partIndex,polygon:false}));
+ if(g.type==='Polygon')return [{paths:g.coordinates.map(project),polygonIndex:0,polygon:true}];
+ if(g.type==='MultiPolygon')return g.coordinates.map((part,polygonIndex)=>({paths:part.map(project),polygonIndex,polygon:true}));
+ return [];
+}
+function alignmentROWPolygonPick(feature,tap){
+ const parts=alignmentROWFeatureParts(feature).filter(o=>o.polygon&&o.paths.length&&o.paths.every(p=>p.length>2));
+ if(parts.length<2||!tap)return parts[0]||null;
+ const q=toXY(tap);let best=null;
+ for(const part of parts)for(const path of part.paths)for(let i=1;i<path.length;i++){
+  const a=path[i-1],b=path[i],dx=b.e-a.e,dy=b.n-a.n,t=Math.max(0,Math.min(1,((q.e-a.e)*dx+(q.n-a.n)*dy)/(dx*dx+dy*dy||1))),distance=Math.hypot(q.e-a.e-t*dx,q.n-a.n-t*dy);
+  if(!best||distance<best.distance)best={...part,distance};
+ }
+ return best;
+}
+function alignmentAutoROW(chosen,snapshot=alignmentMapSnapshot()){
+ const groups=[[],[],[]],corridorFeet=1100,k=stationFeetFactor(),route=(chosen.pts||[]).map(p=>[p.e*k,p.n*k]);
+ const report={groups,counts:[0,0,0],corridorFeet,duplicates:0,skipped:0,invalid:0};if(route.length<2)return report;
+ const finite=p=>p.length===2&&p.every(Number.isFinite),box=points=>points.reduce((b,p)=>[Math.min(b[0],p[0]),Math.min(b[1],p[1]),Math.max(b[2],p[0]),Math.max(b[3],p[1])],[Infinity,Infinity,-Infinity,-Infinity]);
+ const overlaps=(a,b)=>a[0]<=b[2]&&a[2]>=b[0]&&a[1]<=b[3]&&a[3]>=b[1];
+ const expanded=(b,d)=>[b[0]-d,b[1]-d,b[2]+d,b[3]+d],routeBox=expanded(box(route),corridorFeet);
+ const segments=route.slice(1).map((b,i)=>({a:route[i],b,box:box([route[i],b])}));
+ const pointDistance=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy);};
+ const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+ const segmentDistance=(a,b,c,d)=>{const a1=cross(a,b,c),a2=cross(a,b,d),b1=cross(c,d,a),b2=cross(c,d,b);if(overlaps(box([a,b]),box([c,d]))&&((a1<=0&&a2>=0)||(a1>=0&&a2<=0))&&((b1<=0&&b2>=0)||(b1>=0&&b2<=0)))return 0;return Math.min(pointDistance(a,c,d),pointDistance(b,c,d),pointDistance(c,a,b),pointDistance(d,a,b));};
+ const nearRoute=paths=>paths.some(path=>{
+  const points=path.map(p=>[p.e*k,p.n*k]);if(points.some(p=>!finite(p))||!overlaps(box(points),routeBox))return false;
+  for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],near=expanded(box([a,b]),corridorFeet);if(segments.some(s=>overlaps(s.box,near)&&segmentDistance(a,b,s.a,s.b)<=corridorFeet))return true;}
+  return false;
+ });
+ const pointOnRoute=p=>segments.some(s=>pointDistance(p,s.a,s.b)<=.03);
+ const followsRoute=path=>{
+  const points=path.map(p=>[p.e*k,p.n*k]);if(!points.length||!points.every(pointOnRoute))return false;
+  for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],steps=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/30));for(let j=1;j<steps;j++)if(!pointOnRoute([a[0]+(b[0]-a[0])*j/steps,a[1]+(b[1]-a[1])*j/steps]))return false;}
+  return true;
+ };
+ const selected=chosen.source||{},selectedFeature=selected.feature||pickedFeature(selected),selectedKey=alignmentROWPathKey(chosen.pts),seen=new Set();
+ function add(part,type,name,color,feature,source){
+  const paths=part.paths.filter(p=>p.length>1);if(!paths.length)return;
+  const sameCAD=!feature&&source.type===selected.type&&(source.type!=='cad'||source.index===selected.index);
+  const knownSelectedPart=selected.partIndex!==undefined||feature?.geometry?.type==='LineString';
+  const samePart=feature&&feature===selectedFeature&&!part.polygon&&knownSelectedPart&&Number(part.partIndex||0)===Number(selected.partIndex||0);
+  if(sameCAD||samePart||paths.some(p=>alignmentROWPathKey(p)===selectedKey||followsRoute(p)))return;
+  if(!nearRoute(paths)){report.skipped++;return;}
+  const key=alignmentROWPathsKey(paths);if(seen.has(key)){report.duplicates++;return;}seen.add(key);
+  groups[type].push({key,paths,name,color:mapStroke(color,types[type].color),feature,source,auto:true});
+ }
+ const locations=new Map();for(const [referenceIndex,g] of state.reference.entries())for(const [featureIndex,f] of (g.features||(g.type==='Feature'?[g]:[])).entries())locations.set(f,{referenceIndex,featureIndex,name:g._sourceName||g.name||''});
+ const previews=new Map();for(const p of snapshot.previews||[])for(const f of p.features||[])previews.set(f,p.name||'');
+ for(const [feature,color] of snapshot.visible){
+  if(!/(?:LineString|Polygon)$/.test(feature.geometry?.type||'')||!snapshot.outlines.has(feature))continue;
+  try{
+  const location=locations.get(feature),sourceName=location?.name||previews.get(feature)||'',descriptor=ttLayerManager.objectDescriptor(feature),assigned=feature.properties?._ttAppearance?.layer;
+  const classification=alignmentROWClassify(feature,descriptor,sourceName,assigned);if(!classification)continue;
+  const name=classification.name||descriptor?.name||sourceName;
+  for(const part of alignmentROWFeatureParts(feature)){
+   const source=location?{type:'reference',referenceIndex:location.referenceIndex,featureIndex:location.featureIndex,partIndex:part.partIndex||0,polygonIndex:part.polygonIndex,name,feature}:{type:'external',partIndex:part.partIndex||0,polygonIndex:part.polygonIndex,name,feature};
+   add(part,classification.kind,name,color,feature,source);
+  }
+  }catch(error){report.invalid++;}
+ }
+ for(const [key,color] of snapshot.cad){
+  try{
+  let points,source;if(key==='cl'){points=state.cl;source={type:'cl'};}else if(key==='original'){points=state.original;source={type:'original'};}else if(/^cad:\d+$/.test(key)){const index=Number(key.slice(4));points=state.lines[index];source={type:'cad',index};}else continue;
+  if(!Array.isArray(points)||points.length<2)continue;
+  const descriptor=ttLayerManager.cadDescriptor(key),assigned=ttObjectStyles.cadAppearance(key)?.layer,classification=alignmentROWClassify(null,descriptor,'',assigned);if(!classification)continue;
+  const name=classification.name||descriptor.name;source.name=name;
+  add({paths:[points.map(p=>p.e!=null&&p.n!=null?{e:p.e,n:p.n}:toXY({lat:p.lat,lng:p.lon}))]},classification.kind,name,color,null,source);
+  }catch(error){report.invalid++;}
+ }
+ report.counts=groups.map(g=>g.length);return report;
+}
+
  function addROW(rawPaths,name,color,feature=null,source=null){
   if(!sameContext()||step<0)return;
   const paths=rawPaths.map(raw=>raw.map(p=>p.e!=null&&p.n!=null?p:toXY({lat:p.lat,lng:p.lon}))).filter(p=>p.length>1);
@@ -6442,9 +6593,10 @@ const ttAlignment = (() => {
    g+=text(-293,'ROW DETAIL',43)+text(-248,'STA '+r.station(s.d),42);
    // Schematic: PERM / CL / PERM with TEMP on one outer side only.
    const ys=[-100,100],outer=[-183,183],cl=0,tempSide=s.tempSide??1;
+   const rowStyles=[0,1].map(type=>widths.row.find(o=>o.type===type&&overlaps(o.box,sh.f.box))?.lineStyle||widths.row.find(o=>o.type===type)?.lineStyle);
    for(let i=0;i<2;i++){
     const pc=mapStroke(s.perm[i]?.color||s.perm[1-i]?.color,types[0].color);
-    g+=segment([-255,ys[i]],[255,ys[i]],'stroke="'+esc(pc)+'" stroke-width="6" stroke-dasharray="19 8"');
+    g+=segment([-255,ys[i]],[255,ys[i]],'class="tt-row-detail-boundary" stroke="'+esc(pc)+'" stroke-width="'+alignmentROWWeight(rowStyles[0],widths.clStyle)+'" stroke-dasharray="19 8"');
     g+=text(i===0?-49:58,'PERM '+ft(s.pw[i]),42);
    }
    const tc=mapStroke(s.temp[tempSide]?.color||s.temp[0]?.color||s.temp[1]?.color,types[1].color);
@@ -6457,7 +6609,7 @@ const ttAlignment = (() => {
      hatch+='M'+(hx+lo)+' '+(hy+lo)+'L'+(hx+hi)+' '+(hy+hi)+' ';
     }
     g+='<path d="'+hatch+'" fill="none" stroke="#222" stroke-width="3.5" opacity="0.75"/><path d="'+hatch+'" fill="none" stroke="#e6e6e6" stroke-width="1.7"/>';
-    g+=segment([-220,outer[tempSide]],[220,outer[tempSide]],'stroke="'+esc(tc)+'" stroke-width="5" stroke-dasharray="16 7"');
+    g+=segment([-220,outer[tempSide]],[220,outer[tempSide]],'class="tt-row-detail-boundary" stroke="'+esc(tc)+'" stroke-width="'+alignmentROWWeight(rowStyles[1],widths.clStyle)+'" stroke-dasharray="16 7"');
     g+=text(tempSide===0?-136:151,'TEMP '+ft(s.tw[tempSide]),42);
    }
    const clStyle=widths.clStyle||{color:widths.clColor||red},clColor=mapStroke(clStyle.color,widths.clColor||red);
@@ -6506,6 +6658,11 @@ const ttAlignment = (() => {
  // Centerlines use thinner print strokes than map display widths.
  function alignmentCenterlineWeight(style){
   const size=Number(style?.size);return Number.isFinite(size)&&size>0?clamp(size*1.15,2.5,5):3.5;
+ }
+ // ROW boundaries stay visually subordinate to the selected CL on every sheet.
+ function alignmentROWWeight(style,clStyle){
+  const size=Number(style?.size),requested=Number.isFinite(size)&&size>0?clamp(size*2.4,2,12):3.6;
+  return Math.min(requested,alignmentCenterlineWeight(clStyle)*.65);
  }
  function alignmentDash(style){
   const scale=Number(style?.printScale)||4.6;
@@ -7160,7 +7317,7 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
   for(const [rowIndex,o] of row.entries()){
    if(!overlaps(o.box,f.box))continue;
    const style=o.lineStyle||{},color=mapStroke(style.color,mapStroke(o.color,types[o.type].color));
-   const size=Number(style.size),weight=Number.isFinite(size)&&size>0?clamp(size*2.4,2,12):3.6;
+   const weight=alignmentROWWeight(style,widths.clStyle);
    plan.push('<g class="tt-plan-row" data-alignment-row-index="'+rowIndex+'" data-line-type="'+esc(style.type||'solid')+'" data-row-color="'+esc(color)+'" data-stroke-width="'+weight+'" data-dash-array="'+alignmentDash(style).join(' ')+'">');
    for(const pts of o.paths){
     const projected=pts.map(proj);geometry.push(projected);
@@ -7301,14 +7458,16 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
   const ft=n=>Number(n.toFixed(2)).toString()+'′';
   const parts=[];
   const line=(x1,y1,x2,y2,color,sw=7,dash='')=>{const rgb=pipeRGB(color),light=rgb&&(.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]>190),pattern=dash?' stroke-dasharray="'+dash+'"':'';return (light?segment([x1,y1],[x2,y2],'stroke="#555" stroke-width="'+(sw+3)+'"'+pattern):'')+segment([x1,y1],[x2,y2],'stroke="'+esc(color)+'" stroke-width="'+sw+'"'+pattern);};
+  const rowStyles=[0,1].map(type=>widths.row.find(o=>o.type===type&&overlaps(o.box,sh.f.box))?.lineStyle||widths.row.find(o=>o.type===type)?.lineStyle);
+  const rowLine=(x1,y1,x2,y2,color,style,dash='')=>segment([x1,y1],[x2,y2],'class="tt-workspace-row" stroke="'+esc(color)+'" stroke-width="'+alignmentROWWeight(style,widths.clStyle)+'"'+(dash?' stroke-dasharray="'+dash+'"':''));
   const limits=side=>side===0?[314,upper]:[lower,666];
   for(const run of runs){
    const x0=xAt(run.a),x1=xAt(run.b),[lo,hi]=limits(run.side),height=hi-lo,outer=run.side===0?lo:hi,inner=run.side===0?hi:lo,runColor=mapStroke(run.color,tc);
    let hatch='';
    for(let x=x0-height;x<x1;x+=15){const a=Math.max(0,x0-x),b=Math.min(height,x1-x);if(b>a)hatch+='M'+(x+a)+' '+(lo+a)+'L'+(x+b)+' '+(lo+b)+' ';}
-   parts.push('<path d="'+hatch+'" fill="none" stroke="#59636a" stroke-width="2.8"/>',line(x0,outer,x1,outer,runColor,8,'35 13'),line(x0,inner,x0,outer,runColor,4,'15 8'),line(x1,inner,x1,outer,runColor,4,'15 8'));
+   parts.push('<path d="'+hatch+'" fill="none" stroke="#59636a" stroke-width="2.8"/>',rowLine(x0,outer,x1,outer,runColor,rowStyles[1],'35 13'),rowLine(x0,inner,x0,outer,runColor,rowStyles[1],'15 8'),rowLine(x1,inner,x1,outer,runColor,rowStyles[1],'15 8'));
   }
-  parts.push(line(left,upper,right,upper,pc,8,'35 13'),line(left,lower,right,lower,pc,8,'35 13'),'<g class="tt-workspace-centerline">'+alignmentStroke([[left,cy],[right,cy]],widths.clStyle||{color:cc},alignmentCenterlineWeight(widths.clStyle),0,cc)+'</g>');
+  parts.push(rowLine(left,upper,right,upper,pc,rowStyles[0],'35 13'),rowLine(left,lower,right,lower,pc,rowStyles[0],'35 13'),'<g class="tt-workspace-centerline">'+alignmentStroke([[left,cy],[right,cy]],widths.clStyle||{color:cc},alignmentCenterlineWeight(widths.clStyle),0,cc)+'</g>');
   parts.push('<rect x="'+(c-655)+'" y="'+(cy-31)+'" width="1310" height="62" fill="white"/>',fitted(c,cy+17,'℄ OF PROPOSED EASEMENT',50,1270,mid+' fill="'+esc(cc)+'" stroke="#555" stroke-width=".8" paint-order="stroke" font-weight="bold"'));
   function dimension(x,y1,y2,value){
    const y=(y1+y2)/2,span=Math.abs(y2-y1),size=43;
@@ -7822,7 +7981,10 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
    if(step>=0){const feature=source.feature||pickedFeature(source);addROW([raw],source.name,source.mapColor||pickedStroke(source,feature),feature,source);return;}
    const q=map.latLngToContainerPoint(tap),screen=p=>map.latLngToContainerPoint(toLL(p));
    source={...source,feature:source.feature||pickedFeature(source),reversed:q.distanceTo(screen(raw.at(-1)))<q.distanceTo(screen(raw[0]))};
-   selection.source=source;selection.pts=source.reversed?raw.slice().reverse():raw.slice();step=0;redrawHighlights();drawPicker();
+   selection.source=source;selection.pts=source.reversed?raw.slice().reverse():raw.slice();selection.groups=[[],[],[]];
+   try{const detected=alignmentAutoROW(selection,alignmentMapSnapshot());selection.groups=detected.groups;selection.autoRow=detected;}
+   catch(error){selection.autoRow={error:true};console.warn('Alignment ROW auto-detection unavailable; manual picking remains available.',error);}
+   step=0;redrawHighlights();drawPicker();
   }catch(err){alert('Alignment sheets: '+err.message);}
  }
  function showOptions(chosen){
@@ -7909,7 +8071,12 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
  function external(f,e){
   if(state.mode!=='alignmentPick'||!sameContext())return false;
   const g=f?.geometry;if(!g)return false;
-  if(step>=0&&/Polygon$/.test(g.type)){L.DomEvent.stopPropagation(e);const rings=g.type==='Polygon'?g.coordinates:g.coordinates.flat();addROW(rings.map(r=>r.map(p=>toXY({lat:p[1],lng:p[0]}))),f.properties?.name||'ROW boundary',e.target?.options?.color||pickedStroke({},f),f);return true;}
+  if(step>=0&&/Polygon$/.test(g.type)){
+   L.DomEvent.stopPropagation(e);
+   const picked=alignmentROWPolygonPick(f,e.latlng);
+   if(picked)addROW(picked.paths,f.properties?.name||'ROW boundary',e.target?.options?.color||pickedStroke({},f),f,{type:'external',feature:f,polygonIndex:picked.polygonIndex,name:f.properties?.name||'ROW boundary'});
+   return true;
+  }
   if(!/LineString$/.test(g.type))return false;
   L.DomEvent.stopPropagation(e);
   const parts=lineParts(f.geometry).filter(p=>p.length>1);

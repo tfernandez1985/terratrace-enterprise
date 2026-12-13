@@ -5601,8 +5601,8 @@ const ttAlignmentCad = (() => {
 
 
 const ttAlignment = (() => {
- const alignmentBuild = 'FULL-MAP-CAUTIONS-20261213-10';
- const alignmentBuildNote = 'Full-width map · Small on-map cautions · v10';
+ const alignmentBuild = 'FULL-MAP-ROW-STYLES-20261213-11';
+ const alignmentBuildNote = 'Full-width map · ROW lines match map · v11';
  window.ttAlignmentBuild = alignmentBuild;
  const MILE = 5280, EPS = 0.001;
  const allowed=()=>!!window.ttEnterpriseSessionToken?.()&&window.ttEnterpriseUser?.()?.role==='super_admin';
@@ -6515,9 +6515,9 @@ const ttAlignment = (() => {
  function alignmentDashAttributes(style,distance=0){
   const dash=alignmentDash(style);return dash.some(n=>n>0)?' stroke-dasharray="'+dash.join(' ')+'" stroke-dashoffset="'+((Number(style?.dashOffset)||0)+distance)+'"':'';
  }
- function alignmentStroke(points,style={},weight=3.5,distance=0,color){
+ function alignmentStroke(points,style={},weight=3.5,distance=0,color,bounds){
   const stroke=mapStroke(color||style.color,red),scale=Number(style.printScale)||4.6;
-  let svg=TTSurveyLineTypes.svg(points,{type:style.type||'solid',color:stroke,strokeWidth:weight,scale,halo:false,opacity:style.opacity??1});
+  let svg=TTSurveyLineTypes.svg(points,{type:style.type||'solid',color:stroke,strokeWidth:weight,scale,bounds,halo:false,opacity:style.opacity??1});
   // The first path is the base stroke; decorative glyphs retain their own paths.
   // Apply the real map dash even when no Layer Manager override exists.
   svg=svg.replace(/<path\b[^>]*\/>/,tag=>tag.replace(/\s+stroke-dash(?:array|offset)="[^"]*"/g,'').replace(/\/>$/,alignmentDashAttributes(style,distance)+'/>' ));
@@ -7155,7 +7155,21 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
    }
    plan.push('</g>');
   }
-  for(const [rowIndex,o] of row.entries()){if(!overlaps(o.box,f.box))continue;plan.push('<g class="tt-plan-row" data-alignment-row-index="'+rowIndex+'">');const t=types[o.type],color=mapStroke(o.color,t.color),dash=t.dash?' stroke-dasharray="'+t.dash+'"':'';for(const pts of o.paths){const projected=pts.map(proj);geometry.push(projected);if(o.lineStyle?.managed){plan.push(TTSurveyLineTypes.svg(projected,{type:o.lineStyle.type,color:mapStroke(o.lineStyle.color,color),weight:5.5,strokeWidth:alignmentLineWeight(o.lineStyle,5.5),scale:4.6,bounds:mapWindow,halo:true}));}else{const d=path(projected);plan.push('<path d="'+d+'" fill="none" stroke="white" stroke-width="10"'+dash+'/><path d="'+d+'" fill="none" stroke="'+esc(color)+'" stroke-width="5.5"'+dash+'/>');}}plan.push('</g>');}
+  // Selected PERM, TEMP and ATWS boundaries use their actual map strokes.
+  // Render one colored stroke only: no white casing or forced ROW dash pattern.
+  for(const [rowIndex,o] of row.entries()){
+   if(!overlaps(o.box,f.box))continue;
+   const style=o.lineStyle||{},color=mapStroke(style.color,mapStroke(o.color,types[o.type].color));
+   const size=Number(style.size),weight=Number.isFinite(size)&&size>0?clamp(size*2.4,2,12):3.6;
+   plan.push('<g class="tt-plan-row" data-alignment-row-index="'+rowIndex+'" data-line-type="'+esc(style.type||'solid')+'" data-row-color="'+esc(color)+'" data-stroke-width="'+weight+'" data-dash-array="'+alignmentDash(style).join(' ')+'">');
+   for(const pts of o.paths){
+    const projected=pts.map(proj);geometry.push(projected);
+    let stroke=alignmentStroke(projected,style,weight,0,color,mapWindow);
+    if(/^(butt|round|square)$/.test(style.lineCap||''))stroke=stroke.replace(/stroke-linecap="[^"]*"/,'stroke-linecap="'+style.lineCap+'"');
+    plan.push(stroke);
+   }
+   plan.push('</g>');
+  }
   plan.push(drawAlignmentCenterline(r,sh,widths));
   plan.push(drawPipeChangePlan(r,sh,widths));
   plan.push(...symbols);
@@ -7863,7 +7877,7 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
      }
      if(!valid())return;
      phase='geometry';progress.textContent='Calculating stations, parcel limits and crossings…';await new Promise(resolve=>setTimeout(resolve,0));if(!valid())return;
-     const row=groups.flatMap((g,type)=>g.filter(o=>pickedVisible(o.source,o.feature,mapSnapshot)&&(!o.feature?.geometry||!/Polygon$/.test(o.feature.geometry.type)||mapSnapshot.outlines.has(o.feature))).map(o=>{const paths=o.paths.map(p=>p.map(q=>xy(q,k)));return {type,paths,sourceFeature:o.feature,source:o.source,name:[o.name,o.feature?.properties?.name,o.feature?.properties?.Name,o.feature?.properties?._kmzLayer,o.feature?.properties?._layer].filter(Boolean).join(' · '),color:mapStroke(mapSnapshot.visible.get(o.feature)||mapSnapshot.cad.get(o.source?.type==='cad'?'cad:'+o.source.index:o.source?.type)||o.feature?.properties?._color||o.color,types[type].color),lineStyle:o.feature?ttLayerManager.resolveFeature(o.feature):ttLayerManager.resolveCAD(o.source?.type==='cad'?'cad:'+o.source.index:o.source?.type),box:bounds(paths.flat())};}));
+     const row=groups.flatMap((g,type)=>g.filter(o=>pickedVisible(o.source,o.feature,mapSnapshot)&&(!o.feature?.geometry||!/Polygon$/.test(o.feature.geometry.type)||mapSnapshot.outlines.has(o.feature))).map(o=>{const paths=o.paths.map(p=>p.map(q=>xy(q,k)));return {type,paths,sourceFeature:o.feature,source:o.source,name:[o.name,o.feature?.properties?.name,o.feature?.properties?.Name,o.feature?.properties?._kmzLayer,o.feature?.properties?._layer].filter(Boolean).join(' · '),color:mapStroke(mapSnapshot.visible.get(o.feature)||mapSnapshot.cad.get(o.source?.type==='cad'?'cad:'+o.source.index:o.source?.type)||o.feature?.properties?._color||o.color,types[type].color),lineStyle:alignmentCenterlineStyle({...o.source,feature:o.feature||o.source?.feature,mapColor:o.color},mapSnapshot),box:bounds(paths.flat())};}));
      const items=collect(r,source,sets,k,row,mapSnapshot),spans=analyze(r,items),tractGroups=groupAlignmentTracts(spans);
      const roadStations=r.events.filter(e=>e.item?.road||/^EDGE OF ROAD/i.test(e.label)).map(e=>e.d);
      const materialResult=pipeIntervals(r,pipeCandidates(r,source,groups,k,mapSnapshot,pipeSchedule),pipeSchedule,roadStations);

@@ -349,8 +349,9 @@ body:has(#drawer.open) .leaflet-bottom.leaflet-left .tt-location-control{margin-
 #ttObjectAppearanceDialog input[type=checkbox]{width:17px;height:17px;flex:none;padding:0;accent-color:#56d9ef}
 #ttObjectAppearanceDialog .tt-object-note{font-size:12px;color:#b6ccd9;line-height:1.5;margin:8px 0;overflow-wrap:anywhere}
 #ttObjectAppearanceDialog .tt-object-error{color:#ffb9ad;background:#3d2228;border:1px solid #995159;border-radius:5px;padding:8px;font-size:12px;margin:8px 0}
-#ttObjectAppearanceDialog .tt-object-actions{display:flex;gap:8px;margin-top:17px}
-#ttObjectAppearanceDialog .tt-object-actions .btn{margin:0;flex:1;min-width:0}
+#ttObjectAppearanceDialog .tt-object-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:10px;margin-top:12px}
+#ttObjectAppearanceDialog .tt-object-actions .btn{margin:0;min-width:0;white-space:normal}
+#map.tt-object-moving,#map.tt-object-moving *{cursor:crosshair!important}
 #ttObjectAppearanceDialog #ttObjectAppearanceDelete{width:100%;margin-top:14px;background:#40232a;border-color:#88505a;color:#ffc6be}
 @media(max-width:600px){#ttObjectAppearanceDialog{padding:9px}#ttObjectAppearanceDialog .tt-object-card{max-height:85vh}}
 
@@ -1379,7 +1380,7 @@ function deleteItem(kind,i,j){if(!confirm('Delete '+kind+'?'))return;remember();
 const ttMapSelection=(()=>{
  const checkedGroups=new WeakSet();
  let el,canvas,bar,box,frame=0,index=null,hover=null,gesture=null,lastMouse=null;
- let selected=new Set(),projectRef=null,similarSet=false;
+ let selected=new Set(),projectRef=null,similarSet=false,moving=null;
  const string=v=>String(v??'').trim().toUpperCase();
  const projectPoint=ll=>map.latLngToContainerPoint(ll);
  const screen=e=>map.mouseEventToContainerPoint(e);
@@ -1492,11 +1493,16 @@ const ttMapSelection=(()=>{
   if(selected.size){
    const rows=catalog();for(const id of selected){const row=rows.get(id);if(!row){selected.delete(id);continue;}for(const part of row.parts)ink(part,'#08dcff',4);}
   }
+  if(moving&&moving.cursor){
+   const row=catalog().get(moving.record);
+   if(row){const delta=moving.cursor.subtract(projectPoint(moving.anchor));c.save();c.translate(delta.x,delta.y);
+    for(const part of row.parts)ink(part,'#08dcff',4);c.restore();}
+  }
   if(hover){ink(hover.part,'#123041',10);ink(hover.part,'#ffdb41',5);}
   bar.hidden=!selected.size;bar.firstChild.textContent=selected.size.toLocaleString()+' selected';bar.dataset.count=selected.size;ttObjectAppearance.selectionChanged(similarSet?selected.size:0);
  }
  function redraw(){if(el&&!frame)frame=requestAnimationFrame(paint);}
- function invalidate(){index=null;if(selected.size||hover||lastMouse)redraw();}
+ function invalidate(){index=null;if(selected.size||hover||lastMouse||moving)redraw();}
  function clear(){similarSet=false;selected.clear();lastMouse=null;hover=null;redraw();}
  function similar(row){
   selected=new Set([...catalog().values()].filter(r=>r.editable&&r.similar===row.similar).map(r=>r.record));
@@ -1564,7 +1570,76 @@ const ttMapSelection=(()=>{
  function finish(){if(!gesture)return;if(gesture.active){if(gesture.pan)map.dragging.enable();try{el.releasePointerCapture(gesture.id);}catch{}}
   gesture=null;box.hidden=true;el.classList.remove('tt-box-active');
  }
- function reset(){finish();clear();invalidate();}
+ function moveRow(record){
+  for(const row of catalog().values())if((row.editable||row.kind==='cl')&&(row.record===record||row.members?.includes(record)))return row;
+  return null;
+ }
+ function endMove(){
+  if(!moving)return;
+  if(moving.pan)map.dragging.enable();
+  moving=null;el.classList.remove('tt-object-moving');redraw();
+ }
+ function startMove(record,anchor){
+  const row=moveRow(record);if(!row)return false;
+  finish();clear();endMove();
+  moving={record:row.record,anchor:anchor||map.containerPointToLatLng(row.parts[0].points[0]),pan:map.dragging.enabled()};
+  map.dragging.disable();el.classList.add('tt-object-moving');el.focus({preventScroll:true});
+  status('Move object · Click its new location · Esc to cancel');return true;
+ }
+ function placeMove(destination){
+  const row=moveRow(moving.record),origin=moving.anchor;
+  if(!row||state.reference!==projectRef){endMove();return;}
+  if(origin.equals(destination)){endMove();status('Object kept in place');return;}
+  try{
+   const grid=!!state.crs;
+   const project=ll=>grid?toXY(ll):map.options.crs.project(ll);
+   const a=project(origin),b=project(destination);
+   const shift=ll=>{
+    const p=project(ll);
+    return grid?L.latLng(toLL({e:p.e+b.e-a.e,n:p.n+b.n-a.n})):map.options.crs.unproject(p.add(b).subtract(a));
+   };
+   const changes=[];
+   function stagePoint(p){
+    const changeset={};
+    if(p.e!=null&&p.n!=null){
+     if(!grid)throw Error('Set the project CRS to move survey coordinates.');
+     Object.assign(changeset,{e:p.e+(b.e-a.e),n:p.n+(b.n-a.n)});
+    }
+    if(p.lat!=null&&(p.lon!=null||p.lng!=null)){
+     const q=shift(L.latLng(p.lat,p.lon??p.lng));changeset.lat=q.lat;
+     if(p.lon!=null)changeset.lon=q.lng;if(p.lng!=null)changeset.lng=q.lng;
+    }
+    if(!Object.keys(changeset).length)throw Error('This object has no movable position.');
+    changes.push([p,changeset]);
+   }
+   for(const obj of row.members||[row.record]){
+    if(row.kind==='feature'){
+     const translate=coords=>mapGeoCoordinates(coords,shift);
+     function stageGeometry(g){
+      if(g.type==='GeometryCollection')g.geometries.forEach(stageGeometry);
+      else changes.push([g,{coordinates:translate(g.coordinates)}]);
+     }
+     stageGeometry(obj.geometry);
+     const t=obj.properties?._dxfText;
+     if(t)for(const key of ['up','right','fit'])if(Array.isArray(t[key]))changes.push([t,{[key]:translate(t[key])}]);
+    }else if(row.kind==='lines'||row.kind==='cl')obj.forEach(stagePoint);
+    else if(row.kind==='annotations'){stagePoint(obj.tip);stagePoint(obj.label);}
+    else if(row.kind==='dimensions'){stagePoint(obj.a);stagePoint(obj.b);}
+    else stagePoint(obj);
+   }
+   const overlay=state.stationingOverlay,source=overlay?.source;
+   if(source){
+    const group=state.reference[source.referenceIndex],feature=(group?.features||[group])[source.featureIndex];
+    const follows=source.type==='cl'&&row.kind==='cl'||
+     source.type==='cad'&&state.lines[source.index]===row.record||
+     source.type==='reference'&&(feature===row.record||row.members?.includes(feature));
+    if(follows)for(const label of overlay.labels||[])stagePoint(label);
+   }
+   remember();for(const [obj,fields] of changes)Object.assign(obj,fields);
+   endMove();render();persist();status('Object moved · Undo restores its position');
+  }catch(err){endMove();status('Move failed: '+err.message);}
+ }
+ function reset(){endMove();finish();clear();invalidate();}
  function init(){
   el=map.getContainer();projectRef=state.reference;
   canvas=document.createElement('canvas');canvas.id='ttSelectionInk';box=document.createElement('div');box.id='ttMapBox';box.hidden=true;
@@ -1575,6 +1650,7 @@ const ttMapSelection=(()=>{
   // The middle button owns box selection. Leaflet keeps the left button for panning.
   const wheelDrag=e=>state.mode==='select'&&e.button===1&&!ui(e);
   el.addEventListener('pointerdown',e=>{
+   if(moving&&!ui(e)){e.preventDefault();e.stopImmediatePropagation();return;}
    if(!wheelDrag(e)||e.pointerType!=='mouse')return;
    e.preventDefault();e.stopImmediatePropagation();finish();
    gesture={id:e.pointerId,start:screen(e),add:e.shiftKey,pan:map.dragging.enabled(),active:true};
@@ -1582,10 +1658,11 @@ const ttMapSelection=(()=>{
    try{el.setPointerCapture(e.pointerId);}catch{}
   },true);
   for(const name of ['mousedown','auxclick'])el.addEventListener(name,e=>{
-   if(wheelDrag(e)){e.preventDefault();e.stopImmediatePropagation();}
+   if((moving&&!ui(e))||wheelDrag(e)){e.preventDefault();e.stopImmediatePropagation();}
   },true);
   el.addEventListener('pointermove',e=>{
    const q=screen(e);
+   if(moving){moving.cursor=q;redraw();return;}
    if(gesture&&gesture.id===e.pointerId){
     if(q.distanceTo(gesture.start)<4&&!gesture.dragged)return;
     gesture.dragged=true;const r=L.bounds(gesture.start,q);box.hidden=false;
@@ -1604,20 +1681,23 @@ const ttMapSelection=(()=>{
   window.addEventListener('pointercancel',finish);window.addEventListener('blur',finish);
   el.addEventListener('click',e=>{
    if(ui(e))return;
+   if(moving){e.preventDefault();e.stopImmediatePropagation();placeMove(map.containerPointToLatLng(screen(e)));return;}
    if(state.mode!=='alignmentPick')return;
    const q=screen(e),hit=nearest(q,true,e.pointerType==='touch'?25:17);
    if(hit){e.preventDefault();e.stopImmediatePropagation();pick(hit,q);lastMouse=null;redraw();}
   },true);
   el.addEventListener('contextmenu',e=>{
+   if(moving){e.preventDefault();e.stopImmediatePropagation();endMove();status('Move cancelled');return;}
    if(ui(e)||!['select','delete'].includes(state.mode))return;
    const q=screen(e),hit=nearest(q,false,14);if(!hit)return;
    e.preventDefault();e.stopImmediatePropagation();finish();similarSet=false;selected=new Set([hit.row.record]);redraw();
    let target=hit.part.target;
    if(hit.row.kind==='points')target={type:'point',index:state.points.indexOf(hit.row.record)};
    if(hit.row.kind==='lines')target={type:'line',index:state.lines.indexOf(hit.row.record)};
-   ttObjectAppearance.edit(target||{type:hit.row.kind,record:hit.row.record});
+   ttObjectAppearance.edit(target||{type:hit.row.kind,record:hit.row.record},map.containerPointToLatLng(q));
   },true);
   document.addEventListener('keydown',e=>{
+   if(moving&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();endMove();status('Move cancelled');return;}
    if(!selected.size||e.defaultPrevented||e.target.closest?.('input,textarea,select,[contenteditable=true]')||!['select','delete'].includes(state.mode))return;
    if(!el.contains(e.target)&&e.target!==document.body)return;
    if(e.key==='Escape'){clear();map.closePopup();}else if(e.key==='Delete'){e.preventDefault();e.stopImmediatePropagation();erase();}
@@ -1636,12 +1716,12 @@ const ttMapSelection=(()=>{
   for(const row of catalog().values())if(row.editable&&(row.record===record||row.members?.includes(record)))return similar(row);
   return 0;
  }
- return {init,refresh,reset,selectLike,erase};
+ return {init,refresh,reset,selectLike,erase,startMove,moveRow};
 })();
 
 const ttObjectAppearance = (() => {
  const validColor=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
- let current=null,expected=null,focusBefore=null,ready=false,matching=false;
+ let current=null,expected=null,focusBefore=null,ready=false,matching=false,moveAnchor=null;
  function object(target){
   if(!target)return null;
   if(target.record&&['photos','annotations','dimensions'].includes(target.type))return state[target.type].includes(target.record)?target.record:null;
@@ -1688,12 +1768,13 @@ const ttObjectAppearance = (() => {
   $('ttObjectColor').value=value;$('ttObjectColorHex').value=value;
   $('ttObjectUseLayerColor').checked=false;previewColor();setError('');
  }
- function edit(target){
+ function edit(target,anchor){
   if(!ready||!object(target))return false;
   const overlay=$('ttObjectAppearanceDialog'),card=overlay.querySelector('.tt-object-card');
   matching=false;overlay.classList.remove('tt-matches');card.setAttribute('aria-modal','true');
   if(overlay.hidden)focusBefore=document.activeElement;
-  current={...target};expected=object(current);
+  current={...target};expected=object(current);moveAnchor=anchor;
+  $('ttMoveInEditor').hidden=!ttMapSelection.moveRow(expected);
   overlay.classList.toggle('tt-selection-only',!!target.record);
   if(target.record){
    $('ttObjectAppearanceTitle').textContent=name(current);
@@ -1728,7 +1809,7 @@ const ttObjectAppearance = (() => {
   native?.preventDefault?.();native?.stopPropagation?.();native?.stopImmediatePropagation?.();
   if(event?.originalEvent)L.DomEvent.stopPropagation(event);
   if(event)event._stopped=true;
-  return edit(target);
+  return edit(target,event?.latlng);
  }
  function apply(){
   if(!current||object(current)!==expected){close();return;}
@@ -1853,7 +1934,7 @@ const ttObjectAppearance = (() => {
    <p id="ttObjectColorMode" class="tt-object-note"></p><p class="tt-object-note">Assign this object to an existing layer or create a new one. Choosing a color sets an individual override.</p></div>
    <div id="ttObjectAppearanceError" class="tt-object-error" role="status" hidden></div>
    <div class="tt-object-actions"><button id="ttObjectAppearanceCancel" class="btn" type="button">Cancel</button><button id="ttObjectAppearanceApply" class="btn primary" type="button">Apply</button></div>
-   <button id="ttSimilarInEditor" class="btn" type="button">Select Similar</button>
+   <div class="tt-object-actions"><button id="ttSimilarInEditor" class="btn" type="button">Select Similar</button><button id="ttMoveInEditor" class="btn" type="button">Move</button></div>
    <button id="ttObjectAppearanceDelete" class="btn" type="button" hidden>Delete this point</button>
   </div>`;
   document.body.append(overlay);
@@ -1861,6 +1942,10 @@ const ttObjectAppearance = (() => {
   for(const type of ['input','change'])$('ttObjectColor').addEventListener(type,e=>customColor(e.target.value));
   $('ttObjectColorHex').onchange=e=>{const value=e.target.value.trim();customColor(value.startsWith('#')?value:'#'+value);};
   $('ttObjectAppearanceClose').onclick=close;$('ttObjectAppearanceCancel').onclick=close;
+  $('ttMoveInEditor').onclick=()=>{
+   if(!current||object(current)!==expected)return close();
+   const record=expected,anchor=moveAnchor;close();ttMapSelection.startMove(record,anchor);
+  };
   $('ttSimilarInEditor').onclick=()=>{
    if(!current||object(current)!==expected)return close();
    const count=ttMapSelection.selectLike(expected);
@@ -6499,6 +6584,50 @@ const ttAlignmentCad = (() => {
 })();
 
 
+// Measure only text and its SVG ancestors. Keep the original drawing markup for
+// exports, including the CAD metadata and the exact transforms of fixed text.
+function ttClearSheetText(markup,reserved,{window:frame,occupied=[],relocate=false}={}){
+ if(!reserved.length||!markup.includes('<text'))return markup;
+ const ns='http://www.w3.org/2000/svg',probe=document.createElementNS(ns,'svg');
+ probe.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;visibility:hidden;overflow:hidden;pointer-events:none';
+ probe.setAttribute('font-family','Arial, Helvetica, sans-serif');probe.setAttribute('aria-hidden','true');
+ // Map and callout markup uses groups for local coordinates and text styles.
+ // Leave paths, potentially large aerial images and symbol outlines out of layout.
+ const tags=markup.match(/<text(?=[\s>])[^>]*>[\s\S]*?<\/text>|<g(?=[\s>])[^>]*>|<\/g>/g)||[];
+ probe.innerHTML=tags.join('');document.body.append(probe);
+ try{
+  const nodes=[...probe.querySelectorAll('text')],inverse=probe.getCTM().inverse();
+  const overlaps=(a,b)=>a[0]<=b[2]&&a[2]>=b[0]&&a[1]<=b[3]&&a[3]>=b[1];
+  const boxes=nodes.map(node=>{
+   const b=node.getBBox(),m=inverse.multiply(node.getCTM()),stroke=parseFloat(getComputedStyle(node).strokeWidth)||0;
+   const pad=4+stroke*Math.max(Math.hypot(m.a,m.b),Math.hypot(m.c,m.d))/2;
+   const pts=[[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]].map(([x,y])=>new DOMPoint(x,y).matrixTransform(m));
+   const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);
+   return [Math.min(...xs)-pad,Math.min(...ys)-pad,Math.max(...xs)+pad,Math.max(...ys)+pad];
+  });
+  const edits=new Map(),taken=[...occupied,...boxes.filter(b=>!reserved.some(r=>overlaps(b,r)))];
+  for(let i=0;i<nodes.length;i++){
+   const b=boxes[i];if(!reserved.some(r=>overlaps(b,r)))continue;
+   if(relocate&&frame&&nodes[i].parentElement===probe){
+    let best=null,bestDist=Infinity;
+    for(let y=frame[1]+8;y+b[3]-b[1]<frame[3]-8;y+=34)for(let x=frame[0]+8;x+b[2]-b[0]<frame[2]-8;x+=44){
+     const dx=x-b[0],dy=y-b[1],distance=dx*dx+dy*dy;if(distance>=bestDist)continue;
+     const dest=[x,y,b[2]+dx,b[3]+dy];if(reserved.some(r=>overlaps(dest,r))||taken.some(r=>overlaps(dest,r)))continue;
+     bestDist=distance;best={dx,dy,dest};
+    }
+    if(best){taken.push(best.dest);edits.set(i,best);continue;}
+   }
+   edits.set(i,null);
+   const group=nodes[i].closest('[data-cad-text],[data-move]');
+   if(group)for(const sibling of group.querySelectorAll('text'))edits.set(nodes.indexOf(sibling),null);
+  }
+  if(!edits.size)return markup;
+  let index=-1;return markup.replace(/<text(?=[\s>])[^>]*>[\s\S]*?<\/text>/g,tag=>{
+   index++;if(!edits.has(index))return tag;const offset=edits.get(index);
+   return offset?'<g transform="translate('+offset.dx+' '+offset.dy+')">'+tag+'</g>':'';
+  });
+ }finally{probe.remove();}
+}
 const ttAlignment = (() => {
  const alignmentBuild = 'MATCHED-VISIBLE-LINES-20261213-13';
  const alignmentBuildNote = 'Matched line weights · Original colors · v13';
@@ -6767,7 +6896,7 @@ function alignmentAutoROW(chosen,snapshot=alignmentMapSnapshot()){
  // mapped pipeline. Do not merge separately identified pipelines or repeated
  // crossings of the same single centerline path.
  function pipelineCrossings(events){
-  const ordered=events.filter(e=>e.item?.pipeline).sort((a,b)=>a.d-b.d),out=[];
+  const ordered=events.filter(e=>e.item?.crossingKind==='pipeline').sort((a,b)=>a.d-b.d),out=[];
   const key=e=>String(e.item.operator||e.label).trim().toUpperCase().replace(/\s+/g,' ');
   const compatible=(a,b)=>key(a)===key(b)&&(!a.item.pipelineId||!b.item.pipelineId||a.item.pipelineId===b.item.pipelineId);
   const parallel=(a,b)=>a.direction&&b.direction&&Math.abs(a.direction[0]*b.direction[0]+a.direction[1]*b.direction[1])>=0.985;
@@ -6787,7 +6916,7 @@ function alignmentAutoROW(chosen,snapshot=alignmentMapSnapshot()){
    const first=g[0],last=g.at(-1);
    out.push({...first,d:(first.d+last.d)/2});
   }
-  return [...events.filter(e=>!e.item?.pipeline),...out];
+  return [...events.filter(e=>e.item?.crossingKind!=='pipeline'),...out];
  }
  // Prefer original CAD/GIS layer attributes over KML placemark IDs or folder paths.
  function crossingLayerLabel(p,setName,fallback,operator=''){
@@ -6796,7 +6925,7 @@ function alignmentAutoROW(chosen,snapshot=alignmentMapSnapshot()){
   const generic=v=>!v||/^(?:unfiled|unnamed(?: .*)?|kml(?: feature| line| point| polygon| \d+)?|kmz(?: feature| line| point| polygon| \d+)?|line(?:string)?(?: \d+)?|point(?: \d+)?|polygon(?: \d+)?|0|default|features?)$/i.test(v);
   const folder=v=>String(v??'').split(/\s+\/\s+/).map(clean).filter(x=>!generic(x)).at(-1)||'';
   const broad=v=>/^(?:.*\s)?(?:xings?|crossings?)$/i.test(v);
-  const explicit=['CADLAYER','LAYERNAME','LAYER','LAYERID'].map(get).map(clean).find(v=>!generic(v));
+  const explicit=[p._ttAppearance?.layer?.name,...['CADLAYER','LAYERNAME','LAYER','LAYERID'].map(get)].map(clean).find(v=>!generic(v));
   const layer=[p._layer,p._kmzLayer,p._category,p._gisCategory,setName].map(folder).find(v=>!generic(v))||'';
   const feature=[p.name,p.Name,p.NAME,p.FEATURE,p.DESCRIPTION].map(clean).find(v=>!generic(v)&&!broad(v));
   let name=explicit||(!broad(layer)&&layer)||feature||layer||clean(fallback);
@@ -6821,6 +6950,8 @@ function alignmentAutoROW(chosen,snapshot=alignmentMapSnapshot()){
  function analyze(r,items){
   const spans=[],segments=r.pts.slice(1).map((b,i)=>({a:r.pts[i],b,box:bounds([r.pts[i],b]),i}));
   for(const item of items){
+   item.crossingKind=alignmentCrossingKind(item);
+   if(!item.crossingKind&&!item.parcel&&!item.owner&&!item.road)continue;
    const candidates=segments.filter(s=>overlaps(s.box,item.box));
    if(item.point){
     for(const {a,b,i} of candidates){
@@ -6838,12 +6969,12 @@ function alignmentAutoROW(chosen,snapshot=alignmentMapSnapshot()){
       if(t!==null){
        const station=r.chain[i]+t*(r.chain[i+1]-r.chain[i]);
        hits.push(station);
-       if(item.pipeline&&!item.area){const len=dist(c,d)||1;r.events.push({d:station,label:item.crossingLabel||item.label,item,pathIndex,direction:[(d[0]-c[0])/len,(d[1]-c[1])/len]});}
+       if(item.crossingKind==='pipeline'&&!item.area){const len=dist(c,d)||1;r.events.push({d:station,label:item.crossingLabel||item.label,item,pathIndex,direction:[(d[0]-c[0])/len,(d[1]-c[1])/len]});}
       }
      }
     }
    }
-   if(!item.area){if(!item.pipeline)for(const h of hits)r.add(h,item.crossingLabel||item.label,item);continue;}
+   if(!item.area){if(item.crossingKind!=='pipeline')for(const h of hits)r.add(h,item.crossingLabel||item.label,item);continue;}
    const cuts=[0,...hits,r.total].sort((a,b)=>a-b).filter((v,i,arr)=>!i||v-arr[i-1]>EPS);
    const intervals=[];
    for(let i=1;i<cuts.length;i++){
@@ -6852,7 +6983,10 @@ function alignmentAutoROW(chosen,snapshot=alignmentMapSnapshot()){
     else intervals.push([a,b]);
    }
    for(const [a,b] of intervals){
-    if(item.pipeline&&!item.owner){r.add((a+b)/2,item.crossingLabel||item.label,item);continue;}
+    if(item.crossingKind==='waterway'||item.crossingKind==='pipeline'){
+     if(a>EPS||b<r.total-EPS||hits.length)r.add((a+b)/2,item.crossingLabel||item.label,item);
+     continue;
+    }
     if(item.owner)spans.push({a,b,item});
     if(item.road)(item.roadRanges||=[]).push([a,b]);
     if(a>EPS)r.add(a,item.owner?'PROPERTY LINE':(item.crossingLabel||item.label)+' · ENTER',item);
@@ -6890,7 +7024,7 @@ function alignmentAutoROW(chosen,snapshot=alignmentMapSnapshot()){
   }
   r.events=uniquePropertyCrossings(pipelineCrossings(r.events.filter(e=>!replace.has(e))),spans);
   r.events.sort((a,b)=>a.d-b.d||a.label.localeCompare(b.label));
-  const last=new Map();r.events=r.events.filter(e=>{const prev=last.get(e.label);if(!e.item?.pipeline&&prev!==undefined&&Math.abs(e.d-prev)<0.01)return false;last.set(e.label,e.d);return true;});
+  const last=new Map();r.events=r.events.filter(e=>{const prev=last.get(e.label);if(e.item?.crossingKind!=='pipeline'&&prev!==undefined&&Math.abs(e.d-prev)<0.01)return false;last.set(e.label,e.d);return true;});
   return spans.sort((a,b)=>a.a-b.a);
  }
  function frame(r,a,b){
@@ -7221,7 +7355,7 @@ function alignmentAutoROW(chosen,snapshot=alignmentMapSnapshot()){
   }
   const cad=p=>p.e!=null?xy(p,k):project([p.lon,p.lat]);
   if(snapshot.cad.has('cl')&&state.cl.length>1&&source.type!=='cl')add([state.cl.map(cad)],false,'','PROJECT CENTERLINE',{sourceCADKey:'cl',sourceLine:state.cl,sourceName:'Edited centerline',lineColor:mapStroke(snapshot.cad.get('cl'),'#1be7ff'),lineStyle:ttLayerManager.resolveCAD('cl')});
-  state.lines.forEach((line,i)=>{if(snapshot.cad.has('cad:'+i)&&(source.type!=='cad'||source.index!==i))add([line.map(cad)],false,'',line.name||'CAD LINE '+(i+1),{sourceCADKey:'cad:'+i,sourceLine:line,sourceName:line.name||'CAD LINE '+(i+1),crossingLabel:crossingLayerLabel({LAYER:line.name||'CAD LINE '+(i+1)},'',''),lineColor:mapStroke(snapshot.cad.get('cad:'+i),'#77f39b'),lineStyle:ttLayerManager.resolveCAD('cad:'+i)});});
+  state.lines.forEach((line,i)=>{if(snapshot.cad.has('cad:'+i)&&(source.type!=='cad'||source.index!==i))add([line.map(cad)],false,'',line.name||'CAD LINE '+(i+1),{sourceCADKey:'cad:'+i,sourceLine:line,sourceName:line.name||'CAD LINE '+(i+1),crossingLabel:crossingLayerLabel({LAYER:ttObjectStyles.cadAppearance('cad:'+i)?.layer?.name||line.name||'CAD LINE '+(i+1)},'',''),lineColor:mapStroke(snapshot.cad.get('cad:'+i),'#77f39b'),lineStyle:ttLayerManager.resolveCAD('cad:'+i)});});
   for(const p of state.points){
    const shown=snapshot.points?.get(p);if(!shown)continue;
    const label=p.name||p.code||p.desc||'CAD POINT';
@@ -7662,12 +7796,9 @@ function alignmentAutoROW(chosen,snapshot=alignmentMapSnapshot()){
   return {x,y,size,rotation:0,box,html:'<g class="tt-map-symbol-plan" data-alignment-item-id="'+esc(item.alignmentItemId??'')+'" data-symbol-type="'+esc(m.kind)+'" data-symbol-color="'+esc(color)+'" data-symbol-box="'+box.join(' ')+'" aria-label="'+esc(item.label||m.kind)+'" transform="translate('+x+' '+y+')">'+body+'</g>'};
  }
 
-// Only real, visible utility/selected-centerline intersections become arrows.
-// Coordinates and distances use the same project-foot space as r.pts/items.paths.
-// This helper intentionally does not consume r.events: the station-band pipeline
-// reducer combines nearby edges, whereas caution arrows must retain each crossing.
-function alignmentCautionKind(item){
- if(!item||item.point||item.area||item.owner||item.parcel||item.planOutline===false)return null;
+// Classify physical crossings independently of the geometry drawn in plan view.
+function alignmentCrossingKind(item){
+ if(!item||item.point||item.owner||item.parcel||item.planOutline===false)return null;
  const p=item.sourceFeature?.properties||{},line=item.sourceLine;
  const fields=new Map(Object.entries(p).map(([k,v])=>[String(k).toUpperCase().replace(/[^A-Z0-9]/g,''),v]));
  const get=(...names)=>names.map(n=>fields.get(n)).filter(v=>v!==null&&v!==undefined&&String(v).trim());
@@ -7676,7 +7807,12 @@ function alignmentCautionKind(item){
   .replace(/\bOVER[\s_-]+HEAD\b/g,' OVERHEAD ').replace(/\.(?:KML|KMZ|GEOJSON|SHP|DXF)\b/g,'')
   .replace(/[^A-Z0-9]+/g,' ').trim().replace(/\s+/g,' ');
  const assigned=p._ttAppearance?.layer?.name||(Array.isArray(line)?line.find(q=>q?._ttAppearance?.layer?.name)?._ttAppearance.layer.name:null);
- const featureNames=[assigned,...get('CADLAYER','LAYERNAME','LAYER','KMLLAYER','KMZLAYER','CATEGORY','GISCATEGORY','NAME','FEATURE','FEATURETYPE','TYPE','SUBTYPE','CLASS','FCLASS','DESCRIPTION','UTILITY','UTILITYTYPE','INSTALLATION','INSTALLATIONTYPE','INSTALLTYPE')].map(clean).filter(Boolean);
+ const cadLayer=item.sourceCADKey?ttObjectStyles.cadAppearance(item.sourceCADKey)?.layer?.name:'';
+ const layerNames=[assigned,cadLayer,...get('CADLAYER','LAYERNAME','LAYER','KMLLAYER','KMZLAYER','CATEGORY','GISCATEGORY')].map(clean).filter(Boolean);
+ const nativeName=item.sourceCADKey?line?.name||item.label:'';
+ const identity=[...layerNames,clean(nativeName),...get('NAME','FEATURE','FEATURETYPE','TYPE').map(clean),clean(item.crossingLabel)].join(' | ');
+ if(/\b(?:BASE\s*LINES?|DEEDS?(?:LINES?|ARROWS?)?)(?=\b|\d)/.test(identity)||p._dxfDeedLeader||p._dxfText||p._dxfSymbolId||p.BLOCK)return null;
+ const featureNames=[assigned,cadLayer,nativeName,...get('CADLAYER','LAYERNAME','LAYER','KMLLAYER','KMZLAYER','CATEGORY','GISCATEGORY','NAME','FEATURE','FEATURETYPE','TYPE','SUBTYPE','CLASS','FCLASS','DESCRIPTION','UTILITY','UTILITYTYPE','INSTALLATION','INSTALLATIONTYPE','INSTALLTYPE','GNISNAME','FTYPE')].map(clean).filter(Boolean);
  const text=featureNames.join(' | '),label=clean(item.crossingLabel||item.label),type=String(item.lineStyle?.type||'');
  const plannedStatus=get('STATUS','CONSTRUCTIONSTATUS','ASSETSTATUS','LIFECYCLESTATUS','PROPOSEDEXISTING','EXISTINGPROPOSED').map(clean).some(v=>/^(?:PROPOSED|PLANNED|FUTURE|NOT BUILT|PROPOSED CONSTRUCTION|FUTURE CONSTRUCTION)$/.test(v))||get('PROPOSED','ISPROPOSED').some(v=>v===true||v===1||/^(true|yes)$/i.test(String(v)));
  // A proposed route or an easement boundary is not an existing utility.
@@ -7685,23 +7821,37 @@ function alignmentCautionKind(item){
     /\b(?:PROPOSED|PROPOSE|PLANNED|FUTURE)\s+(?:OVERHEAD\s+)?(?:POWER|ELECTRIC(?:AL)?|OHE|OHP)\b/.test(text)||
     /\b(?:PERMANENT|TEMPORARY|ADDITIONAL TEMPORARY|PERM|TEMP|ATWS)\s+(?:ROW|RIGHT OF WAY|EASEMENTS?|WORKSPACE)\b/.test(text))return null;
  const generic=featureNames.every(n=>/^(?:\d+|LINE(?:STRING)?(?: \d+)?|KML(?: FEATURE)?(?: \d+)?|KMZ(?: FEATURE)?(?: \d+)?|UNNAMED|DEFAULT|0)$/.test(n));
- const names=!featureNames.length||generic?[text,label,clean(item.sourceName)].filter(Boolean).join(' | '):text;
+ const names=[text,...(generic||!layerNames.length?[label,clean(item.sourceName)]:[])].filter(Boolean).join(' | ');
+ if(/\b(?:PIPELINES?|PIPE LINES?|OHE|OVERHEAD POWER)\s+(?:PROPOSED|PLANNED|FUTURE)\b/.test(names))return null;
+ const hydroDataset=/\b(?:NHD(?:PLUS)?\s*FLOWLINES?|NHD(?:PLUS)?\s+(?:WATERBODIES|AREAS?)|HYDROGRAPHY)\b/.test(names);
+ const waterWords=/\b(?:WATER\s*WAYS?|WATERCOURSES?|CREEKS?|STREAMS?|RIVERS?|BROOKS?|BAYOUS?|CANALS?|DITCH(?:ES)?|ARROYOS?)\b/;
+ const otherLayer=/\b(?:ROADS?|RD|HIGHWAYS?|STREETS?|FENCES?|RAILROADS?|BOUNDAR(?:Y|IES)|EASEMENTS?|ADJOINERS?|BUILDINGS?)\b/;
+ if(layerNames.some(n=>otherLayer.test(n))||item.road||type==='fence')return null;
+ if(hydroDataset||get('FTYPE').some(v=>['460','336'].includes(String(v))))return 'waterway';
  const phone=type==='overhead_telephone'||/\b(?:OHT|TELEPHONE|TELECOM|TELECOMMUNICATIONS?)\b/.test(names);
  const underground=type==='underground_power'||/\b(?:UGE|UGP|UNDERGROUND|BURIED)\b/.test(names);
  const explicitPower=/\b(?:OHE|OHP)\b|\b(?:OH|OVERHEAD)\s+(?:ELECTRIC(?:AL|ITY)?|POWER(?:LINE)?S?)\b/.test(names);
  const overheadFlag=get('OVERHEAD','ISOVERHEAD').some(v=>v===true||v===1||/^(true|yes|overhead)$/i.test(String(v)));
- if(type==='overhead_power'||explicitPower||(!phone&&!underground&&(/\b(?:OH|OVERHEAD)\b/.test(names)||overheadFlag)))return 'overhead';
+ const overheadStyle=type==='overhead_power'||/\bOH (?:ELEC|ELECTRIC|PWR)\b/.test(clean(p.LINETYPE))||layerNames.includes('UTL ELECTRIC');
+ if(!phone&&!underground&&(overheadStyle||explicitPower||overheadFlag||/\b(?:OH|OVERHEAD)\b/.test(names)))return 'overhead';
  if(phone||type==='underground_power'||(underground&&/\b(?:POWER|ELECTRIC(?:AL|ITY)?|UGE|UGP)\b/.test(names)))return null;
  const pipeWords=/\b(?:PIPELINES?|PIPE\s+LINES?|FLOWLINES?|FLOW\s+LINES?|FOREIGN\s+PIPE|FPL|MIDSTREAM)\b|\b(?:GAS|OIL|NATURAL\s+GAS)\s+(?:LINES?|PIPE(?:LINE)?S?)\b/;
  const gasLayer=featureNames.some(n=>/^(?:(?:EXISTING|EXIST|FOREIGN)\s+)?(?:NATURAL\s+)?(?:GAS|OIL|NGAS)$/.test(n));
- const operator=get('OPERNM','OPERATOR','OPERATORNAME').some(v=>String(v).trim());
+ const operator=get('OPERNM').some(v=>String(v).trim());
+ if(!pipeWords.test(names)&&!gasLayer&&!operator&&(type==='cl_waterway'||waterWords.test(names)))return 'waterway';
  const otherType=['fence','cl_road','edge_of_road','cl_railroad','railroad_track','cl_waterway','culvert','treeline','wetland','structure','utility_tower','guardrail','underground_fiber','underground_telephone','underground_cable'].includes(type);
  const otherName=featureNames.some(n=>/^(?:FENCE|FENCELINE|ROAD|ROADWAY|RAILROAD|RAILWAY|CREEK|STREAM|RIVER|PROPERTY LINE|TRACT LINE|TREELINE|TREE LINE)$/.test(n));
  if(!pipeWords.test(names)&&!gasLayer&&!operator&&(otherType||otherName))return null;
- if(type==='foreign_pipeline'||type==='underground_gas'||item.pipeline||item.pipelineId||pipeWords.test(names)||gasLayer||operator)return 'pipeline';
+ if(type==='foreign_pipeline'||type==='underground_gas'||item.pipelineId||pipeWords.test(names)||gasLayer||operator)return 'pipeline';
  // A meaningful source folder is useful for old GIS exports with numeric names.
  if(generic&&pipeWords.test(clean(item.sourceName)))return 'pipeline';
  return null;
+}
+
+function alignmentCautionKind(item){
+ if(!item||item.area)return null;
+ const kind=Object.hasOwn(item,'crossingKind')?item.crossingKind:alignmentCrossingKind(item);
+ return kind==='overhead'||kind==='pipeline'?kind:null;
 }
 
 function alignmentCautionTargets(r,items,options={}){
@@ -8118,11 +8268,12 @@ function alignmentCautionEmergencyLayout(r,sh,markup,occupied){
  for(const group of groups){
   const mask=obstacles.build(placed),options=[];
   for(let y=1395;y+H<=2979;y+=24)for(let x=175;x+W<=5839;x+=24){
-   const box=[x,y,x+W,y+H];if(placed.some(p=>overlaps(box,p.box)))continue;
+   const box=[x,y,x+W,y+H];if(occupied.some(o=>o.sheetFurniture&&overlaps(box,o)))continue;
    let hits=0;for(let yy=y;yy<=y+H;yy+=12)for(let xx=x;xx<=x+W;xx+=12)if(mask.ink([xx,yy]))hits++;
-   options.push({box,score:hits*1e6+Math.hypot(group.center[0]-x-W/2,group.center[1]-y-H/2)});
+   options.push({box,score:(placed.some(p=>overlaps(box,p.box))?1e12:0)+hits*1e6+Math.hypot(group.center[0]-x-W/2,group.center[1]-y-H/2)});
   }
-  options.sort((a,b)=>a.score-b.score);const box=options[0]?.box||[175,1395,175+W,1395+H];
+  if(!options.length)throw Error('No room for a crossing warning between the survey tables and detail.');
+  options.sort((a,b)=>a.score-b.score);const box=options[0].box;
   placed.push({...group,box,scale,outlineOnly:true,sizeException:'No clear filled warning position; outline only for placement review',leaders:alignmentCautionReachTargets(group,box,obstacles,placed)});
  }
  sh.cautionPlacementReview=true;return alignmentCautionMarkup(placed);
@@ -8193,7 +8344,7 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
   const local=items.filter(item=>{if(!item.point)return overlaps(item.box,f.box);const layout=symbolLayouts.get(item),p=proj(item.point);return overlaps(layout?.box||[...p,...p],mapWindow);});
   const ranges=spans.filter(s=>s.a<b&&s.b>a);
   const subject=new Set(ranges.map(s=>s.item));
-  const occupied=[[5400,1390,5857,1840],...cautionTipBoxes];
+  const northArrowBox=[5400,1390,5857,1840],occupied=[northArrowBox,...cautionTipBoxes];
   for(const item of local){
    if(item.planOutline===false)continue;
    if(item.point){
@@ -8277,14 +8428,16 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
    for(const [v,dy,label] of [[p,-106,'BEGIN '+r.station(a)],[q,124,'END '+r.station(b)]]){const preferredX=clamp(v[0],650,5350),preferredY=v[1]+dy,w=label.length*42*.66/2+10,boxAt=(tx,ty)=>[tx-w,ty-48,tx+w,ty+14],[x,y]=avoidSymbolLabel(preferredX,preferredY,boxAt);symbolLabelLeader(v,x,y,boxAt,preferredX,preferredY);labels.push(txt(x,y,label,42,mid+' '+halo));occupied.push(boxAt(x,y));}
   }else{tick(a,(a?'MATCHLINE ':'BEGIN ')+r.station(a),true);tick(b,(b<r.total?'MATCHLINE ':'END ')+r.station(b),true);}
   const beforeTables=occupied.slice();
-  let survey=surveyTables(r,sh,k,occupied,null,[...symbolBoxes,...cautionTipBoxes]),rowDetail=rowWidthBubble(r,sh,widths,occupied,geometry);
+  let survey=surveyTables(r,sh,k,occupied,null,[northArrowBox,...symbolBoxes,...cautionTipBoxes]),rowDetail=rowWidthBubble(r,sh,widths,occupied,geometry);
   if(!rowDetail){
    const firstBubble=beforeTables.slice(),retry=rowWidthBubble(r,sh,widths,firstBubble,geometry);
    if(retry){
-    const retrySurvey=surveyTables(r,sh,k,firstBubble,firstBubble.at(-1),[...symbolBoxes,...cautionTipBoxes]);
+    const retrySurvey=surveyTables(r,sh,k,firstBubble,firstBubble.at(-1),[northArrowBox,...symbolBoxes,...cautionTipBoxes]);
     occupied.splice(0,occupied.length,...firstBubble);survey=retrySurvey;rowDetail=retry;
    }
   }
+  const furniture=occupied.slice(beforeTables.length);
+  for(const box of furniture)box.sheetFurniture=true;
   for(const l of survey.lineLabels){
    if(l.length<120)continue;
    const p=proj(r.at(l.d));
@@ -8341,7 +8494,10 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
    'STRUCTURES SHOULD BE UNCOVERED OR OTHERWISE LOCATED BY THE OWNERS OF',
    'THE FACILITIES.'
   ].map((t,i)=>fitted(1120,85+39*i,t,36,2200,mid)).join('')+'</g>';
-  const planContents='<g class="tt-plan-linework">'+plan.join('')+'</g>'+txt(3010,2880,'PRELIMINARY',118,mid+' fill="'+red+'" fill-opacity=".27" font-weight="900" letter-spacing="6"')+(noticePos.outside?'':contractor)+labels.join('')+arrow+survey.html+rowDetail;
+  const reserved=noticePos.outside?furniture:[...furniture,noticePos.box];
+  const watermark=txt(3010,2880,'PRELIMINARY',118,mid+' fill="'+red+'" fill-opacity=".27" font-weight="900" letter-spacing="6"');
+  const mapText=ttClearSheetText(watermark+labels.join(''),reserved,{window:mapWindow,occupied,relocate:true});
+  const planContents='<g class="tt-plan-linework">'+ttClearSheetText(plan.join(''),reserved)+'</g>'+mapText+(noticePos.outside?'':contractor)+arrow+survey.html+rowDetail;
   const mapClipId='planMap_'+[a,b,sh.batch||1].map(value=>String(value).replace(/[^a-z0-9]/gi,'_')).join('_');
   const mapDefs='<defs><clipPath id="'+mapClipId+'"><rect x="'+mapWindow[0]+'" y="'+mapWindow[1]+'" width="'+mapWidth+'" height="'+mapHeight+'" data-plan-map-window="true"/></clipPath></defs>';
   const mappedContents='<g class="tt-plan-map-content" data-plan-map-window="'+[mapWindow[0],mapWindow[1],mapWidth,mapHeight].join(',')+'" clip-path="url(#'+mapClipId+')">'+planContents+'</g>';
@@ -9413,6 +9569,8 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
  }
  function drawPlan(g,data,opt,f,detail){
   let noteId=0;const {proj,inverse}=f,geometry=[],text=[],symbols=[],obstacles=[],avoid=f.avoid.map(v=>pad(v,12)),occupied=[],later=[],sources=new Map();
+  const [cx,cy,radius]=templates[f.key].detailCircle;
+  avoid.push([cx-radius-10,cy-radius-10,cx+radius+10,cy+radius+10]);
   const palette=new Map();
   const layer=(s,body,item)=>{const n=platName(s).replace(/[<>\/\\":;?*|=\x00-\x1f]/g,'_').slice(0,125)||'FEATURES';
    const color=platColor(n,item,opt,data);palette.set(n.toUpperCase(),color);
@@ -9446,7 +9604,7 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
    }
    choices.forEach(consider);
    if(!best||score>390)for(let y=f.plan[1]+15+height/2;y<f.max-height/2;y+=53)for(let x=70+width/2;x<f.right-20-width/2;x+=75)if(!best||Math.hypot(x-q[0],y-q[1])<score)consider([x,y]);
-   if(!best){g.warnings.add('Dense text. Check crowded callouts before use.');best=choices.find(c=>insideBox(box(c),f.plan)&&!avoid.some(v=>overlaps(v,box(c))))||q}
+   if(!best){g.warnings.add('Dense text. Check crowded callouts before use.');best=choices.find(c=>insideBox(box(c),f.plan)&&!avoid.some(v=>overlaps(v,box(c))));if(!best)return}
    const moved=opt.placements?.[ref];
    if(moved){const mbox=box(moved);if(insideBox(mbox,f.plan)&&!avoid.some(v=>overlaps(v,mbox))){
     if(occupied.some(b=>overlaps(b,mbox)))g.warnings.add('Review manually positioned labels for overlap.');
@@ -9520,7 +9678,7 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
     const q=proj(item.point);
     if(p._dxfText||p.TEXT!=null||p.MTEXT!=null||p.TEXTSTRING!=null){
      const fixed=sourceText(item,p,proj,data.k);
-     if(fixed){text.push(layer(p.CAD_LAYER||layerName||'TEXT-S',fixed.html,item));occupied.push(fixed.box);}
+     if(fixed&&!avoid.some(box=>overlaps(box,fixed.box))){text.push(layer(p.CAD_LAYER||layerName||'TEXT-S',fixed.html,item));occupied.push(fixed.box);}
      continue;
     }
     const rawText=item.sourceFeature?.properties?.TEXT||item.sourceFeature?.properties?.MTEXT||item.sourceFeature?.properties?.TEXTSTRING;
@@ -9612,7 +9770,7 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
   later.forEach(fn=>fn());
   const longest=g.legs.reduce((a,b)=>a.length>b.length?a:b);
   note(proj(lerp(longest.a,longest.b,.36)),['CL OF PROPOSED','EASEMENT'],34,580,'arrow',null,'STANDARD');
-  return {html:[...geometry,...symbols,...text].join(''),sources,palette};
+  return {html:ttClearSheetText([...geometry,...symbols,...text].join(''),avoid),sources,palette};
  }
  // Use one sheet per tract at a fixed paper scale.
  function sheetSpecs(tract,data,opt){
@@ -10092,6 +10250,9 @@ Review the description, ties, ROW, extents and label placement against source re
      const row=groups.flatMap((g,type)=>g.filter(o=>pickedVisible(o.source,o.feature,mapSnapshot)&&(!o.feature?.geometry||!/Polygon$/.test(o.feature.geometry.type)||mapSnapshot.outlines.has(o.feature))).map(o=>{const paths=o.paths.map(p=>p.map(q=>xy(q,k)));return {type,paths,sourceFeature:o.feature,source:o.source,name:[o.name,o.feature?.properties?.name,o.feature?.properties?.Name,o.feature?.properties?._kmzLayer,o.feature?.properties?._layer].filter(Boolean).join(' · '),color:mapStroke(mapSnapshot.visible.get(o.feature)||mapSnapshot.cad.get(o.source?.type==='cad'?'cad:'+o.source.index:o.source?.type)||o.feature?.properties?._color||o.color,types[type].color),lineStyle:alignmentCenterlineStyle({...o.source,feature:o.feature||o.source?.feature,mapColor:o.color},mapSnapshot),box:bounds(paths.flat())};}));
      const items=collect(r,source,sets,k,row,mapSnapshot),spans=analyze(r,items),tractGroups=groupAlignmentTracts(spans);
      const roadStations=r.events.filter(e=>e.item?.road||/^EDGE OF ROAD/i.test(e.label)).map(e=>e.d);
+     // Road stations still determine bore materials. Only mapped utilities and
+     // waterways contribute feature crossings to the published alignment.
+     r.events=r.events.filter(e=>e.item?!!e.item.crossingKind:!/^EDGE OF ROAD\b/i.test(e.label));
      const materialResult=pipeIntervals(r,pipeCandidates(r,source,groups,k,mapSnapshot,pipeSchedule),pipeSchedule,roadStations);
      r.pipeMaterials={...materialResult,schedule:pipeSchedule};
      setPipeChangeEvents(r,materialResult.runs);

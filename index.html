@@ -7119,12 +7119,14 @@ function alignmentAutoROW(chosen,snapshot=alignmentMapSnapshot()){
  function analyze(r,items){
   const spans=[],segments=r.pts.slice(1).map((b,i)=>({a:r.pts[i],b,box:bounds([r.pts[i],b]),i}));
   for(const item of items){
-   item.crossingKind=alignmentCrossingKind(item);
    if(item.sourceCADKey&&!item.road){
     const layer=ttObjectStyles.cadAppearance(item.sourceCADKey)?.layer?.name||item.sourceLine?.name||'';
     item.road=['cl_road','edge_of_road'].includes(item.lineStyle?.type)||/\b(?:ROADS?|HIGHWAYS?|STREETS?|EOP)\b/i.test(layer.replace(/[_-]/g,' '));
     if(item.road){item.roadName=layer;item.roadEdge=item.lineStyle?.type==='edge_of_road';}
    }
+   item.crossingKind=alignmentCrossingKind(item);
+   // Only actual road geometry supplies synthesized edge-of-road stations.
+   item.road=item.crossingKind==='road';
    if(item.road&&item.roadName&&item.crossingLabel&&!item.crossingLabel.toUpperCase().includes(item.roadName.toUpperCase()))
     item.crossingLabel=item.crossingLabel.replace(/ CROSSING$/,' · '+item.roadName.toUpperCase()+' CROSSING');
    if(!item.crossingKind&&!item.parcel&&!item.owner&&!item.road)continue;
@@ -7993,7 +7995,7 @@ function alignmentCrossingKind(item){
  const text=featureNames.join(' | '),label=clean(item.crossingLabel||item.label),type=String(item.lineStyle?.type||'');
  const plannedStatus=get('STATUS','CONSTRUCTIONSTATUS','ASSETSTATUS','LIFECYCLESTATUS','PROPOSEDEXISTING','EXISTINGPROPOSED').map(clean).some(v=>/^(?:PROPOSED|PLANNED|FUTURE|NOT BUILT|PROPOSED CONSTRUCTION|FUTURE CONSTRUCTION)$/.test(v))||get('PROPOSED','ISPROPOSED').some(v=>v===true||v===1||/^(true|yes)$/i.test(String(v)));
  // A proposed route or an easement boundary is not an existing utility.
- if(plannedStatus||type==='proposed_cl'||['permanent_easement','foreign_easement','property_line'].includes(type)||
+ if(item.sourceCADKey==='cl'||/\b(?:BASELINE|DEED|RIGHT OF WAY|EASEMENTS?|ATWS|PERM|TEMP|ANNOTATIONS?|MATCHLINES?)\b/.test(layerNames.join(' '))||plannedStatus||type==='proposed_cl'||['permanent_easement','foreign_easement','property_line'].includes(type)||
     /\b(?:PROPOSED|PROPOSE|PLANNED|FUTURE|NEW)\s+(?:(?:GAS|OIL|POWER|ELECTRIC)\s+)?(?:PIPE(?:LINE)?S?|LINES?|CENTERLINE|CENTRELINE|CL)\b/.test(text)||
     /\b(?:PROPOSED|PROPOSE|PLANNED|FUTURE)\s+(?:OVERHEAD\s+)?(?:POWER|ELECTRIC(?:AL)?|OHE|OHP)\b/.test(text)||
     /\b(?:PERMANENT|TEMPORARY|ADDITIONAL TEMPORARY|PERM|TEMP|ATWS)\s+(?:ROW|RIGHT OF WAY|EASEMENTS?|WORKSPACE)\b/.test(text))return null;
@@ -8003,7 +8005,8 @@ function alignmentCrossingKind(item){
  const hydroDataset=/\b(?:NHD(?:PLUS)?\s*FLOWLINES?|NHD(?:PLUS)?\s+(?:WATERBODIES|AREAS?)|HYDROGRAPHY)\b/.test(names);
  const waterWords=/\b(?:WATER\s*WAYS?|WATERCOURSES?|CREEKS?|STREAMS?|RIVERS?|BROOKS?|BAYOUS?|CANALS?|DITCH(?:ES)?|ARROYOS?)\b/;
  const otherLayer=/\b(?:ROADS?|RD|HIGHWAYS?|STREETS?|FENCES?|RAILROADS?|BOUNDAR(?:Y|IES)|EASEMENTS?|ADJOINERS?|BUILDINGS?)\b/;
- if(layerNames.some(n=>otherLayer.test(n))||item.road||type==='fence')return null;
+ if(item.road||type==='cl_road'||type==='edge_of_road'||layerNames.some(n=>/\b(?:ROADS?|ROADWAYS?|HIGHWAYS?|STREETS?|EOP)\b/.test(n)))return 'road';
+ if(layerNames.some(n=>otherLayer.test(n))||type==='fence')return 'other';
  if(hydroDataset||get('FTYPE').some(v=>['460','336'].includes(String(v))))return 'waterway';
  const phone=type==='overhead_telephone'||/\b(?:OHT|TELEPHONE|TELECOM|TELECOMMUNICATIONS?)\b/.test(names);
  const underground=type==='underground_power'||/\b(?:UGE|UGP|UNDERGROUND|BURIED)\b/.test(names);
@@ -8011,18 +8014,19 @@ function alignmentCrossingKind(item){
  const overheadFlag=get('OVERHEAD','ISOVERHEAD').some(v=>v===true||v===1||/^(true|yes|overhead)$/i.test(String(v)));
  const overheadStyle=type==='overhead_power'||/\bOH (?:ELEC|ELECTRIC|PWR)\b/.test(clean(p.LINETYPE))||layerNames.includes('UTL ELECTRIC');
  if(!phone&&!underground&&(overheadStyle||explicitPower||overheadFlag||/\b(?:OH|OVERHEAD)\b/.test(names)))return 'overhead';
- if(phone||type==='underground_power'||(underground&&/\b(?:POWER|ELECTRIC(?:AL|ITY)?|UGE|UGP)\b/.test(names)))return null;
+ if(phone)return 'other';
+ if(type==='underground_power'||/\b(?:POWER\s*LINES?|ELECTRIC(?:AL)? LINES?|UGE|UGP)\b/.test(names)||(underground&&/\b(?:POWER|ELECTRIC(?:AL|ITY)?)\b/.test(names)))return 'power';
  const pipeWords=/\b(?:PIPELINES?|PIPE\s+LINES?|FLOWLINES?|FLOW\s+LINES?|FOREIGN\s+PIPE|FPL|MIDSTREAM)\b|\b(?:GAS|OIL|NATURAL\s+GAS)\s+(?:LINES?|PIPE(?:LINE)?S?)\b/;
  const gasLayer=featureNames.some(n=>/^(?:(?:EXISTING|EXIST|FOREIGN)\s+)?(?:NATURAL\s+)?(?:GAS|OIL|NGAS)$/.test(n));
  const operator=get('OPERNM').some(v=>String(v).trim());
  if(!pipeWords.test(names)&&!gasLayer&&!operator&&(type==='cl_waterway'||waterWords.test(names)))return 'waterway';
  const otherType=['fence','cl_road','edge_of_road','cl_railroad','railroad_track','cl_waterway','culvert','treeline','wetland','structure','utility_tower','guardrail','underground_fiber','underground_telephone','underground_cable'].includes(type);
  const otherName=featureNames.some(n=>/^(?:FENCE|FENCELINE|ROAD|ROADWAY|RAILROAD|RAILWAY|CREEK|STREAM|RIVER|PROPERTY LINE|TRACT LINE|TREELINE|TREE LINE)$/.test(n));
- if(!pipeWords.test(names)&&!gasLayer&&!operator&&(otherType||otherName))return null;
+ if(!pipeWords.test(names)&&!gasLayer&&!operator&&(otherType||otherName))return 'other';
  if(type==='foreign_pipeline'||type==='underground_gas'||item.pipelineId||pipeWords.test(names)||gasLayer||operator)return 'pipeline';
  // A meaningful source folder is useful for old GIS exports with numeric names.
  if(generic&&pipeWords.test(clean(item.sourceName)))return 'pipeline';
- return null;
+ return 'other';
 }
 
 function alignmentCautionKind(item){
@@ -10434,26 +10438,41 @@ Review the description, ties, ROW, extents and label placement against source re
      const items=collect(r,source,sets,k,row,mapSnapshot),spans=analyze(r,items);
      const roadStations=r.events.filter(e=>e.item?.road||/^EDGE OF ROAD/i.test(e.label)).map(e=>e.d);
      // Retain road-edge stations for both the station band and the pipe schedule.
-     r.events=r.events.filter(e=>!e.item||e.item.crossingKind||e.item.road&&!e.item.parcel&&!e.item.owner&&!e.item.point&&!/\b(?:DEEDS?|BASE\s*LINES?)\b/i.test((e.item.crossingLabel||e.label).replace(/[_-]/g,' ')));
+     r.events=r.events.filter(e=>!e.item||e.item.crossingKind);
     return {mapSnapshot,row,items,spans,roadStations,partial,sourceNote};
    }
-   const omitted=new Set();
-   function crossingRows(r){
-    const rows=[],counts=new Map();
-    for(const event of r.events){
-     if(!event.item&&!/^EDGE OF ROAD/i.test(event.label))continue;
-     const base=JSON.stringify([event.d.toFixed(5),event.label,event.item?.pipelineId||'']);
-     const n=counts.get(base)||0;counts.set(base,n+1);
-     rows.push({event,key:base+n});
+   const layerChoices=new Map();
+   function crossingLayer(event){
+    const item=event.item;
+    if(!item)return /^EDGE OF ROAD/i.test(event.label)?'Roads':null;
+    switch(item.crossingKind){
+     case 'road':return 'Roads';
+     case 'overhead':case 'power':return 'Powerlines';
+     case 'pipeline':return 'Pipelines';
     }
-    return rows;
+    const p=item.sourceFeature?.properties||{};
+    const name=p._ttAppearance?.layer?.name||item.lineStyle?.layer?.name||p.CAD_LAYER||p.LAYER_NAME||p.LAYER||p._kmzLayer||p._layer||p._category||p._gisCategory||item.sourceName;
+    return String(name||'Other linework').normalize('NFKC').trim().replace(/\.(?:kmz|kml|dxf|geojson)$/i,'').replace(/[_\s]+/g,' ')||'Other linework';
+   }
+   const layerKey=name=>name.toUpperCase();
+   const enabled=(name,defaultOn)=>layerChoices.get(layerKey(name))??defaultOn;
+   const defaultOn=event=>!['other','power'].includes(event.item?.crossingKind);
+   function crossingLayers(events){
+    const groups=new Map();
+    for(const event of events){
+     const name=crossingLayer(event);if(!name)continue;
+     const key=layerKey(name),group=groups.get(key);
+     if(group)group.defaultOn||=defaultOn(event);
+     else groups.set(key,{name,key,defaultOn:defaultOn(event)});
+    }
+    return [...groups.values()].sort((a,b)=>a.name.localeCompare(b.name));
    }
    function routeSettings(){
     const k=stationFeetFactor(),r=routeModel(pts.map(p=>xy(p,k)),parseStation($('alignStart').value),$('alignEq')?.checked?eqs:[]);
     r.plotScale=selectedScale('alignScale');return {k,r};
    }
    let logoEditor=null;
-   openModal('Preliminary alignment sheets','<p><b>'+esc(source.name||'Selected line')+'</b></p><p class="note" data-alignment-build="'+alignmentBuild+'">'+alignmentBuildNote+'</p>'+options+scaleManager('alignScale')+'<details id="alignCrossManager"><summary>Crossings manager · station band</summary><p class="note">Check each crossing to include its station label.</p><div id="alignCrossStatus" role="status"></div><div id="alignCrossChoices"></div></details><label for="alignAFE">AFE number (optional)</label><input id="alignAFE" maxlength="30" placeholder="Enter project AFE number">'+alignmentLogoEditor()+pipeMaterialEditor()+'<label for="alignPermWidth">Permanent ROW total width (ft)</label><input type="number" min="0.01" step="any" id="alignPermWidth" value="50"><label for="alignTempWidth">Additional temporary ROW width (one side, ft)</label><input type="number" min="0" step="any" id="alignTempWidth" value="25"><p class="note">One ROW detail per sheet at the midpoint. Dimensions are user-defined only, not measured from the map. Permanent width is total (50 ft = 25 ft each side); temporary width is additional on one side only (50 ft permanent + 25 ft temporary = 75 ft total ROW). The detail is not to scale and does not add or alter map geometry. The workspace band uses the entered widths and follows TEMP station intervals on each rotated plan view, including side changes within a sheet. ATWS boxes stay in the plan view only; short isolated automatic reversals under 100 ft may be omitted to avoid mistaking ATWS fragments for TEMP. If no TEMP boundary is picked, visible parallel design lines near the entered outer ROW offset are checked automatically. Unmatched limits are left unhatched and flagged for review. The single bubble uses the side at the sheet midpoint when verified.</p><label><input type="checkbox" id="alignAerial" checked> Include aerial imagery in plan view</label><p class="note">'+types.map((t,i)=>t.name+': '+groups[i].length).join(' · ')+'</p><p class="note">24 × 36 in template · Larger labels for 11 × 17 reduced prints · Print buttons for both sizes · Up to 5,280 ft per sheet. The plan view includes coordinate and line bearing/distance tables (grid feet and WGS84), plus fixed-size caution labels for visible overhead-power and existing-pipeline crossings. Nearby same-type crossings share a label with an arrow to each crossing. Crowded sheets may be shortened automatically so caution boxes remain clear of linework. Dense vertex or tract sections may be shortened to fit. Tracts are numbered in route order; displayed feet and rods are the crossed length on each sheet. Visible landowner KML/KMZ takes priority for all ownership and property crossings; otherwise use visible parcel polygons. Only if neither is visible, and Search Cloudflare FlatGeobuf GIS is enabled, perform a fresh Data Hub land_parcels search for this route. Never combine KML/KMZ with GIS ownership; hidden cached parcels are excluded. Other linework remains visible-map only. OWNERSHIP FALLBACK · v4. Property-line labels within 2 feet of one another are consolidated. Road crossings between tracts use the two facing tract edges for edge-of-road stations. Point features within 1 ft of the route also appear in the band. Pipeline crossing edges within 10 ft with matching operator and parallel geometry are combined at their midpoint (different pipeline IDs stay separate).</p><div class="note" role="status" id="alignProgress"></div>',async()=>{
+   openModal('Preliminary alignment sheets','<p><b>'+esc(source.name||'Selected line')+'</b></p><p class="note" data-alignment-build="'+alignmentBuild+'">'+alignmentBuildNote+'</p>'+options+scaleManager('alignScale')+'<details id="alignCrossManager"><summary>Crossings manager · station band</summary><p class="note">Check a layer to include all its crossings in the station band.</p><div id="alignCrossStatus" role="status"></div><div id="alignCrossChoices"></div></details><label for="alignAFE">AFE number (optional)</label><input id="alignAFE" maxlength="30" placeholder="Enter project AFE number">'+alignmentLogoEditor()+pipeMaterialEditor()+'<label for="alignPermWidth">Permanent ROW total width (ft)</label><input type="number" min="0.01" step="any" id="alignPermWidth" value="50"><label for="alignTempWidth">Additional temporary ROW width (one side, ft)</label><input type="number" min="0" step="any" id="alignTempWidth" value="25"><p class="note">One ROW detail per sheet at the midpoint. Dimensions are user-defined only, not measured from the map. Permanent width is total (50 ft = 25 ft each side); temporary width is additional on one side only (50 ft permanent + 25 ft temporary = 75 ft total ROW). The detail is not to scale and does not add or alter map geometry. The workspace band uses the entered widths and follows TEMP station intervals on each rotated plan view, including side changes within a sheet. ATWS boxes stay in the plan view only; short isolated automatic reversals under 100 ft may be omitted to avoid mistaking ATWS fragments for TEMP. If no TEMP boundary is picked, visible parallel design lines near the entered outer ROW offset are checked automatically. Unmatched limits are left unhatched and flagged for review. The single bubble uses the side at the sheet midpoint when verified.</p><label><input type="checkbox" id="alignAerial" checked> Include aerial imagery in plan view</label><p class="note">'+types.map((t,i)=>t.name+': '+groups[i].length).join(' · ')+'</p><p class="note">24 × 36 in template · Larger labels for 11 × 17 reduced prints · Print buttons for both sizes · Up to 5,280 ft per sheet. The plan view includes coordinate and line bearing/distance tables (grid feet and WGS84), plus fixed-size caution labels for visible overhead-power and existing-pipeline crossings. Nearby same-type crossings share a label with an arrow to each crossing. Crowded sheets may be shortened automatically so caution boxes remain clear of linework. Dense vertex or tract sections may be shortened to fit. Tracts are numbered in route order; displayed feet and rods are the crossed length on each sheet. Visible landowner KML/KMZ takes priority for all ownership and property crossings; otherwise use visible parcel polygons. Only if neither is visible, and Search Cloudflare FlatGeobuf GIS is enabled, perform a fresh Data Hub land_parcels search for this route. Never combine KML/KMZ with GIS ownership; hidden cached parcels are excluded. Other linework remains visible-map only. OWNERSHIP FALLBACK · v4. Property-line labels within 2 feet of one another are consolidated. Road crossings between tracts use the two facing tract edges for edge-of-road stations. Point features within 1 ft of the route also appear in the band. Pipeline crossing edges within 10 ft with matching operator and parallel geometry are combined at their midpoint (different pipeline IDs stay separate).</p><div class="note" role="status" id="alignProgress"></div>',async()=>{
     const btn=$('modalOK'),progress=$('alignProgress');
     if(btn.disabled)return;
     if(reviewPending){progress.textContent='Loading crossings. Choose the crossings to include, then generate.';return;}
@@ -10481,8 +10500,8 @@ Review the description, ties, ROW, extents and label placement against source re
      setPipeChangeEvents(r,materialResult.runs);
      const clStyle=alignmentCenterlineStyle(source,mapSnapshot),clColor=clStyle.color;
      r.cautionTargets=alignmentCautionTargets(r,items,{source,row,snapshot:mapSnapshot});
-     const hidden=new Set(crossingRows(r).filter(x=>omitted.has(x.key)).map(x=>x.event));
-     r.events=r.events.filter(e=>!hidden.has(e));
+     const included=new Set(crossingLayers(r.events).filter(g=>enabled(g.name,g.defaultOn)).map(g=>g.key));
+     r.events=r.events.filter(event=>{const name=crossingLayer(event);return !name||included.has(layerKey(name));});
      const widths={nominal:{perm,temp},row,items,clColor,clStyle};
      let pages=sheets(r,tractGroups);
      if(r.cautionTargets.length){phase='caution labels';pages=await fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGroups,valid,message=>{if(valid())progress.textContent=message;});}
@@ -10512,12 +10531,12 @@ Review the description, ties, ROW, extents and label placement against source re
     try{
      const {r,k}=routeSettings();
      await readGeometry(r,k,valid,m=>message.textContent=m);if(!valid())return;
-     const rows=crossingRows(r);
+     const rows=crossingLayers(r.events);
      if(!rows.length){message.textContent='No eligible crossings on this route.';return;}
-     choices.innerHTML='<div style="display:flex;gap:8px;margin:8px 0"><button type="button" class="btn" data-select="all">Select all</button><button type="button" class="btn" data-select="none">Clear all</button></div><div style="max-height:240px;overflow:auto">'+rows.map(({event,key},i)=>'<label style="display:flex;gap:8px;align-items:baseline"><input type="checkbox" style="width:auto" data-cross="'+i+'" '+(omitted.has(key)?'':'checked')+'> <span>'+esc(r.station(event.d,true))+' · '+esc(event.label)+'</span></label>').join('')+'</div>';
-     const update=()=>{message.textContent=rows.filter(x=>!omitted.has(x.key)).length+' of '+rows.length+' crossings selected';};
-     choices.onchange=e=>{const input=e.target.closest('[data-cross]');if(input){const key=rows[+input.dataset.cross].key;if(input.checked)omitted.delete(key);else omitted.add(key);update();}};
-     choices.onclick=e=>{const button=e.target.closest('[data-select]');if(!button)return;const on=button.dataset.select==='all';for(const input of choices.querySelectorAll('[data-cross]')){input.checked=on;const key=rows[+input.dataset.cross].key;if(on)omitted.delete(key);else omitted.add(key);}update();};
+     choices.innerHTML='<div style="display:flex;gap:8px;margin:8px 0"><button type="button" class="btn" data-select="all">Select all</button><button type="button" class="btn" data-select="none">Clear all</button></div><div style="max-height:240px;overflow:auto">'+rows.map(({name,defaultOn},i)=>'<label style="display:flex;gap:8px;align-items:baseline"><input type="checkbox" style="width:auto" data-cross="'+i+'" '+(enabled(name,defaultOn)?'checked':'')+'> <span>'+esc(name)+'</span></label>').join('')+'</div>';
+     const update=()=>{message.textContent=rows.filter(g=>enabled(g.name,g.defaultOn)).length+' of '+rows.length+' layers selected';};
+     choices.onchange=e=>{const input=e.target.closest('[data-cross]');if(input){const key=rows[+input.dataset.cross].key;layerChoices.set(key,input.checked);update();}};
+     choices.onclick=e=>{const button=e.target.closest('[data-select]');if(!button)return;const on=button.dataset.select==='all';for(const input of choices.querySelectorAll('[data-cross]')){input.checked=on;const key=rows[+input.dataset.cross].key;layerChoices.set(key,on);}update();};
      update();
     }catch(err){if(valid())message.textContent=err.message;}finally{if(seq===reviewSeq)reviewPending=false;}
    };

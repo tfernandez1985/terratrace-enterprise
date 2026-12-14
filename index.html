@@ -326,8 +326,12 @@ body:has(#drawer.open) .leaflet-bottom.leaflet-left .tt-location-control{margin-
 #ttMapBox{border:1px solid #00deff;background:rgba(0,215,255,.15);box-sizing:border-box}
 #ttSelectionBar{position:absolute;left:50%;top:66px;transform:translateX(-50%);z-index:805;background:#10232e;color:white;border:1px solid #37d8ed;border-radius:8px;padding:5px 8px;display:flex;align-items:center;gap:9px;white-space:nowrap}
 #ttSelectionBar[hidden],#ttMapBox[hidden]{display:none}
-#ttSelectionBar button,.tt-select-action{background:#203b49;color:#fff;border:1px solid #7295a7;padding:5px 10px;border-radius:5px;cursor:pointer}
-.tt-select-action{display:block;width:100%;margin:4px 0}
+#ttSelectionBar button{background:#203b49;color:#fff;border:1px solid #7295a7;padding:5px 10px;border-radius:5px;cursor:pointer}
+#ttObjectAppearanceDialog.tt-matches{background:transparent;pointer-events:none}
+#ttObjectAppearanceDialog.tt-matches .tt-object-card{pointer-events:auto}
+#ttObjectAppearanceDialog .tt-object-card{margin-left:auto}
+#ttObjectAppearanceDialog.tt-selection-only .tt-object-fields,#ttObjectAppearanceDialog.tt-selection-only #ttObjectAppearanceApply{display:none}
+@media(max-width:600px){#ttObjectAppearanceDialog.tt-matches{align-items:flex-end}#ttObjectAppearanceDialog.tt-matches .tt-object-card{max-height:48vh}}
 .tt-line-hover,.tt-box-active{cursor:crosshair!important}
 #ttObjectAppearanceDialog[hidden],#ttObjectAppearanceDialog [hidden]{display:none!important}
 #ttObjectAppearanceDialog{position:fixed;inset:0;z-index:8700;display:flex;align-items:center;justify-content:center;background:#0009;padding:16px;color:#e8f1f5}
@@ -424,7 +428,7 @@ body:has(#drawer.open) .leaflet-bottom.leaflet-left .tt-location-control{margin-
  </div>
  <button class="btn primary" type="button" id="ttCadSymbolDone" hidden>Done / Cancel placement</button>
 </details>
-<label><input type="checkbox" id="showVertices"> Show Vertices (CL / CAD / KMZ)</label><button class="btn mode tt-cad-mode" data-mode="select">↖ Select / Drag CAD + KMZ Vertices</button><div class="note">Hold the left mouse button briefly, then drag to box-select. Shift-drag adds to the selection. Right-click an object for Select Similar.</div><button class="btn mode tt-cad-mode" data-mode="delete">⌫ Delete Point / Line / Pin / Vertex</button><button class="btn mode tt-cad-mode" data-mode="addVertex">⊕ CALC: Insert Vertex on CL</button><button class="btn mode tt-cad-mode" data-mode="editLine">✎ Edit Polyline / Insert Vertex</button><button class="btn mode tt-cad-mode" data-mode="point">⊙ Drop CAD Point</button><button class="btn" id="keyinPoint">⌖ Key In Northing / Easting</button><button class="btn mode tt-cad-mode" data-mode="circle">◯ Draw Circle (center + radius)</button><button class="btn mode tt-cad-mode" data-mode="copyObject">⧉ Copy Whole Object</button><button class="btn mode tt-cad-mode" data-mode="moveObject">✥ Move Whole Object — Hold Vertex & Drag</button><button class="btn mode tt-cad-mode" data-mode="mirrorObject">⇋ Mirror Whole Object</button><label><input type="checkbox" id="snapEnabled" checked> Snap dragged vertices to nearest line / vertex</label><label>Snap tolerance (screen pixels)</label><input type="number" id="snapTolerance" value="16" min="2" max="60"><button class="btn mode tt-cad-mode" data-mode="photo">▣ Drop Photo Pin</button><button class="btn mode tt-cad-mode" data-mode="draw">⌁ Draw Polyline (Live Preview)</button><button class="btn mode tt-cad-mode" data-mode="offset">⇆ Offset Segment (CAD / KMZ)</button><label>Offset distance (project units)</label><input id="offsetDistance" type="number" min="0" step="any" value="25"><button class="btn mode tt-cad-mode" data-mode="trim">✂ Trim Line</button><button class="btn mode tt-cad-mode" data-mode="intersectLines">⌁ Intersect Lines — Auto Trim</button><button class="btn" id="finishIntersectLines">Finish Intersect Lines</button><button class="btn" id="finishLine">Finish Polyline</button><button class="btn mode tt-cad-mode" data-mode="inverse">↔ Inverse (Snap to PI / Vertex)</button><button class="btn" id="undo">↶ Undo last edit</button><button class="btn" id="resetCL">Restore original imported CL</button><h2>STATIONING</h2><label><input type="checkbox" id="showStationing" checked> Show Stationing</label><button class="btn mode tt-cad-mode" data-mode="stationPick">⌁ Pick CL for Stationing</button><label>Starting station</label><input id="stationingStart" value="0+00" placeholder="0+00"><div class="note" id="stationingInfo">Pick a centerline, then Set Stationing. Labels appear every 200 ft and at each PI. Station equations are applied.</div><div class="flex"><button class="btn primary" id="setStationing">Set Stationing</button><button class="btn" id="redoStationing">Redo Stationing</button></div><button class="btn" id="addEquation">＋ Add Station Equation</button><button class="btn" id="manageEquations">Manage Station Equations</button><div class="note">Enter BACK and AHEAD stations (e.g. 12+50 and 15+00). No map selection required. The BACK station locates the equation along the edited centerline; AHEAD sets downstream stationing.</div><h2>ANNOTATIONS</h2><button class="btn mode tt-cad-mode" data-mode="annotation">➤ Arrow Annotation / Text</button><button class="btn mode tt-cad-mode" data-mode="dimension">↔ Dimension — Pick 2 Points, Drag to Place</button><h2>LAYER MANAGER</h2>
+<label><input type="checkbox" id="showVertices"> Show Vertices (CL / CAD / KMZ)</label><button class="btn mode tt-cad-mode" data-mode="select">↖ Select / Drag CAD + KMZ Vertices</button><div class="note">Left-drag to pan. Hold the mouse wheel and drag to box-select. Shift + wheel-drag adds to the selection. Right-click an object for Select Similar.</div><button class="btn mode tt-cad-mode" data-mode="delete">⌫ Delete Point / Line / Pin / Vertex</button><button class="btn mode tt-cad-mode" data-mode="addVertex">⊕ CALC: Insert Vertex on CL</button><button class="btn mode tt-cad-mode" data-mode="editLine">✎ Edit Polyline / Insert Vertex</button><button class="btn mode tt-cad-mode" data-mode="point">⊙ Drop CAD Point</button><button class="btn" id="keyinPoint">⌖ Key In Northing / Easting</button><button class="btn mode tt-cad-mode" data-mode="circle">◯ Draw Circle (center + radius)</button><button class="btn mode tt-cad-mode" data-mode="copyObject">⧉ Copy Whole Object</button><button class="btn mode tt-cad-mode" data-mode="moveObject">✥ Move Whole Object — Hold Vertex & Drag</button><button class="btn mode tt-cad-mode" data-mode="mirrorObject">⇋ Mirror Whole Object</button><label><input type="checkbox" id="snapEnabled" checked> Snap dragged vertices to nearest line / vertex</label><label>Snap tolerance (screen pixels)</label><input type="number" id="snapTolerance" value="16" min="2" max="60"><button class="btn mode tt-cad-mode" data-mode="photo">▣ Drop Photo Pin</button><button class="btn mode tt-cad-mode" data-mode="draw">⌁ Draw Polyline (Live Preview)</button><button class="btn mode tt-cad-mode" data-mode="offset">⇆ Offset Segment (CAD / KMZ)</button><label>Offset distance (project units)</label><input id="offsetDistance" type="number" min="0" step="any" value="25"><button class="btn mode tt-cad-mode" data-mode="trim">✂ Trim Line</button><button class="btn mode tt-cad-mode" data-mode="intersectLines">⌁ Intersect Lines — Auto Trim</button><button class="btn" id="finishIntersectLines">Finish Intersect Lines</button><button class="btn" id="finishLine">Finish Polyline</button><button class="btn mode tt-cad-mode" data-mode="inverse">↔ Inverse (Snap to PI / Vertex)</button><button class="btn" id="undo">↶ Undo last edit</button><button class="btn" id="resetCL">Restore original imported CL</button><h2>STATIONING</h2><label><input type="checkbox" id="showStationing" checked> Show Stationing</label><button class="btn mode tt-cad-mode" data-mode="stationPick">⌁ Pick CL for Stationing</button><label>Starting station</label><input id="stationingStart" value="0+00" placeholder="0+00"><div class="note" id="stationingInfo">Pick a centerline, then Set Stationing. Labels appear every 200 ft and at each PI. Station equations are applied.</div><div class="flex"><button class="btn primary" id="setStationing">Set Stationing</button><button class="btn" id="redoStationing">Redo Stationing</button></div><button class="btn" id="addEquation">＋ Add Station Equation</button><button class="btn" id="manageEquations">Manage Station Equations</button><div class="note">Enter BACK and AHEAD stations (e.g. 12+50 and 15+00). No map selection required. The BACK station locates the equation along the edited centerline; AHEAD sets downstream stationing.</div><h2>ANNOTATIONS</h2><button class="btn mode tt-cad-mode" data-mode="annotation">➤ Arrow Annotation / Text</button><button class="btn mode tt-cad-mode" data-mode="dimension">↔ Dimension — Pick 2 Points, Drag to Place</button><h2>LAYER MANAGER</h2>
 <div id="ttLayerManagerPanel">
  <p class="note">Choose a layer to change its color, line type and line size. KML/KMZ lines start at a thin 1.5 px. Fence, overhead and underground layer names automatically use the alignment legend.</p>
  <label for="ttLayerSearch">Find a layer</label>
@@ -1374,8 +1378,8 @@ function deleteItem(kind,i,j){if(!confirm('Delete '+kind+'?'))return;remember();
 // testing, project saves, or the snapshots used for printed drawings.
 const ttMapSelection=(()=>{
  const checkedGroups=new WeakSet();
- let el,canvas,bar,box,frame=0,index=null,hover=null,gesture=null,lastMouse=null,ignoreClick=0;
- let selected=new Set(),projectRef=null;
+ let el,canvas,bar,box,frame=0,index=null,hover=null,gesture=null,lastMouse=null;
+ let selected=new Set(),projectRef=null,similarSet=false;
  const string=v=>String(v??'').trim().toUpperCase();
  const projectPoint=ll=>map.latLngToContainerPoint(ll);
  const screen=e=>map.mouseEventToContainerPoint(e);
@@ -1489,14 +1493,14 @@ const ttMapSelection=(()=>{
    const rows=catalog();for(const id of selected){const row=rows.get(id);if(!row){selected.delete(id);continue;}for(const part of row.parts)ink(part,'#08dcff',4);}
   }
   if(hover){ink(hover.part,'#123041',10);ink(hover.part,'#ffdb41',5);}
-  bar.hidden=!selected.size;bar.firstChild.textContent=selected.size.toLocaleString()+' selected';bar.dataset.count=selected.size;
+  bar.hidden=!selected.size;bar.firstChild.textContent=selected.size.toLocaleString()+' selected';bar.dataset.count=selected.size;ttObjectAppearance.selectionChanged(similarSet?selected.size:0);
  }
  function redraw(){if(el&&!frame)frame=requestAnimationFrame(paint);}
  function invalidate(){index=null;if(selected.size||hover||lastMouse)redraw();}
- function clear(){selected.clear();lastMouse=null;hover=null;redraw();}
+ function clear(){similarSet=false;selected.clear();lastMouse=null;hover=null;redraw();}
  function similar(row){
   selected=new Set([...catalog().values()].filter(r=>r.editable&&r.similar===row.similar).map(r=>r.record));
-  map.closePopup();el.focus({preventScroll:true});redraw();
+  similarSet=selected.size>0;redraw();return selected.size;
  }
  function pick(hit,q){
   const {row,part}=hit,latlng=map.containerPointToLatLng(q),f=part.layer.feature;
@@ -1521,7 +1525,7 @@ const ttMapSelection=(()=>{
   const rows=catalog(),remove=new Set(),filtered=new Set();
   for(const id of selected){const r=rows.get(id);if(!r?.editable)continue;filtered.add(r.kind);for(const o of r.members||[r.record])remove.add(o);}
   const count=[...selected].filter(id=>rows.get(id)?.editable).length;
-  if(!count||!confirm('Delete '+count.toLocaleString()+' selected object'+(count===1?'':'s')+'?'))return;
+  if(!count||(!similarSet&&!confirm('Delete '+count.toLocaleString()+' selected object'+(count===1?'':'s')+'?')))return;
   remember();const restore=retainSource(state.stationingOverlay?.source),restorePick=retainSource(stationingSelection);
   for(const k of ['lines','points','photos','annotations','dimensions'])if(filtered.has(k))state[k]=state[k].filter(o=>!remove.has(o));
   if(filtered.has('feature')){
@@ -1542,7 +1546,7 @@ const ttMapSelection=(()=>{
   return true;
  }
  function boxSelect(bounds,add){
-  if(!add)selected.clear();
+  similarSet=false;if(!add)selected.clear();
   for(const row of catalog().values()){
    if(!row.editable)continue;
    const touched=row.parts.some(p=>{
@@ -1557,7 +1561,7 @@ const ttMapSelection=(()=>{
   }
   map.closePopup();el.focus({preventScroll:true});redraw();
  }
- function finish(){if(!gesture)return;clearTimeout(gesture.timer);if(gesture.active){if(gesture.pan)map.dragging.enable();try{el.releasePointerCapture(gesture.id);}catch{}}
+ function finish(){if(!gesture)return;if(gesture.active){if(gesture.pan)map.dragging.enable();try{el.releasePointerCapture(gesture.id);}catch{}}
   gesture=null;box.hidden=true;el.classList.remove('tt-box-active');
  }
  function reset(){finish();clear();invalidate();}
@@ -1568,18 +1572,21 @@ const ttMapSelection=(()=>{
   bar.innerHTML='<span aria-live="polite"></span><button type="button">Delete</button><button type="button">Clear</button>';
   el.append(canvas,box,bar);const [del,cancel]=bar.querySelectorAll('button');del.onclick=erase;cancel.onclick=clear;L.DomEvent.disableClickPropagation(bar);
   map.on('move zoom resize layeradd layerremove',invalidate);window.addEventListener('tt-enterprise-logout',reset);
+  // The middle button owns box selection. Leaflet keeps the left button for panning.
+  const wheelDrag=e=>state.mode==='select'&&e.button===1&&!ui(e);
   el.addEventListener('pointerdown',e=>{
-   if(ui(e)||state.mode!=='select'||e.pointerType!=='mouse'||e.button!==0||e.ctrlKey||e.altKey||e.metaKey)return;
-   finish();const g=gesture={id:e.pointerId,start:screen(e),add:e.shiftKey,pan:map.dragging.enabled(),active:false};
-   const activate=()=>{if(gesture!==g)return;g.active=true;map.dragging.disable();el.classList.add('tt-box-active');try{el.setPointerCapture(g.id);}catch{}};
-   if(e.shiftKey)activate();else g.timer=setTimeout(activate,240);
+   if(!wheelDrag(e)||e.pointerType!=='mouse')return;
+   e.preventDefault();e.stopImmediatePropagation();finish();
+   gesture={id:e.pointerId,start:screen(e),add:e.shiftKey,pan:map.dragging.enabled(),active:true};
+   map.dragging.disable();el.classList.add('tt-box-active');
+   try{el.setPointerCapture(e.pointerId);}catch{}
   },true);
-  el.addEventListener('mousedown',e=>{if(gesture?.active){e.preventDefault();e.stopImmediatePropagation();}},true);
-  window.addEventListener('mousemove',e=>{if(gesture?.active&&gesture.dragged){e.stopImmediatePropagation();}},true);
+  for(const name of ['mousedown','auxclick'])el.addEventListener(name,e=>{
+   if(wheelDrag(e)){e.preventDefault();e.stopImmediatePropagation();}
+  },true);
   el.addEventListener('pointermove',e=>{
    const q=screen(e);
    if(gesture&&gesture.id===e.pointerId){
-    if(!gesture.active){if(q.distanceTo(gesture.start)>5)finish();return;}
     if(q.distanceTo(gesture.start)<4&&!gesture.dragged)return;
     gesture.dragged=true;const r=L.bounds(gesture.start,q);box.hidden=false;
     Object.assign(box.style,{left:r.min.x+'px',top:r.min.y+'px',width:r.getSize().x+'px',height:r.getSize().y+'px'});
@@ -1590,13 +1597,13 @@ const ttMapSelection=(()=>{
   el.addEventListener('pointerleave',()=>{lastMouse=null;redraw();});
   window.addEventListener('pointerup',e=>{
    if(!gesture||e.pointerId!==gesture.id)return;
-   if(gesture.active&&gesture.dragged){boxSelect(L.bounds(gesture.start,screen(e)),gesture.add);ignoreClick=performance.now()+450;e.preventDefault();e.stopPropagation();}
+   if(gesture.active&&gesture.dragged){boxSelect(L.bounds(gesture.start,screen(e)),gesture.add);e.preventDefault();e.stopPropagation();}
    finish();
   },true);
+  el.addEventListener('lostpointercapture',e=>{if(gesture?.id===e.pointerId)finish();});
   window.addEventListener('pointercancel',finish);window.addEventListener('blur',finish);
   el.addEventListener('click',e=>{
    if(ui(e))return;
-   if(performance.now()<ignoreClick){e.preventDefault();e.stopImmediatePropagation();return;}
    if(state.mode!=='alignmentPick')return;
    const q=screen(e),hit=nearest(q,true,e.pointerType==='touch'?25:17);
    if(hit){e.preventDefault();e.stopImmediatePropagation();pick(hit,q);lastMouse=null;redraw();}
@@ -1604,17 +1611,11 @@ const ttMapSelection=(()=>{
   el.addEventListener('contextmenu',e=>{
    if(ui(e)||!['select','delete'].includes(state.mode))return;
    const q=screen(e),hit=nearest(q,false,14);if(!hit)return;
-   e.preventDefault();e.stopImmediatePropagation();finish();selected=new Set([hit.row.record]);redraw();
-   const menu=document.createElement('div'),btn=document.createElement('button');btn.type='button';btn.textContent='Select Similar';btn.className='tt-select-action';
-   const caption=document.createElement('strong'),p=hit.part.layer.feature?.properties;
-   caption.textContent=p?._dxfSymbolName||p?.BLOCK||hit.row.record?._ttSymbol?.type||p?.CAD_LAYER||p?._layer||hit.row.kind;
-   menu.append(caption,btn);
-   btn.onclick=()=>similar(hit.row);
+   e.preventDefault();e.stopImmediatePropagation();finish();similarSet=false;selected=new Set([hit.row.record]);redraw();
    let target=hit.part.target;
    if(hit.row.kind==='points')target={type:'point',index:state.points.indexOf(hit.row.record)};
    if(hit.row.kind==='lines')target={type:'line',index:state.lines.indexOf(hit.row.record)};
-   if(target){const edit=document.createElement('button');edit.type='button';edit.className='tt-select-action';edit.textContent='Layer & Color…';edit.onclick=()=>ttObjectAppearance.edit(target);menu.append(edit);}
-   L.popup({autoPan:false}).setLatLng(map.containerPointToLatLng(q)).setContent(menu).openOn(map);
+   ttObjectAppearance.edit(target||{type:hit.row.kind,record:hit.row.record});
   },true);
   document.addEventListener('keydown',e=>{
    if(!selected.size||e.defaultPrevented||e.target.closest?.('input,textarea,select,[contenteditable=true]')||!['select','delete'].includes(state.mode))return;
@@ -1631,15 +1632,19 @@ const ttMapSelection=(()=>{
   }
   invalidate();
  }
- function selectLike(record){for(const row of catalog().values())if(row.record===record||row.members?.includes(record)){similar(row);return;}}
- return {init,refresh,reset,selectLike};
+ function selectLike(record){
+  for(const row of catalog().values())if(row.editable&&(row.record===record||row.members?.includes(record)))return similar(row);
+  return 0;
+ }
+ return {init,refresh,reset,selectLike,erase};
 })();
 
 const ttObjectAppearance = (() => {
  const validColor=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
- let current=null,expected=null,focusBefore=null,ready=false;
+ let current=null,expected=null,focusBefore=null,ready=false,matching=false;
  function object(target){
   if(!target)return null;
+  if(target.record&&['photos','annotations','dimensions'].includes(target.type))return state[target.type].includes(target.record)?target.record:null;
   if(target.type==='point')return state.points[target.index]||null;
   if(target.type==='line')return state.lines[target.index]||null;
   if(target.type==='cl')return state.cl;
@@ -1655,14 +1660,15 @@ const ttObjectAppearance = (() => {
  }
  function name(target){
   const value=object(target);if(!value)return 'Object';
-  if(target.type==='point')return value.name||value._ttSymbol?.type||'CAD point';
+  if(target.record)return value.name||value.text||({photos:'Photo pin',annotations:'Annotation',dimensions:'Dimension'})[target.type];
+  if(target.type==='point')return value._ttSymbol?.type||value.name||'CAD point';
   if(target.type==='line')return value.name||'CAD line '+(target.index+1);
   if(target.type==='cl')return 'Edited centerline';
   if(target.type==='original')return 'Original centerline';
-  return value.properties?.name||value.properties?.Name||value.properties?.CAD_LAYER||'Imported feature';
+  return value.properties?._dxfSymbolName||value.properties?.BLOCK||value.properties?.name||value.properties?.Name||value.properties?.CAD_LAYER||'Imported feature';
  }
  function close(){
-  if(!ready)return;$('ttObjectAppearanceDialog').hidden=true;current=null;expected=null;
+  if(!ready)return;$('ttObjectAppearanceDialog').hidden=true;matching=false;current=null;expected=null;
   focusBefore?.focus?.();focusBefore=null;
  }
  function layerEntries(){return ttObjectStyles.layers();}
@@ -1684,7 +1690,16 @@ const ttObjectAppearance = (() => {
  }
  function edit(target){
   if(!ready||!object(target))return false;
-  current={...target};expected=object(current);focusBefore=document.activeElement;
+  const overlay=$('ttObjectAppearanceDialog'),card=overlay.querySelector('.tt-object-card');
+  matching=false;overlay.classList.remove('tt-matches');card.setAttribute('aria-modal','true');
+  if(overlay.hidden)focusBefore=document.activeElement;
+  current={...target};expected=object(current);
+  overlay.classList.toggle('tt-selection-only',!!target.record);
+  if(target.record){
+   $('ttObjectAppearanceTitle').textContent=name(current);
+   $('ttSimilarInEditor').hidden=false;$('ttObjectAppearanceDelete').hidden=true;
+   setError('');map.closePopup();overlay.hidden=false;$('ttSimilarInEditor').focus();return true;
+  }
   const details=ttObjectStyles.get(current),selector=$('ttObjectLayer');selector.replaceChildren();
   const groups=new Map();
   const entries=layerEntries();
@@ -1831,11 +1846,11 @@ const ttObjectAppearance = (() => {
   const overlay=document.createElement('div');overlay.id='ttObjectAppearanceDialog';overlay.hidden=true;
   overlay.innerHTML=`<div class="tt-object-card" role="dialog" aria-modal="true" aria-labelledby="ttObjectAppearanceTitle">
    <div class="tt-object-head"><h3 id="ttObjectAppearanceTitle">Layer &amp; color</h3><button id="ttObjectAppearanceClose" class="btn tt-object-close" type="button" aria-label="Close layer and color editor">✕</button></div>
-   <label for="ttObjectLayer">Layer</label><select id="ttObjectLayer"></select>
+   <div class="tt-object-fields"><label for="ttObjectLayer">Layer</label><select id="ttObjectLayer"></select>
    <div id="ttObjectNewLayerField" hidden><label for="ttObjectNewLayer">New layer name</label><input id="ttObjectNewLayer" maxlength="120" placeholder="For example: Fence, Intake Pad, Survey Points"></div>
    <label for="ttObjectColor">Color</label><div class="tt-object-colors"><input id="ttObjectColor" type="color" value="#ff0000"><input id="ttObjectColorHex" value="#FF0000" maxlength="7" aria-label="Hex color" spellcheck="false"></div>
    <label class="tt-object-check"><input id="ttObjectUseLayerColor" type="checkbox">Use layer color</label>
-   <p id="ttObjectColorMode" class="tt-object-note"></p><p class="tt-object-note">Assign this object to an existing layer or create a new one. Choosing a color sets an individual override.</p>
+   <p id="ttObjectColorMode" class="tt-object-note"></p><p class="tt-object-note">Assign this object to an existing layer or create a new one. Choosing a color sets an individual override.</p></div>
    <div id="ttObjectAppearanceError" class="tt-object-error" role="status" hidden></div>
    <div class="tt-object-actions"><button id="ttObjectAppearanceCancel" class="btn" type="button">Cancel</button><button id="ttObjectAppearanceApply" class="btn primary" type="button">Apply</button></div>
    <button id="ttSimilarInEditor" class="btn" type="button">Select Similar</button>
@@ -1846,12 +1861,22 @@ const ttObjectAppearance = (() => {
   for(const type of ['input','change'])$('ttObjectColor').addEventListener(type,e=>customColor(e.target.value));
   $('ttObjectColorHex').onchange=e=>{const value=e.target.value.trim();customColor(value.startsWith('#')?value:'#'+value);};
   $('ttObjectAppearanceClose').onclick=close;$('ttObjectAppearanceCancel').onclick=close;
-  $('ttSimilarInEditor').onclick=()=>{const key=object(current);close();ttMapSelection.selectLike(key);};
-  $('ttObjectAppearanceApply').onclick=apply;$('ttObjectAppearanceDelete').onclick=remove;
+  $('ttSimilarInEditor').onclick=()=>{
+   if(!current||object(current)!==expected)return close();
+   const count=ttMapSelection.selectLike(expected);
+   if(!count){setError('No visible matching objects.');return;}
+   setError('');matching=true;overlay.classList.add('tt-matches');
+   overlay.querySelector('.tt-object-card').setAttribute('aria-modal','false');
+   selectionChanged(count);$('ttObjectAppearanceDelete').focus({preventScroll:true});
+  };
+  $('ttObjectAppearanceApply').onclick=apply;$('ttObjectAppearanceDelete').onclick=()=>matching?ttMapSelection.erase():remove();
   overlay.addEventListener('keydown',e=>{
+   if(matching&&e.key==='Delete'&&!e.target.closest('input,textarea,select,[contenteditable=true]')){
+    e.preventDefault();e.stopPropagation();ttMapSelection.erase();return;
+   }
    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}
-   if(e.key==='Tab'){
-    const nodes=[...overlay.querySelectorAll('button:not(:disabled),input,select')].filter(node=>!node.closest('[hidden]'));
+   if(e.key==='Tab'&&!matching){
+    const nodes=[...overlay.querySelectorAll('button:not(:disabled),input,select')].filter(node=>node.getClientRects().length>0);
     if(!nodes.length)return;
     if(e.shiftKey&&document.activeElement===nodes[0]){e.preventDefault();nodes.at(-1).focus();}
     else if(!e.shiftKey&&document.activeElement===nodes.at(-1)){e.preventDefault();nodes[0].focus();}
@@ -1860,7 +1885,13 @@ const ttObjectAppearance = (() => {
   window.ttObjectAppearance={edit,handle,editPoint:index=>edit({type:'point',index}),contextPoint:(index,e)=>handle({type:'point',index},e),pointColor,close};
   refresh();
  }
- return {init,refresh,edit,handle,pickAt,deleteAt,pointColor,close};
+ function selectionChanged(count){
+  if(!matching)return;
+  if(!count){close();return;}
+  const button=$('ttObjectAppearanceDelete');button.hidden=false;
+  button.textContent='Delete '+count.toLocaleString()+' selected';
+ }
+ return {init,refresh,edit,handle,pickAt,deleteAt,pointColor,close,selectionChanged};
 })();
 
 

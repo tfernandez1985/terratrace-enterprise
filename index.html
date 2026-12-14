@@ -366,6 +366,7 @@ body:has(#drawer.open) .leaflet-bottom.leaflet-left .tt-location-control{margin-
  <button class="btn primary" id="ttDxfImportButton" type="button">＋ Import DXF Drawing</button>
  <input type="file" accept=".dxf" id="ttDxfFile" hidden>
  <label for="ttDxfSourceCRS">DXF coordinate system</label><select id="ttDxfSourceCRS"></select>
+ <p class="note">Import a revised DXF to add new features. TerraTrace skips matches already in this project.</p>
  <div id="ttDxfImportStatus" class="note" role="status" aria-live="polite"></div>
 </section>
 <section id="ttPointImportPanel" aria-label="Survey point import">
@@ -1737,6 +1738,12 @@ function readTerraDXF(bytes){
    }return ring;
   }).filter(p=>p.length>=3).map(p=>p.concat([p[0]]));
  }
+ const deedAnnotations=new Set();
+ for(const records of [model,...Array.from(blocks.values(),b=>b.list)])for(const entity of records){
+  if(!['TEXT','MTEXT','ATTRIB','ATTDEF'].includes(entity.type))continue;
+  const content=entity.tags.filter(([c])=>c===1||c===3).map(([,v])=>v).join('');
+  if(/^DEED$/i.test(mtext(content).trim()))deedAnnotations.add(norm(first(entity,5)));
+ }
  let budget=0;
  function walk(list,m,ctx,ancestors,trail){
   for(let i=0;i<list.length;i++){
@@ -1775,7 +1782,11 @@ function readTerraDXF(bytes){
    }
    if(t==='ATTDEF'&&(!(num(e,70)&2)||!trail.length))continue;
    if(t==='POINT'){add('Point',tr(point(e,10)));continue;}
-   if(t==='LEADER'){line(vertices(e.tags).map(v=>v.p));continue;}
+   if(t==='LEADER'){
+    const handle=first(e,340);
+    if(handle&&deedAnnotations.has(norm(handle)))props._dxfDeedLeader=true;
+    line(vertices(e.tags).map(v=>v.p));continue;
+   }
    if(t==='SPLINE'){const p=spline(e);if(p?.length)line(p);else miss('SPLINE without control frame');continue;}
    if(t==='LINE'){line([point(e,10),point(e,11)]);continue;}
    if(t==='LWPOLYLINE'){const width=num(e,43)||Math.max(0,...all(e,40).slice(0,1000).map(Number),...all(e,41).slice(0,1000).map(Number));if(width>0)props._dxfWidth=width*Math.hypot(em[0],em[1]);line(poly(vertices(e.tags,num(e,38)),num(e,70)&1));continue;}
@@ -1792,7 +1803,7 @@ function readTerraDXF(bytes){
     if(fit)angle=Math.atan2(fit[1]-a[1],fit[0]-a[0]);
     const attach=num(e,71,1),p=tr(a),ux=Math.cos(angle),uy=Math.sin(angle);
     const right=tr([a[0]+ux*height,a[1]+uy*height,a[2]]),up=tr([a[0]-uy*height,a[1]+ux*height,a[2]]);
-    const meta={right,up,font:style.font||'Arial',align:multi?['left','center','right'][(attach-1)%3]:['left','center','right','left','center','left'][hal]||'left',base:multi?['top','middle','bottom'][Math.floor((attach-1)/3)]||'top':['alphabetic','bottom','middle','top'][val]||'alphabetic',width:multi?1:num(e,41,1)*(style.width||1),spacing:num(e,44,1),rotation:angle*180/Math.PI,height,wrap:multi?num(e,41):0};
+    const meta={right,up,font:style.font||'Arial',align:multi?['left','center','right'][(attach-1)%3]:['left','center','right','left','center','left'][hal]||'left',base:multi?['top','middle','bottom'][Math.floor((attach-1)/3)]||'top':['alphabetic','bottom','middle','top'][val]||'alphabetic',width:multi?1:num(e,41,1)*(style.width||1),spacing:num(e,44,1),oblique:multi?0:num(e,51),mirror:multi?0:num(e,71)&6,rotation:angle*180/Math.PI,height,wrap:multi?num(e,41):0};
     if(fit)meta.fit=tr(fit);
     add('Point',p,{TEXT:txt,TEXT_STYLE:first(e,7,'STANDARD'),...(t==='ATTRIB'||t==='ATTDEF'?{TAG:first(e,2)}:{}),_dxfText:meta});continue;
    }
@@ -1907,8 +1918,72 @@ const ttDxfImport=(()=>{
   });
   const mark=new TextLayer(ll,{...options,radius:2});mark.textInfo=t;mark.rows=f.properties.TEXT.split('\n');mark.longest=Math.max(...mark.rows.map(s=>s.length));return mark;
  }
+ // Projected DXFs share WGS84 horizontal coordinates. Ignore numeric noise
+ // well below survey precision, retaining elevation and source-layer identity.
+ function vertexKey(point,meters){
+  const [lon,lat,z=0]=point;
+  return [Math.round(lon*1e9),Math.round(lat*1e9),Math.round(z*meters*1e5)].join(',');
+ }
+ // A closed polyline can be saved with any first vertex. Select the smallest
+ // cyclic ordering in linear time, even when vertices repeat.
+ function ringOrder(vertices){
+  const n=vertices.length;let a=0,b=1,offset=0;
+  while(a<n&&b<n&&offset<n){
+   const left=vertices[(a+offset)%n],right=vertices[(b+offset)%n];
+   if(left===right){offset++;continue;}
+   if(left>right){a+=offset+1;if(a===b)a++;}
+   else{b+=offset+1;if(a===b)b++;}
+   offset=0;
+  }
+  const first=Math.min(a,b);
+  return vertices.slice(first).concat(vertices.slice(0,first)).join(';');
+ }
+ function pathKey(path,meters){
+  const vertices=[];
+  for(const p of path){const key=vertexKey(p,meters);if(key!==vertices.at(-1))vertices.push(key);}
+  const closed=vertices.length>1&&vertices[0]===vertices.at(-1);
+  if(closed)vertices.pop();
+  const forward=closed?ringOrder(vertices):vertices.join(';');
+  vertices.reverse();
+  const backward=closed?ringOrder(vertices):vertices.join(';');
+  return (closed?'C':'L')+(forward<backward?forward:backward);
+ }
+ function featureKey(f,meters){
+  const g=f.geometry,p=f.properties||{};
+  if(!g||!p._dxfSource)return null;
+  let coords;
+  if(g.type==='Point')coords=vertexKey(g.coordinates,meters);
+  else if(g.type==='LineString')coords=pathKey(g.coordinates,meters);
+  else if(g.type==='Polygon'){
+   const [outer,...holes]=g.coordinates.map(r=>pathKey(r,meters));
+   coords=[outer,...holes.sort()];
+  }else return null;
+  const t=p._dxfText;
+  const kind=['LINE','LWPOLYLINE','POLYLINE'].includes(p.DXF_TYPE)?'line':p.DXF_TYPE;
+  const identity=[String(p.CAD_LAYER??p._layer??'0').toUpperCase(),kind,
+   String(p.BLOCK||'').toUpperCase(),(p._dxfParents||[]).map(name=>String(name).toUpperCase()),coords];
+  if(t)identity.push(p.TEXT??'',String(p.TAG||'').toUpperCase(),vertexKey(t.right,meters),
+   vertexKey(t.up,meters),t.fit?vertexKey(t.fit,meters):null,t.align,t.base,t.width??1,
+   t.mirror||0,t.spacing??1,t.wrap&&t.height?Math.round(t.wrap/t.height*1e8):0);
+  if(p._dxfHatch)identity.push(p._dxfHatch,p.HATCH_PATTERN,p._dxfPattern);
+  return JSON.stringify(identity);
+ }
+ function newFeatures(incoming,reference){
+  const existing=new Set();
+  for(const group of reference){
+   if(!group._dxf)continue;
+   for(const feature of group.features||[]){
+    const key=featureKey(feature,group._dxf.metersPerUnit||1);
+    if(key!==null)existing.add(key);
+   }
+  }
+  if(!existing.size)return incoming.features;
+  // Compare against previous drawings only. Preserve intentional coincident
+  // entities within a single source drawing on its first import.
+  return incoming.features.filter(f=>!existing.has(featureKey(f,incoming._dxf.metersPerUnit||1)));
+ }
  async function openFile(file){
-  if(!file)return;pick.disabled=true;const reference=state.reference,project=state.projectName,choice=sourceSelect.value,grid=state.crs;
+  if(!file||pick.disabled)return;pick.disabled=true;const reference=state.reference,project=state.projectName,choice=sourceSelect.value,grid=state.crs;
   try{
    say('Reading '+file.name+'…');const bytes=await file.arrayBuffer(),result=await parse(bytes);
    if(state.reference!==reference||state.projectName!==project||state.crs!==grid)throw Error('The active project changed during import.');
@@ -1927,14 +2002,19 @@ const ttDxfImport=(()=>{
     const t=f.properties._dxfText;if(t){t.up=projectPoint(t.up);t.right=projectPoint(t.right);if(t.fit)t.fit=projectPoint(t.fit);}
     if(i&&i%1000===0)await new Promise(requestAnimationFrame);
    }
-   const zip=new JSZip();zip.file('drawing.dxf',bytes);dxf.original=await zip.generateAsync({type:'base64',compression:'DEFLATE'});
+   const zip=new JSZip();zip.file('drawing.dxf',bytes);dxf.platTextVersion=1;dxf.original=await zip.generateAsync({type:'base64',compression:'DEFLATE'});
    if(state.reference!==reference||state.projectName!==project||state.crs!==grid)throw Error('The active project changed during import.');
-   remember();reference.push(g);$('showRef').checked=true;
-   if(limits[0].every(Number.isFinite))map.fitBounds(limits.map(([x,y])=>[y,x]),{padding:[24,24],maxZoom:20,animate:false});
+   const added=newFeatures(g,reference),skipped=g.features.length-added.length;
+   if(skipped&&!added.length){
+    say(file.name+' · 0 added · '+skipped.toLocaleString()+' already in this project.');return;
+   }
+   g.features=added;dxf.skippedExisting=skipped;
+   remember();reference.push(g);if(!skipped)$('showRef').checked=true;
+   if(!skipped&&limits[0].every(Number.isFinite))map.fitBounds(limits.map(([x,y])=>[y,x]),{padding:[24,24],maxZoom:20,animate:false});
    render();persist();
    const selector=$('importedLayerSelect');if(selector){selector.value=String(reference.indexOf(g));selector.dispatchEvent(new Event('change'));}
    const missed=Object.entries(result.unsupported).map(([k,v])=>k+' × '+v).join(', ');
-   say(file.name+' · '+result.layers.length+' layers · '+g.features.length.toLocaleString()+' map features · '+src.name+(missed?' · Saved in the original DXF only: '+missed:'')+'.');
+   say(file.name+' · '+result.layers.length+' layers · '+g.features.length.toLocaleString()+' added · '+skipped.toLocaleString()+' already in this project · '+src.name+(missed?' · Saved in the original DXF only: '+missed:'')+'.');
   }catch(err){say('DXF import: '+(err.message||err));}
   finally{fileInput.value='';pick.disabled=false;}
  }
@@ -1947,7 +2027,26 @@ const ttDxfImport=(()=>{
   const original=document.createElement('button');original.type='button';original.className='btn';original.id='ttDxfOriginal';original.textContent='Download original DXF';original.onclick=async()=>{try{const zip=await JSZip.loadAsync(g._dxf.original,{base64:true});download(g._sourceName,await zip.file('drawing.dxf').async('blob'));}catch(err){say('Original DXF: '+err.message);}};container.append(original);
  }
  changeSource();pick.onclick=()=>fileInput.click();fileInput.onchange=()=>openFile(fileInput.files[0]);
- return {hidden,style,pointLayer,controls};
+ function needsPlatText(g){
+  return !!g._dxf?.original&&!g._dxf.platTextVersion&&g.features.some(f=>{
+   const p=f.properties;return p?._dxfText&&!Object.hasOwn(p._dxfText,'oblique')||p?.DXF_TYPE==='LEADER';
+  });
+ }
+ async function restorePlatText(g){
+  const zip=await JSZip.loadAsync(g._dxf.original,{base64:true}),entry=zip.file('drawing.dxf');
+  if(!entry)return;
+  const raw=await parse(await entry.async('arraybuffer')),key=p=>p.HANDLE+'|'+(p.INSERT_HANDLE||'');
+  const byHandle=new Map(raw.features.map(f=>[key(f.properties),f.properties]));
+  for(const feature of g.features){
+   const p=feature.properties,original=byHandle.get(key(p));
+   if(original?._dxfText&&p._dxfText){
+    p._dxfText.oblique=original._dxfText.oblique;p._dxfText.mirror=original._dxfText.mirror;
+   }
+   if(original?._dxfDeedLeader)p._dxfDeedLeader=true;
+  }
+  g._dxf.platTextVersion=1;
+ }
+ return {hidden,style,pointLayer,controls,needsPlatText,restorePlatText};
 })();
 
 const ttPointImport = (() => {
@@ -2997,7 +3096,7 @@ function refreshImportedLayersUI(){
  const add=document.createElement('button');add.type='button';add.className='btn primary';add.textContent='＋ Add KMZ / KML';add.style.width='100%';add.onclick=()=>$('fileGIS').click();container.append(add);
  if(!state.reference.length){const empty=document.createElement('div');empty.className='note';empty.textContent='No imported KMZ / KML files.';container.append(empty);return;}
  const select=document.createElement('select');select.id='importedLayerSelect';select.style.cssText='display:block;width:100%;min-width:0;margin:9px 0 8px';
- state.reference.forEach((geo,i)=>{const option=document.createElement('option');option.value=String(i);option.textContent=geo._sourceName||'Imported File '+(i+1);select.append(option)});
+ state.reference.forEach((geo,i)=>{const option=document.createElement('option');option.value=String(i);option.textContent=(geo._sourceName||'Imported File '+(i+1))+(geo._dxf?.skippedExisting?' · '+geo.features.length.toLocaleString()+' added':'');select.append(option)});
  select.value=String(Math.min(Math.max(0,Number(previous)||0),state.reference.length-1));container.append(select);
  const controls=document.createElement('div');controls.style.cssText='display:flex;align-items:center;gap:9px;margin:7px 0 9px';
  const show=document.createElement('input');show.type='checkbox';show.id='selectedKMZVisible';show.style.cssText='width:auto;flex:none';
@@ -4486,6 +4585,8 @@ function ttCreateGeolocatedDxf(records,layers,bounds,crs){
    case 'TEXT':{
     const safe=ttDxfTextParts(label,2000).join('');
     sink.push(header,group(100,'AcDbText',10,xyz[0],20,xyz[1],30,xyz[2]||0,40,record.textHeight||2.5,1,safe,50,record.rotation||0,41,record.widthFactor||1,7,record.textStyle||'Standard',72,record.horizontalAlign||0));
+    if(record.oblique)sink.push(group(51,record.oblique));
+    if(record.mirror)sink.push(group(71,record.mirror));
     if(record.horizontalAlign||record.verticalAlign)sink.push(group(11,xyz[0],21,xyz[1],31,xyz[2]||0));
     sink.push(group(100,'AcDbText',73,record.verticalAlign||0),data.xdata);break;
    }
@@ -5913,11 +6014,17 @@ const ttAlignmentCad = (() => {
    if(tag==='text'){
     const value=el.textContent.replace(/[\r\n\t]+/g,' ').trim();if(!value)return;const size=Number.parseFloat(style['font-size'])||40;let x=Number.parseFloat(el.getAttribute('x'))||0,y=Number.parseFloat(el.getAttribute('y'))||0;
     if(/central|middle/.test(style['dominant-baseline']||''))y+=size*.35;
+    const nativeText=el.parentElement?.getAttribute('data-cad-text')==='true';
+    const valign=nativeText?Number(el.getAttribute('data-cad-valign'))||0:0;
+    if(valign)y=0;
     const p=at(m,[x,y]);if(clip&&(p[0]<clip[0]-size||p[0]>clip[2]+size||p[1]<clip[1]-size||p[1]>clip[3]+size))return;
     const xyz=convert(p),end=convert(at(m,[x+1,y])),axis=[end[0]-xyz[0],end[1]-xyz[1]],factor=Math.hypot(...axis),bold=/bold|[6-9]00/.test(style['font-weight']||''),italic=/italic|oblique/.test(style['font-style']||'');
     const canvas=document.createElement('canvas').getContext('2d');canvas.font=(italic?'italic ':'')+(bold?'bold ':'')+size+'px Arial';const measured=canvas.measureText(value).width||1,length=Number(el.getAttribute('textLength'))||measured+(Number.parseFloat(style['letter-spacing'])||0)*Math.max(0,value.length-1);
+    const rise=nativeText?convert(at(m,[x,y-1])):null;
+    const shear=rise?((rise[0]-xyz[0])*axis[0]+(rise[1]-xyz[1])*axis[1])/(factor*factor):0;
+    const reversed=rise&&((rise[1]-xyz[1])*axis[0]-(rise[0]-xyz[0])*axis[1])<0;
     const chunks=value.match(/.{1,220}(?:\s|$)|.{1,220}/gu)||[value];let offset=0;
-    for(const text of chunks){push({...common,type:'TEXT',xyz:[xyz[0]+axis[0]*offset,xyz[1]+axis[1]*offset,0],label:text,trueColor:fill||stroke||'#000000',opacity:style.__alpha*Number(style['fill-opacity']??1)*(fillSpec?.alpha??1),textHeight:size*factor*.72,textStyle:italic?(bold?'TT_ARIAL_BOLD_ITALIC':'TT_ARIAL_ITALIC'):(bold?'TT_ARIAL_BOLD':'TT_ARIAL'),widthFactor:length/measured,horizontalAlign:style['text-anchor']==='middle'?1:style['text-anchor']==='end'?2:0,rotation:Math.atan2(axis[1],axis[0])*180/Math.PI});offset+=canvas.measureText(text).width*length/measured;}return;
+    for(const text of chunks){push({...common,type:'TEXT',xyz:[xyz[0]+axis[0]*offset,xyz[1]+axis[1]*offset,0],label:text,verticalAlign:valign,oblique:Math.atan(shear)*180/Math.PI,mirror:reversed?4:0,trueColor:fill||stroke||'#000000',opacity:style.__alpha*Number(style['fill-opacity']??1)*(fillSpec?.alpha??1),textHeight:size*factor*.72,textStyle:italic?(bold?'TT_ARIAL_BOLD_ITALIC':'TT_ARIAL_ITALIC'):(bold?'TT_ARIAL_BOLD':'TT_ARIAL'),widthFactor:length/measured,horizontalAlign:style['text-anchor']==='middle'?1:style['text-anchor']==='end'?2:0,rotation:Math.atan2(axis[1],axis[0])*180/Math.PI});offset+=canvas.measureText(text).width*length/measured;}return;
    }
    let parts=[];
    if(tag==='path')parts=pathParts(el.getAttribute('d'),.3/scale);
@@ -8738,12 +8845,18 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
   const [x,y,r,b]=f.tb,w=r-x,h=b-y,staticBoxes=f.avoid.slice(1);
   const top=[18,18,f.right,f.max-10];
   const extent=bounds([f.inverse(top.slice(0,2)),f.inverse(top.slice(2))]);
-  const points=[],segments=[];
+  const points=[],segments=[],textBoxes=[];
   function add(path){for(let i=1;i<path.length;i++)segments.push([f.proj(path[i-1]),f.proj(path[i])]);}
   for(const t of data.parcelContext)if(overlaps(extent,t.poly.box))t.poly.paths.forEach(add);
   for(const item of [...data.items,...data.row]){
    if(item.parcel||!item.box||!overlaps(extent,item.box))continue;
-   if(item.point)points.push(f.proj(item.point));else (item.paths||[]).forEach(add);
+   if(item.point){
+    const p=item.sourceFeature?.properties;
+    if(p&&(p._dxfText||p.TEXT||p.MTEXT||p.TEXTSTRING)){
+     const fixed=sourceText(item,p,f.proj,data.k);
+     if(fixed)textBoxes.push(fixed.box);
+    }else points.push(f.proj(item.point));
+   }else (item.paths||[]).forEach(add);
   }
   add(data.r.pts);g.runs.forEach(run=>{for(const [q,tie] of [[run.pts[0],run.startTie],[run.pts.at(-1),run.endTie]])if(tie)add([q,tie.p])});
   const candidates=[f.tb];
@@ -8752,7 +8865,7 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
   candidates.sort((a,b)=>dist([x,y],a)-dist([x,y],b));
   for(const box of candidates){
    const safe=pad(box,30);
-   if(staticBoxes.some(s=>overlaps(s,safe))||points.some(p=>insideBox(atPoint(p),safe))||segments.some(([a,b])=>contractorSegmentHitsBox(a,b,safe,4)))continue;
+   if(staticBoxes.some(s=>overlaps(s,safe))||textBoxes.some(b=>overlaps(b,safe))||points.some(p=>insideBox(atPoint(p),safe))||segments.some(([a,b])=>contractorSegmentHitsBox(a,b,safe,4)))continue;
    f.tb=box;f.plan=top;f.avoid=[box,...staticBoxes];return;
   }
  }
@@ -8905,6 +9018,60 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
  }
 
 
+ // Draw survey text using its two projected CAD axes. This also handles a
+ // drawing grid that differs from the project grid and scaled block inserts.
+ function sourceText(item,p,project,k){
+  const raw=String(p.TEXT??p.MTEXT??p.TEXTSTRING??'');
+  // Omit the standalone field label, including the suffix used in Pickton.
+  const value=raw.replace(/(?:[_ ]+|^)DEED(?=$|[_ \n])/gim,'').replace(/^DEED(?=[.,:;!?]|$)/gim,'');
+  if(!value.trim()||!platName(value))return null;
+  const t=p._dxfText,origin=project(item.point);
+  const sheet=q=>project(xy(toXY({lng:q[0],lat:q[1]}),k));
+  let right,down,fit=0;
+  if(t){
+   const r=sheet(t.right),u=sheet(t.up);
+   right=[r[0]-origin[0],r[1]-origin[1]];down=[origin[0]-u[0],origin[1]-u[1]];
+   if(t.fit)fit=dist(sheet(t.fit),origin);
+  }else{
+   const angle=(Number(p.ROTATION??p.rotation??0)||0)*Math.PI/180;
+   const height=Number(p.HEIGHT??p.height)||0;
+   const h=height>0?dist(project([item.point[0]+height*k,item.point[1]]),origin):30;
+   right=[h*Math.cos(angle),-h*Math.sin(angle)];down=[h*Math.sin(angle),h*Math.cos(angle)];
+  }
+  const w=Math.hypot(...right);if(!(w>0))return null;
+  const ex=right.map(v=>v/w),perp=ex[0]*down[1]-ex[1]*down[0],h=Math.abs(perp);
+  if(!(h>0))return null;
+  const italic=/swissi|italic/i.test(t?.font||'');
+  const family=String(t?.font||'Arial').replace(/\.(shx|ttf|otf)$/i,'').replace(/[^a-z\d _-]/gi,'')||'Arial';
+  ctx.font=(italic?'italic ':'')+(h/.72)+'px "'+family+'", Arial';
+  const width=s=>ctx.measureText(s).width;
+  let sx=w/h*(t?.width||1),rows=value.split(/\r\n?|\n/);
+  if(t?.wrap>0&&t.height>0){
+   const limit=w*t.wrap/t.height;
+   rows=rows.flatMap(row=>{
+    if(width(row)*sx<=limit)return [row];
+    const lines=[];let line='';
+    for(const word of row.match(/\s*\S+|\s+$/g)||[]){if(line&&width(line+word)*sx>limit){lines.push(line);line=word.trimStart();}else line+=word;}
+    lines.push(line);return lines;
+   });
+  }
+  if(fit&&width(rows[0])>0)sx=fit/width(rows[0]);
+  const step=h*1.66*(t?.spacing||1),span=(rows.length-1)*step;
+  const first=t?.base==='top'?h:t?.base==='middle'?(h-span)/2:t?.base==='bottom'?-span:0;
+  const align=({left:'start',center:'middle',right:'end'})[t?.align]||'start';
+  const slant=Math.tan((Number(t?.oblique)||0)*Math.PI/180),mirror=t?.mirror||0;
+  const ax=ex.map(v=>v*(mirror&2?-1:1)),ay=down.map((v,i)=>(v/h-ex[i]*slant)*(mirror&4?-1:1));
+  const place=(x,y)=>[origin[0]+x*ax[0]+y*ay[0],origin[1]+x*ax[1]+y*ay[1]];
+  const boxes=[],body=[];
+  for(const [i,row] of rows.entries()){
+   if(!row.trim())continue;
+   const length=width(row)*sx,y=first+i*step,left=align==='middle'?-length/2:align==='end'?-length:0;
+   boxes.push(...[place(left,y-h),place(left+length,y-h),place(left,y+h*.25),place(left+length,y+h*.25)]);
+   body.push('<text data-cad-valign="'+(p.DXF_TYPE!=='MTEXT'&&rows.length===1?({top:3,middle:2,bottom:1})[t?.base]||0:0)+'" xml:space="preserve" x="0" y="'+y+'" font-family="'+esc(family)+', Arial" font-size="'+(h/.72)+'" font-style="'+(italic?'italic':'normal')+'" text-anchor="'+align+'" textLength="'+length+'" lengthAdjust="spacingAndGlyphs" fill="#111">'+esc(row)+'</text>');
+  }
+  if(!body.length)return null;
+  return {box:bounds(boxes),html:'<g data-cad-text="true" transform="matrix('+[ax[0],ax[1],ay[0],ay[1],...origin].join(' ')+')">'+body.join('')+'</g>'};
+ }
  function drawPlan(g,data,opt,f,detail){
   let noteId=0;const {proj,inverse}=f,geometry=[],text=[],symbols=[],obstacles=[],avoid=f.avoid.map(v=>pad(v,12)),occupied=[],later=[],sources=new Map();
   const palette=new Map();
@@ -8920,7 +9087,7 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
    for(let i=0;i<lens.length;i++){if(d<=lens[i]&&lens[i]>0)return lerp(pts[i],pts[i+1],d/lens[i]);d-=lens[i]}return pts[0];
   }
   function note(q,values,cap=33,max=680,mode='',pref=null,lay='TEXT-S',item=null){
-   let lines=values.map(platName).filter(v=>v!==null&&v!==undefined&&String(v).trim()).flatMap(v=>linesFor(clean(v),cap,max));
+   let lines=values.map(platName).filter(v=>!/^DEED$/i.test(v)).filter(v=>v!==null&&v!==undefined&&String(v).trim()).flatMap(v=>linesFor(clean(v),cap,max));
    if(!lines.length)return;
    const ref=f.key+'-'+opt.sheet+'-'+f.scale+'-'+(++noteId),coord=mode==='coord',buffer=coord?28:12;
    const width=Math.min(max,Math.max(...lines.map(s=>measure(s,cap))))+2*buffer,height=(lines.length-1)*cap*1.57+cap+2*buffer;
@@ -9004,11 +9171,27 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
    const p=item.sourceFeature?.properties||{},labelText=prop(p,'TEXT','TEXTSTRING','MTEXT','LABEL','LABELTEXT','ANNOTATION','ROADNAME','NAME','FULLNAME','OPERNM','OPERATOR','DESCRIPTION','DESC','FEATURE')||clean(item.sourcePoint?.desc||item.sourcePoint?.code||item.label);
    const layerName=item.sourcePoint?._ttAppearance?.layer?.name||item.symbol?.type||p._ttAppearance?.layer?.name||item.lineStyle?.layer?.name||prop(p,'CADLAYER','LAYER','KMZLAYER','CATEGORY')||item.sourceName||item.label;
    const kind=normalize([item.lineStyle?.type,layerName,item.label,labelText,item.symbol?.type].join(' ')).replace(/[_-]/g,' ');
+   const native=p._dxfSource||p.DXF_TYPE;
+   const deedLayer=/^(?:DEED|DEED[ _-]*(?:ARROWS?|LEADERS?))$/i.test(p.CAD_LAYER||p._layer||layerName||'');
+   const arrowBlock=String(p.BLOCK||'');
+   if(p._dxfDeedLeader||/^DEED[ _-]*(?:ARROWS?|LEADERS?)$/i.test(layerName)||
+      /^(?:DEED[ _-]*(?:ARROWS?|LEADERS?)|(?:ARROWS?|LEADERS?)[ _-]*DEED)$/i.test(arrowBlock)||
+      (deedLayer&&(/^(?:LEADER|MLEADER|MULTILEADER)$/i.test(p.DXF_TYPE)||/ARROW|LEADER/i.test(arrowBlock))))continue;
    if(item.point){
     const q=proj(item.point);
+    if(p._dxfText||p.TEXT!=null||p.MTEXT!=null||p.TEXTSTRING!=null){
+     const fixed=sourceText(item,p,proj,data.k);
+     if(fixed){text.push(layer(p.CAD_LAYER||layerName||'TEXT-S',fixed.html,item));occupied.push(fixed.box);}
+     continue;
+    }
     const rawText=item.sourceFeature?.properties?.TEXT||item.sourceFeature?.properties?.MTEXT||item.sourceFeature?.properties?.TEXTSTRING;
     if(rawText&&!platName(rawText)&&/^(?:MTEXT|TEXT|LABEL|ANNOTATION|)$/i.test(labelText))continue;
-    if(item.annotation){later.push(()=>note(q,[item.label],34,790,'arrow',proj(item.target),'ANNOTATIONS',item));continue}
+    if(item.annotation){
+     if(!platName(item.label)||/^DEED$/i.test(clean(item.label)))continue;
+     const at=proj(item.target),h=34;
+     text.push(layer('ANNOTATIONS',arrow(at,q)+label(at[0],at[1],item.label,h,Infinity,0,'start'),item));
+     mark([at,q]);occupied.push([at[0],at[1]-h,at[0]+measure(item.label,h),at[1]+h*.2]);continue;
+    }
     const written=/\b(?:MTEXT|TEXT|LABELS?|ANNOTATION)\b/.test(kind)||prop(p,'TEXT','MTEXT','TEXTSTRING');
     let svg='',r=18;
     if(item.symbol){
@@ -9024,7 +9207,7 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
     }
     if(svg){symbols.push(layer(layerName,svg,item));occupied.push(pad(atPoint(q),r+6));}
     const lines=[...new Set([...(item.pointSymbol?.labels||[]),item.sourcePoint?.name,labelText].filter(v=>v&&!/^(CAD POINT|UNNAMED POINT|CAD SYMBOL|PHOTO PIN|MARKER)$/i.test(v)))];
-    if(lines.length)later.push(()=>note(q,lines,30,520,written?'center':'point',null,written?'TEXT-S':layerName,item));
+    if(!native&&!deedLayer&&lines.length)later.push(()=>note(q,lines,30,520,written?'center':'point',null,written?'TEXT-S':layerName,item));
     continue;
    }
    let type=item.lineStyle?.type;
@@ -9037,7 +9220,7 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
    }
    const path=item.parts.reduce((a,b)=>!a||dist(b[0],b.at(-1))>dist(a[0],a.at(-1))?b:a,null);
    const v=item.dim?item.label:prop(p,'TEXT','TEXTSTRING','MTEXT','LABEL','ROADNAME','STREETNAME','FULLNAME','NAME','OPERNM','OPERATOR','DESCRIPTION','FEATURE')||(/POND/.test(kind)?'POND':item.sourceLine?.name||'');
-   if(v&&!/^(?:FENCE|OHE|OVERHEAD (?:WIRE|POWER)S?|CAD LINE \d+)$/i.test(v))later.push(()=>note(path?middle(path.map(proj)):proj(g.runs[0].pts[0]),[v],31,680,'center',null,cadName,item));
+   if(!native&&!deedLayer&&v&&!/^(?:FENCE|OHE|OVERHEAD (?:WIRE|POWER)S?|CAD LINE \d+)$/i.test(v))later.push(()=>note(path?middle(path.map(proj)):proj(g.runs[0].pts[0]),[v],31,680,'center',null,cadName,item));
   }
   for(const run of g.runs){
    const path=mark(run.pts.map(proj));geometry.push(layer('PIPELINE_PROPOSED',pl(path,8),{plotColor:data.clColor}));
@@ -9321,10 +9504,15 @@ Review the description, ties, ROW, extents and label placement against source re
  }
 
 
- function open(chosen){
+ async function open(chosen){
   if(!allowed())return;
   let data;
-  try{data=snapshot(chosen)}catch(e){alert('Tract plats • '+e.message);return}
+  try{
+   const revision=job;
+   for(const group of state.reference)if(ttDxfImport.needsPlatText(group))await ttDxfImport.restorePlatText(group);
+   if(!allowed()||revision!==job||state.reference!==chosen.identity||state.projectName!==chosen.project||state.crs!==chosen.crs)return;
+   data=snapshot(chosen);
+  }catch(e){alert('Tract plats • '+e.message);return}
   const overlay=document.createElement('div');overlay.id='ttPlatReview';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-label','Tract plats');
   const field=(title,id,value='',ph='',extra='')=>`<label>${esc(title)}<input id="${id}" value="${esc(value)}" placeholder="${esc(ph)}" ${extra}></label>`;
   const pickton=/pickton/i.test(data.project),today=new Date().toLocaleDateString('en-US',{month:'numeric',day:'numeric',year:'2-digit'});

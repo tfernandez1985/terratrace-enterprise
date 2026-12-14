@@ -330,7 +330,7 @@ body:has(#drawer.open) .leaflet-bottom.leaflet-left .tt-location-control{margin-
 #ttObjectAppearanceDialog.tt-matches{background:transparent;pointer-events:none}
 #ttObjectAppearanceDialog.tt-matches .tt-object-card{pointer-events:auto}
 #ttObjectAppearanceDialog .tt-object-card{margin-left:auto}
-#ttObjectAppearanceDialog.tt-selection-only .tt-object-fields,#ttObjectAppearanceDialog.tt-selection-only #ttObjectAppearanceApply{display:none}
+#ttObjectAppearanceDialog.tt-bulk .tt-object-actions:has(#ttSimilarInEditor),#ttObjectAppearanceDialog.tt-selection-only .tt-object-fields,#ttObjectAppearanceDialog.tt-selection-only #ttObjectAppearanceApply{display:none}
 @media(max-width:600px){#ttObjectAppearanceDialog.tt-matches{align-items:flex-end}#ttObjectAppearanceDialog.tt-matches .tt-object-card{max-height:48vh}}
 .tt-line-hover,.tt-box-active{cursor:crosshair!important}
 #ttObjectAppearanceDialog[hidden],#ttObjectAppearanceDialog [hidden]{display:none!important}
@@ -429,7 +429,7 @@ body:has(#drawer.open) .leaflet-bottom.leaflet-left .tt-location-control{margin-
  </div>
  <button class="btn primary" type="button" id="ttCadSymbolDone" hidden>Done / Cancel placement</button>
 </details>
-<label><input type="checkbox" id="showVertices"> Show Vertices (CL / CAD / DXF / KMZ)</label><button class="btn mode tt-cad-mode" data-mode="select">↖ Select / Drag CAD, DXF &amp; KMZ Vertices</button><div class="note">Left-drag to pan. Hold the mouse wheel and drag to box-select. Shift + wheel-drag adds to the selection. Right-click an object for Select Similar.</div><button class="btn mode tt-cad-mode" data-mode="delete">⌫ Delete Point / Line / Pin / Vertex</button><button class="btn mode tt-cad-mode" data-mode="addVertex">⊕ CALC: Insert Vertex on CL</button><button class="btn mode tt-cad-mode" data-mode="editLine">✎ Edit Polyline / Insert Vertex</button><button class="btn mode tt-cad-mode" data-mode="point">⊙ Drop CAD Point</button><button class="btn" id="keyinPoint">⌖ Key In Northing / Easting</button><button class="btn mode tt-cad-mode" data-mode="circle">◯ Draw Circle (center + radius)</button><button class="btn mode tt-cad-mode" data-mode="copyObject">⧉ Copy Whole Object</button><button class="btn mode tt-cad-mode" data-mode="moveObject">✥ Move Whole Object — Hold Vertex & Drag</button><button class="btn mode tt-cad-mode" data-mode="mirrorObject">⇋ Mirror Whole Object</button><label><input type="checkbox" id="snapEnabled" checked> Snap dragged vertices to nearest line / vertex</label><label>Snap tolerance (screen pixels)</label><input type="number" id="snapTolerance" value="16" min="2" max="60"><button class="btn mode tt-cad-mode" data-mode="photo">▣ Drop Photo Pin</button><button class="btn mode tt-cad-mode" data-mode="draw">⌁ Draw Polyline (Live Preview)</button><button class="btn mode tt-cad-mode" data-mode="offset">⇆ Offset Segment (CAD / KMZ)</button><label>Offset distance (project units)</label><input id="offsetDistance" type="number" min="0" step="any" value="25"><button class="btn mode tt-cad-mode" data-mode="trim">✂ Trim Line</button><button class="btn mode tt-cad-mode" data-mode="intersectLines">⌁ Intersect Lines — Auto Trim</button><button class="btn" id="finishIntersectLines">Finish Intersect Lines</button><button class="btn" id="finishLine">Finish Polyline</button><button class="btn mode tt-cad-mode" data-mode="inverse">↔ Inverse (Snap to PI / Vertex)</button><button class="btn" id="undo">↶ Undo last edit</button><button class="btn" id="resetCL">Restore original imported CL</button><h2>STATIONING</h2><label><input type="checkbox" id="showStationing" checked> Show Stationing</label><button class="btn mode tt-cad-mode" data-mode="stationPick">⌁ Pick CL for Stationing</button><label>Starting station</label><input id="stationingStart" value="0+00" placeholder="0+00"><div class="note" id="stationingInfo">Pick a centerline, then Set Stationing. Labels appear every 200 ft and at each PI. Station equations are applied.</div><div class="flex"><button class="btn primary" id="setStationing">Set Stationing</button><button class="btn" id="redoStationing">Redo Stationing</button></div><button class="btn" id="addEquation">＋ Add Station Equation</button><button class="btn" id="manageEquations">Manage Station Equations</button><div class="note">Enter BACK and AHEAD stations (e.g. 12+50 and 15+00). No map selection required. The BACK station locates the equation along the edited centerline; AHEAD sets downstream stationing.</div><h2>ANNOTATIONS</h2><button class="btn mode tt-cad-mode" data-mode="annotation">➤ Arrow Annotation / Text</button><button class="btn mode tt-cad-mode" data-mode="dimension">↔ Dimension — Pick 2 Points, Drag to Place</button><h2>LAYER MANAGER</h2>
+<label><input type="checkbox" id="showVertices"> Show Vertices (CL / Permanent / Temporary / ATWS)</label><button class="btn mode tt-cad-mode" data-mode="select">↖ Select / Drag CAD, DXF &amp; KMZ Vertices</button><div class="note">Left-drag to pan. Hold the mouse wheel and drag to box-select. Shift + wheel-drag adds to the selection. Right-click an object for Select Similar.</div><button class="btn mode tt-cad-mode" data-mode="delete">⌫ Delete Point / Line / Pin / Vertex</button><button class="btn mode tt-cad-mode" data-mode="addVertex">⊕ CALC: Insert Vertex on CL</button><button class="btn mode tt-cad-mode" data-mode="editLine">✎ Edit Polyline / Insert Vertex</button><button class="btn mode tt-cad-mode" data-mode="point">⊙ Drop CAD Point</button><button class="btn" id="keyinPoint">⌖ Key In Northing / Easting</button><button class="btn mode tt-cad-mode" data-mode="circle">◯ Draw Circle (center + radius)</button><button class="btn mode tt-cad-mode" data-mode="copyObject">⧉ Copy Whole Object</button><button class="btn mode tt-cad-mode" data-mode="moveObject">✥ Move Whole Object — Hold Vertex & Drag</button><button class="btn mode tt-cad-mode" data-mode="mirrorObject">⇋ Mirror Whole Object</button><label><input type="checkbox" id="snapEnabled" checked> Snap dragged vertices to nearest line / vertex</label><label>Snap tolerance (screen pixels)</label><input type="number" id="snapTolerance" value="16" min="2" max="60"><button class="btn mode tt-cad-mode" data-mode="photo">▣ Drop Photo Pin</button><button class="btn mode tt-cad-mode" data-mode="draw">⌁ Draw Polyline (Live Preview)</button><button class="btn mode tt-cad-mode" data-mode="offset">⇆ Offset Segment (CAD / KMZ)</button><label>Offset distance (project units)</label><input id="offsetDistance" type="number" min="0" step="any" value="25"><button class="btn mode tt-cad-mode" data-mode="trim">✂ Trim Line</button><button class="btn mode tt-cad-mode" data-mode="intersectLines">⌁ Intersect Lines — Auto Trim</button><button class="btn" id="finishIntersectLines">Finish Intersect Lines</button><button class="btn" id="finishLine">Finish Polyline</button><button class="btn mode tt-cad-mode" data-mode="inverse">↔ Inverse (Snap to PI / Vertex)</button><button class="btn" id="undo">↶ Undo last edit</button><button class="btn" id="resetCL">Restore original imported CL</button><h2>STATIONING</h2><label><input type="checkbox" id="showStationing" checked> Show Stationing</label><button class="btn mode tt-cad-mode" data-mode="stationPick">⌁ Pick Line for Stationing</button><label>Starting station</label><input id="stationingStart" value="0+00" placeholder="0+00"><div class="note" id="stationingInfo">Click near the starting end of a CAD, DXF, KML, or KMZ line, then choose Set Stationing. Labels appear every 200 ft and at each PI. Station equations are applied.</div><div class="flex"><button class="btn primary" id="setStationing">Set Stationing</button><button class="btn" id="redoStationing">Redo Stationing</button></div><button class="btn" id="addEquation">＋ Add Station Equation</button><button class="btn" id="manageEquations">Manage Station Equations</button><div class="note">Enter BACK and AHEAD stations (e.g. 12+50 and 15+00). No map selection required. The BACK station locates the equation along the edited centerline; AHEAD sets downstream stationing.</div><h2>ANNOTATIONS</h2><button class="btn mode tt-cad-mode" data-mode="annotation">➤ Arrow Annotation / Text</button><button class="btn mode tt-cad-mode" data-mode="dimension">↔ Dimension — Pick 2 Points, Drag to Place</button><h2>LAYER MANAGER</h2>
 <div id="ttLayerManagerPanel">
  <p class="note">Choose a layer to change its color, line type and line size. KML/KMZ lines start at a thin 1.5 px. Fence, overhead and underground layer names automatically use the alignment legend.</p>
  <label for="ttLayerSearch">Find a layer</label>
@@ -1371,7 +1371,7 @@ function init(){map=L.map('map',{zoomControl:false,preferCanvas:true}).setView([
  mapEl.addEventListener('touchstart',e=>{if(state.mode==='dimension'&&state.dimensionStart.length===2){dimensionTouchMoved=false;map.dragging.disable()}},{passive:true});
  mapEl.addEventListener('touchmove',e=>{if(state.mode==='dimension'&&state.dimensionStart.length===2&&e.touches.length===1){dimensionTouchMoved=true;const t=e.touches[0],r=mapEl.getBoundingClientRect();dimensionMove(map.containerPointToLatLng([t.clientX-r.left,t.clientY-r.top]));e.preventDefault()}},{passive:false});
  mapEl.addEventListener('touchend',e=>{if(state.mode==='dimension'&&state.dimensionStart.length===2&&dimensionTouchMoved){e.preventDefault();dimensionFinish();dimensionIgnoreClickUntil=Date.now()+450;dimensionTouchMoved=false;map.dragging.enable()}},{passive:false});
-map.on('moveend',()=>{if($('showVertices').checked&&state.reference.some(g=>g._dxf))showKMZPIs();});map.on('zoomend',render);$('newProject').onclick=()=>{const name=prompt('New project name');if(!name?.trim())return;const n=name.trim();if(projectNames().includes(n))return alert('Project name already exists');if(!saveCurrent())return;Object.assign(state,{projectName:n,crs:'',cl:[],original:[],points:[],photos:[],lines:[],reference:[],gisLibrary:[],annotations:[],stationEquations:[],stationingOverlay:null,stationingVisible:true,dimensions:[],ownershipTracts:{},ownershipRows:[],ownershipRoute:null,tractFolders:{},tractDocuments:{},googleTractFolders:{},tractNotes:{},deletedTractNotes:{},buildSheets:{},ownershipSettings:{},cadStyle:structuredClone(TT_INTEGRITY_CAD_STYLE),cadCurrentLayer:'0',layerStyles:{},annotationStart:null,dimensionStart:[],counter:1,history:[],drawing:[],inverse:[],selectedLine:null,trimTarget:null});stationingSelection=null;$('stationingStart').value='0+00';$('showStationing').checked=true;$('proj').value='';$('epsg').value='';render();saveCurrent()};$('openLocalProject').onclick=()=>{const n=$('projectSelect').value;if(!n){$('fileProject').click();return;}saveCurrent();loadNamed(n)};$('saveLocalProject').onclick=()=>download(state.projectName.replace(/[^a-z0-9_-]/gi,'_')+'_TerraTrace.json',new Blob([JSON.stringify(projectSnapshot(),null,2)],{type:'application/json'}));$('renameProject').onclick=async()=>{const old=state.projectName,n=prompt('Rename project',old)?.trim();if(!n||n===old)return;if(projectNames().includes(n))return alert('Name already exists');try{const data=await dbGet(old)||projectSnapshot();data.projectName=n;await dbSet(n,data);await dbDelete(old);state.projectName=n;await refreshProjects();status('Renamed '+old+' to '+n);}catch(e){alert(e.message)}};$('deleteProject').onclick=async()=>{const n=$('projectSelect').value;if(!n||!confirm('Delete local project '+n+'? Export a ZIP backup first.'))return;try{await dbDelete(n);await refreshProjects();const names=projectNames();if(names.length)await loadNamed(names[0]);else{Object.assign(state,{projectName:'Untitled Project',crs:'',cl:[],original:[],points:[],photos:[],lines:[],reference:[],gisLibrary:[],annotations:[],stationEquations:[],stationingOverlay:null,stationingVisible:true,dimensions:[],ownershipTracts:{},ownershipRows:[],ownershipRoute:null,tractFolders:{},tractDocuments:{},googleTractFolders:{},tractNotes:{},deletedTractNotes:{},buildSheets:{},ownershipSettings:{},cadStyle:structuredClone(TT_INTEGRITY_CAD_STYLE),cadCurrentLayer:'0',layerStyles:{},annotationStart:null,dimensionStart:[],counter:1,history:[]});render();saveCurrent()}}catch(e){alert(e.message)}};$('menuBtn').onclick=()=>toggle();$('closeMenu').onclick=()=>toggle(false);$('epsg').onchange=()=>{const def=EPSG_DEFS[$('epsg').value];if(def){$('proj').value=def;try{proj4(def,WGS,[0,0]);state.crs=def;render();persist();status('EPSG:'+ $('epsg').value+' selected')}catch(e){alert(e.message)}}};$('saveCrs').onclick=()=>{try{const v=$('proj').value.trim();if(!v)throw Error('Enter a PROJ4 definition.');proj4(v,WGS,[0,0]);state.crs=v;render();persist();status('CRS applied')}catch(e){alert(e.message)}};$('gps').onclick=()=>stopGPS();$('gpsCenter').onclick=locateGPS;setupGISUI();$('loadCL').onclick=()=>$('fileCL').click();$('loadProject').onclick=()=>$('fileProject').click();$('fileCL').onchange=e=>importCL(e.target.files[0]);$('fileGIS').onchange=e=>importGIS(e.target.files[0]);$('fileProject').onchange=async e=>{try{await openProject(e.target.files[0])}finally{e.target.value=''}};$('saveProject').onclick=()=>download((state.projectName.replace(/[^a-z0-9_-]/gi,'_')+'_TerraTrace_Field_Software.json'),new Blob([JSON.stringify(projectSnapshot(),null,2)],{type:'application/json'}));$('fetchGeo').onclick=async()=>{try{const r=await fetch($('geoUrl').value);if(!r.ok)throw Error('HTTP '+r.status);addGeoJSON(await r.json());status('GeoJSON loaded')}catch(e){alert('Could not load URL: '+e.message+' (check CORS and permissions)')}};document.querySelectorAll('.mode').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));$('finishLine').onclick=finishLine;$('finishIntersectLines').onclick=ttFinishIntersect;updateUndoButton();$('undo').onclick=()=>{if(!state.history.length){status('No earlier edits to undo');return;}const previous=JSON.parse(state.history.pop());for(const key of Object.keys(previous))state[key]=previous[key];kmzSelectedCL=null;state.selectedLine=null;state.trimTarget=null;state.drawing=[];render();persist();updateUndoButton();status('Edit undone — '+state.history.length+' earlier edit(s) available');};$('resetCL').onclick=()=>{if(!confirm('Restore original CL geometry?'))return;remember();state.cl=structuredClone(state.original);state.stationEquations=[];render();persist()};$('showOriginal').onchange=render;$('showCad').onchange=render;$('showVertices').onchange=()=>render();$('showRef').onchange=render;$('showAnnotations').onchange=render;$('keyinPoint').onclick=keyInSurveyPoint;$('photoReport').onclick=()=>beginPhotoReportPick('html');$('kmz').onclick=openKmzExportDialog;$('dxf').onclick=openDxfExportDialog;$('ttDxfCrsHelper').onclick=ttDownloadCivilCRSHelper;$('exportSelectedKmzCL').onclick=exportSelectedKMZCL;$('exportCADPointsCSV').onclick=beginCADPointsCSVExport;$('kmzBendSummary').onclick=showKMZBendSummary;$('showStationing').onchange=()=>{state.stationingVisible=$('showStationing').checked;render();persist()};$('setStationing').onclick=()=>setMapStationing(false);$('redoStationing').onclick=()=>setMapStationing(true);$('addEquation').onclick=()=>editStationEquation();$('manageEquations').onclick=manageStationEquations;$('modalCancel').onclick=()=>{closeModal();$('modalOK').style.display='';};setMode('select')};function toggle(v){$('drawer').classList.toggle('open',v===undefined?!$('drawer').classList.contains('open'):v)}function setMode(m){ttMapSelection.reset();ttClearIntersectSelection();cadOperation=null;if(ttRubberBand){map.removeLayer(ttRubberBand);ttRubberBand=null}state.mode=m;ttCadSymbols.modeChanged(m);if(m!=='alignmentPick')window.dispatchEvent(new Event('tt-alignment-mode-exit'));if(gisPreview)gisPreview.clearLayers();gisArea=[];gisRoute=null;state.inverse=[];state.selectedLine=null;ttOffsetSelection=null;ttDrawCursor=null;state.trimTarget=null;state.annotationStart=null;state.dimensionStart=[];dimensionPreview=null;if(map)map.dragging.enable();document.querySelectorAll('.mode').forEach(b=>b.classList.toggle('active',b.dataset.mode===m));$('modeText').textContent=m.toUpperCase();status(m==='exportSurveyVertices'?'Tap the line to export ALL its vertices to CSV':m==='photoReportPick'?'Tap the imported KMZ/KML line near the START end to generate photo report with stations':m==='exportKmzCL'?'Tap a line imported from KMZ/KML to display its PI vertices and export coordinates':m==='delete'?'Tap a CAD point, photo pin, line or vertex to delete':m==='addVertex'?'Tap an imported KMZ/KML line or the edited centerline to insert a vertex':m==='editLine'?'Tap a CAD line or centerline segment to insert a vertex; switch to Select to drag it':m==='stationEquation'?'Tap a centerline vertex to enter BACK and AHEAD stations':m==='dimension'?'Tap first point, second point, then tap where to place the dimension line':m==='annotation'?'Tap the arrow tip (target), then tap where its text should appear':m==='photo'?'Tap map to place a photo pin':m==='gisPickLine'?'Tap any part of a KMZ or CAD line; its FULL length will be buffered':m==='gisPickArea'?'Tap ONE map position to search a circle at your entered buffer radius':m==='inverse'?'Tap first position on any line or map, then tap second position to calculate distance and bearing':m==='intersectLines'?'INTERSECT: tap a segment on the first CAD/KMZ line, then tap the second. Endpoints meet at the corner. Finish to exit':m==='offset'?'Tap a CAD/KMZ segment between two vertices, then tap the offset side':m==='trim'?'TRIM: Tap the cutting line first, then tap the section of another line to remove':m==='draw'?'Pick starting point, move pointer to preview next segment, tap to place; Finish Polyline':m.toUpperCase());render()}
+map.on('moveend',()=>{if($('showVertices').checked)showKMZPIs();});map.on('zoomend',render);$('newProject').onclick=()=>{const name=prompt('New project name');if(!name?.trim())return;const n=name.trim();if(projectNames().includes(n))return alert('Project name already exists');if(!saveCurrent())return;Object.assign(state,{projectName:n,crs:'',cl:[],original:[],points:[],photos:[],lines:[],reference:[],gisLibrary:[],annotations:[],stationEquations:[],stationingOverlay:null,stationingVisible:true,dimensions:[],ownershipTracts:{},ownershipRows:[],ownershipRoute:null,tractFolders:{},tractDocuments:{},googleTractFolders:{},tractNotes:{},deletedTractNotes:{},buildSheets:{},ownershipSettings:{},cadStyle:structuredClone(TT_INTEGRITY_CAD_STYLE),cadCurrentLayer:'0',layerStyles:{},annotationStart:null,dimensionStart:[],counter:1,history:[],drawing:[],inverse:[],selectedLine:null,trimTarget:null});stationingSelection=null;$('stationingStart').value='0+00';$('showStationing').checked=true;$('proj').value='';$('epsg').value='';render();saveCurrent()};$('openLocalProject').onclick=()=>{const n=$('projectSelect').value;if(!n){$('fileProject').click();return;}saveCurrent();loadNamed(n)};$('saveLocalProject').onclick=()=>download(state.projectName.replace(/[^a-z0-9_-]/gi,'_')+'_TerraTrace.json',new Blob([JSON.stringify(projectSnapshot(),null,2)],{type:'application/json'}));$('renameProject').onclick=async()=>{const old=state.projectName,n=prompt('Rename project',old)?.trim();if(!n||n===old)return;if(projectNames().includes(n))return alert('Name already exists');try{const data=await dbGet(old)||projectSnapshot();data.projectName=n;await dbSet(n,data);await dbDelete(old);state.projectName=n;await refreshProjects();status('Renamed '+old+' to '+n);}catch(e){alert(e.message)}};$('deleteProject').onclick=async()=>{const n=$('projectSelect').value;if(!n||!confirm('Delete local project '+n+'? Export a ZIP backup first.'))return;try{await dbDelete(n);await refreshProjects();const names=projectNames();if(names.length)await loadNamed(names[0]);else{Object.assign(state,{projectName:'Untitled Project',crs:'',cl:[],original:[],points:[],photos:[],lines:[],reference:[],gisLibrary:[],annotations:[],stationEquations:[],stationingOverlay:null,stationingVisible:true,dimensions:[],ownershipTracts:{},ownershipRows:[],ownershipRoute:null,tractFolders:{},tractDocuments:{},googleTractFolders:{},tractNotes:{},deletedTractNotes:{},buildSheets:{},ownershipSettings:{},cadStyle:structuredClone(TT_INTEGRITY_CAD_STYLE),cadCurrentLayer:'0',layerStyles:{},annotationStart:null,dimensionStart:[],counter:1,history:[]});render();saveCurrent()}}catch(e){alert(e.message)}};$('menuBtn').onclick=()=>toggle();$('closeMenu').onclick=()=>toggle(false);$('epsg').onchange=()=>{const def=EPSG_DEFS[$('epsg').value];if(def){$('proj').value=def;try{proj4(def,WGS,[0,0]);state.crs=def;render();persist();status('EPSG:'+ $('epsg').value+' selected')}catch(e){alert(e.message)}}};$('saveCrs').onclick=()=>{try{const v=$('proj').value.trim();if(!v)throw Error('Enter a PROJ4 definition.');proj4(v,WGS,[0,0]);state.crs=v;render();persist();status('CRS applied')}catch(e){alert(e.message)}};$('gps').onclick=()=>stopGPS();$('gpsCenter').onclick=locateGPS;setupGISUI();$('loadCL').onclick=()=>$('fileCL').click();$('loadProject').onclick=()=>$('fileProject').click();$('fileCL').onchange=e=>importCL(e.target.files[0]);$('fileGIS').onchange=e=>importGIS(e.target.files[0]);$('fileProject').onchange=async e=>{try{await openProject(e.target.files[0])}finally{e.target.value=''}};$('saveProject').onclick=()=>download((state.projectName.replace(/[^a-z0-9_-]/gi,'_')+'_TerraTrace_Field_Software.json'),new Blob([JSON.stringify(projectSnapshot(),null,2)],{type:'application/json'}));$('fetchGeo').onclick=async()=>{try{const r=await fetch($('geoUrl').value);if(!r.ok)throw Error('HTTP '+r.status);addGeoJSON(await r.json());status('GeoJSON loaded')}catch(e){alert('Could not load URL: '+e.message+' (check CORS and permissions)')}};document.querySelectorAll('.mode').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));$('finishLine').onclick=finishLine;$('finishIntersectLines').onclick=ttFinishIntersect;updateUndoButton();$('undo').onclick=()=>{if(!state.history.length){status('No earlier edits to undo');return;}const previous=JSON.parse(state.history.pop());for(const key of Object.keys(previous))state[key]=previous[key];kmzSelectedCL=null;state.selectedLine=null;state.trimTarget=null;state.drawing=[];render();persist();updateUndoButton();status('Edit undone — '+state.history.length+' earlier edit(s) available');};$('resetCL').onclick=()=>{if(!confirm('Restore original CL geometry?'))return;remember();state.cl=structuredClone(state.original);state.stationEquations=[];render();persist()};$('showOriginal').onchange=render;$('showCad').onchange=render;$('showVertices').onchange=()=>render();$('showRef').onchange=render;$('showAnnotations').onchange=render;$('keyinPoint').onclick=keyInSurveyPoint;$('photoReport').onclick=()=>beginPhotoReportPick('html');$('kmz').onclick=openKmzExportDialog;$('dxf').onclick=openDxfExportDialog;$('ttDxfCrsHelper').onclick=ttDownloadCivilCRSHelper;$('exportSelectedKmzCL').onclick=exportSelectedKMZCL;$('exportCADPointsCSV').onclick=beginCADPointsCSVExport;$('kmzBendSummary').onclick=showKMZBendSummary;$('showStationing').onchange=()=>{state.stationingVisible=$('showStationing').checked;render();persist()};$('setStationing').onclick=()=>setMapStationing(false);$('redoStationing').onclick=()=>setMapStationing(true);$('addEquation').onclick=()=>editStationEquation();$('manageEquations').onclick=manageStationEquations;$('modalCancel').onclick=()=>{closeModal();$('modalOK').style.display='';};setMode('select')};function toggle(v){$('drawer').classList.toggle('open',v===undefined?!$('drawer').classList.contains('open'):v)}function setMode(m){ttMapSelection.reset();ttClearIntersectSelection();cadOperation=null;if(ttRubberBand){map.removeLayer(ttRubberBand);ttRubberBand=null}state.mode=m;ttCadSymbols.modeChanged(m);if(m!=='alignmentPick')window.dispatchEvent(new Event('tt-alignment-mode-exit'));if(gisPreview)gisPreview.clearLayers();gisArea=[];gisRoute=null;state.inverse=[];state.selectedLine=null;ttOffsetSelection=null;ttDrawCursor=null;state.trimTarget=null;state.annotationStart=null;state.dimensionStart=[];dimensionPreview=null;if(map)map.dragging.enable();document.querySelectorAll('.mode').forEach(b=>b.classList.toggle('active',b.dataset.mode===m));$('modeText').textContent=m.toUpperCase();status(m==='exportSurveyVertices'?'Tap the line to export ALL its vertices to CSV':m==='photoReportPick'?'Tap the imported KMZ/KML line near the START end to generate photo report with stations':m==='exportKmzCL'?'Tap a line imported from KMZ/KML to display its PI vertices and export coordinates':m==='delete'?'Tap a CAD point, photo pin, line or vertex to delete':m==='addVertex'?'Tap an imported KMZ/KML line or the edited centerline to insert a vertex':m==='editLine'?'Tap a CAD line or centerline segment to insert a vertex; switch to Select to drag it':m==='stationEquation'?'Tap a centerline vertex to enter BACK and AHEAD stations':m==='dimension'?'Tap first point, second point, then tap where to place the dimension line':m==='annotation'?'Tap the arrow tip (target), then tap where its text should appear':m==='photo'?'Tap map to place a photo pin':m==='gisPickLine'?'Tap any part of a KMZ or CAD line; its FULL length will be buffered':m==='gisPickArea'?'Tap ONE map position to search a circle at your entered buffer radius':m==='inverse'?'Tap first position on any line or map, then tap second position to calculate distance and bearing':m==='intersectLines'?'INTERSECT: tap a segment on the first CAD/KMZ line, then tap the second. Endpoints meet at the corner. Finish to exit':m==='offset'?'Tap a CAD/KMZ segment between two vertices, then tap the offset side':m==='trim'?'TRIM: Tap the cutting line first, then tap the section of another line to remove':m==='draw'?'Pick starting point, move pointer to preview next segment, tap to place; Finish Polyline':m.toUpperCase());render()}
 function deleteItem(kind,i,j){if(!confirm('Delete '+kind+'?'))return;remember();if(kind==='CL vertex'){if(state.cl.length<=2)return alert('A centerline needs at least two vertices');state.cl.splice(i,1);state.stationEquations=(state.stationEquations||[]).filter(x=>x.vertex!==i).map(x=>({...x,vertex:x.vertex>i?x.vertex-1:x.vertex}))}else if(kind==='line vertex'){if(state.lines[i].length<=2)return alert('A polyline needs at least two vertices. Delete the line instead.');state.lines[i].splice(j,1)}else if(kind==='CAD line')state.lines.splice(i,1);else if(kind==='CAD point')state.points.splice(i,1);else if(kind==='photo pin')state.photos.splice(i,1);else if(kind==='annotation')state.annotations.splice(i,1);else if(kind==='dimension')state.dimensions.splice(i,1);render();persist()}
 
 // A shared object editor for native geometry and loaded GIS/KML features.
@@ -1380,7 +1380,7 @@ function deleteItem(kind,i,j){if(!confirm('Delete '+kind+'?'))return;remember();
 const ttMapSelection=(()=>{
  const checkedGroups=new WeakSet();
  let el,canvas,bar,box,frame=0,index=null,hover=null,gesture=null,lastMouse=null;
- let selected=new Set(),projectRef=null,similarSet=false,moving=null;
+ let selected=new Set(),projectRef=null,similarSet=false,boxSet=false,moving=null;
  const string=v=>String(v??'').trim().toUpperCase();
  const projectPoint=ll=>map.latLngToContainerPoint(ll);
  const screen=e=>map.mouseEventToContainerPoint(e);
@@ -1453,9 +1453,10 @@ const ttMapSelection=(()=>{
  }
  function nearest(q,picking,tolerance,accept=null){
   let best=null,score=tolerance;
-  const allowPolygon=picking&&ttAlignment.canPickBoundary();
+  const station=state.mode==='stationPick',allowPolygon=picking&&!station&&ttAlignment.canPickBoundary();
   for(const row of catalog().values()){
    if(accept?!accept(row):(!picking&&!row.editable))continue;
+   if(picking&&station&&row.kind==='external')continue;
    for(const part of row.parts){
     const {points,bounds,radius,layer}=part,point=points.length===1;
     if(picking&&(point||!part.stroke||part.closed&&!allowPolygon||!['feature','external','lines','cl','original'].includes(row.kind)))continue;
@@ -1477,7 +1478,7 @@ const ttMapSelection=(()=>{
    canvas.width=Math.round(size.x*ratio);canvas.height=Math.round(size.y*ratio);canvas.style.width=size.x+'px';canvas.style.height=size.y+'px';
   }
   const c=canvas.getContext('2d');c.setTransform(ratio,0,0,ratio,0,0);c.clearRect(0,0,size.x,size.y);
-  if(state.mode==='alignmentPick'&&lastMouse&&!gesture)hover=nearest(lastMouse,true,17);
+  if(['stationPick','alignmentPick'].includes(state.mode)&&lastMouse&&!gesture)hover=nearest(lastMouse,true,17);
   else hover=null;
   canvas.dataset.hover=hover?'line':'';
   el.classList.toggle('tt-line-hover',!!hover);
@@ -1499,17 +1500,24 @@ const ttMapSelection=(()=>{
     for(const part of row.parts)ink(part,'#08dcff',4);c.restore();}
   }
   if(hover){ink(hover.part,'#123041',10);ink(hover.part,'#ffdb41',5);}
-  bar.hidden=!selected.size;bar.firstChild.textContent=selected.size.toLocaleString()+' selected';bar.dataset.count=selected.size;ttObjectAppearance.selectionChanged(similarSet?selected.size:0);
+  bar.hidden=!selected.size;bar.firstChild.textContent=selected.size.toLocaleString()+' selected';bar.dataset.count=selected.size;ttObjectAppearance.selectionChanged(selected.size);
  }
  function redraw(){if(el&&!frame)frame=requestAnimationFrame(paint);}
  function invalidate(){index=null;if(selected.size||hover||lastMouse||moving)redraw();}
- function clear(){similarSet=false;selected.clear();lastMouse=null;hover=null;redraw();}
+ function clear(){boxSet=false;similarSet=false;selected.clear();lastMouse=null;hover=null;redraw();}
  function similar(row){
+  boxSet=false;
   selected=new Set([...catalog().values()].filter(r=>r.editable&&r.similar===row.similar).map(r=>r.record));
   similarSet=selected.size>0;redraw();return selected.size;
  }
  function pick(hit,q){
   const {row,part}=hit,latlng=map.containerPointToLatLng(q),f=part.layer.feature;
+  if(state.mode==='stationPick'){
+   if(row.kind==='feature')chooseImportedStationSource(f,latlng);
+   else if(row.kind==='lines')selectStationingSource({type:'cad',index:state.lines.indexOf(row.record),name:row.record.name||'CAD line'},latlng);
+   else selectStationingSource({type:row.kind,name:row.kind==='original'?'Original centerline':'Edited centerline'},latlng);
+   return;
+  }
   if(row.kind==='external'||part.closed){ttAlignment.external(f,{latlng,target:part.layer});return;}
   if(row.kind==='feature'){chooseImportedStationSource(f,latlng);return;}
   if(row.kind==='original'){ttAlignment.accept({type:'original',name:'Original centerline'},latlng,state.original.map(p=>p.e!=null?p:toXY({lat:p.lat,lng:p.lon})));return;}
@@ -1552,7 +1560,7 @@ const ttMapSelection=(()=>{
   return true;
  }
  function boxSelect(bounds,add){
-  similarSet=false;if(!add)selected.clear();
+  boxSet=true;similarSet=false;if(!add)selected.clear();
   for(const row of catalog().values()){
    if(!row.editable)continue;
    const touched=row.parts.some(p=>{
@@ -1669,7 +1677,7 @@ const ttMapSelection=(()=>{
     Object.assign(box.style,{left:r.min.x+'px',top:r.min.y+'px',width:r.getSize().x+'px',height:r.getSize().y+'px'});
     e.preventDefault();e.stopImmediatePropagation();return;
    }
-   if(state.mode==='alignmentPick'&&!e.buttons&&!ui(e)){lastMouse=q;redraw();}
+   if(['stationPick','alignmentPick'].includes(state.mode)&&!e.buttons&&!ui(e)){lastMouse=q;redraw();}
   },true);
   el.addEventListener('pointerleave',()=>{lastMouse=null;redraw();});
   window.addEventListener('pointerup',e=>{
@@ -1691,18 +1699,22 @@ const ttMapSelection=(()=>{
      return row.kind==='feature'&&(transform||/LineString$/.test(row.record.geometry?.type));
     });
     const f=hit?.part.layer.feature;
-    if(f?.properties?._dxfSource){
+    if(hit?.row.kind==='feature'&&f){
      e.preventDefault();e.stopImmediatePropagation();routeImportedFeatureClick(f,{latlng:ll,target:hit.part.layer});return;
     }
    }
-   if(mode!=='alignmentPick')return;
+   if(mode!=='alignmentPick'&&mode!=='stationPick')return;
    const q=screen(e),hit=nearest(q,true,e.pointerType==='touch'?25:17);
    if(hit){e.preventDefault();e.stopImmediatePropagation();pick(hit,q);lastMouse=null;redraw();}
   },true);
   el.addEventListener('contextmenu',e=>{
    if(moving){e.preventDefault();e.stopImmediatePropagation();endMove();status('Move cancelled');return;}
    if(ui(e)||!['select','delete'].includes(state.mode))return;
-   const q=screen(e),hit=nearest(q,false,14);if(!hit)return;
+   const q=screen(e),hit=nearest(q,false,14);
+   if(selected.size>1&&(boxSet||selected.has(hit?.row.record))){
+    e.preventDefault();e.stopImmediatePropagation();finish();ttObjectAppearance.editSelection(selected.size);return;
+   }
+   if(!hit)return;boxSet=false;
    e.preventDefault();e.stopImmediatePropagation();finish();similarSet=false;selected=new Set([hit.row.record]);redraw();
    let target=hit.part.target;
    if(hit.row.kind==='points')target={type:'point',index:state.points.indexOf(hit.row.record)};
@@ -1784,7 +1796,7 @@ const ttObjectAppearance = (() => {
  function edit(target,anchor){
   if(!ready||!object(target))return false;
   const overlay=$('ttObjectAppearanceDialog'),card=overlay.querySelector('.tt-object-card');
-  matching=false;overlay.classList.remove('tt-matches');card.setAttribute('aria-modal','true');
+  matching=false;overlay.classList.remove('tt-matches','tt-bulk');card.setAttribute('aria-modal','true');
   if(overlay.hidden)focusBefore=document.activeElement;
   current={...target};expected=object(current);moveAnchor=anchor;
   $('ttMoveInEditor').hidden=!ttMapSelection.moveRow(expected);
@@ -1983,13 +1995,23 @@ const ttObjectAppearance = (() => {
   window.ttObjectAppearance={edit,handle,editPoint:index=>edit({type:'point',index}),contextPoint:(index,e)=>handle({type:'point',index},e),pointColor,close};
   refresh();
  }
+ function editSelection(count){
+  const overlay=$('ttObjectAppearanceDialog');
+  if(overlay.hidden)focusBefore=document.activeElement;
+  current=null;expected=null;matching=true;
+  overlay.classList.add('tt-bulk','tt-matches','tt-selection-only');
+  overlay.querySelector('.tt-object-card').setAttribute('aria-modal','false');
+  setError('');map.closePopup();overlay.hidden=false;selectionChanged(count);
+  $('ttObjectAppearanceDelete').focus({preventScroll:true});
+ }
  function selectionChanged(count){
   if(!matching)return;
   if(!count){close();return;}
+  if($('ttObjectAppearanceDialog').classList.contains('tt-bulk'))$('ttObjectAppearanceTitle').textContent=count.toLocaleString()+' objects selected';
   const button=$('ttObjectAppearanceDelete');button.hidden=false;
   button.textContent='Delete '+count.toLocaleString()+' selected';
  }
- return {init,refresh,edit,handle,pickAt,deleteAt,pointColor,close,selectionChanged};
+ return {init,refresh,edit,editSelection,handle,pickAt,deleteAt,pointColor,close,selectionChanged};
 })();
 
 
@@ -2399,7 +2421,7 @@ const ttDxfImport=(()=>{
     return p[2]?[ll[0],ll[1],p[2]]:ll;
    };
    const meters=Number(proj4.Proj(src.crs).to_meter)||(/\+units=us-ft/.test(src.crs)?1200/3937:/\+units=ft/.test(src.crs)?.3048:1);
-   const dxf={crs:src.name,metersPerUnit:meters,layers:result.layers,types:result.types,counts:result.counts,unsupported:result.unsupported,hidden:result.layers.filter(l=>!l.on).map(l=>l.name)};
+   const dxf={crs:src.name,projection:src.crs,metersPerUnit:meters,layers:result.layers,types:result.types,counts:result.counts,unsupported:result.unsupported,hidden:result.layers.filter(l=>!l.on).map(l=>l.name)};
    const g={type:'FeatureCollection',_sourceName:file.name,_visible:true,_dxf:dxf,features:result.features};
    say('Placing drawing on the map…');
    for(let i=0;i<g.features.length;i++){const f=g.features[i],geom=f.geometry,visible=!hidden(g,f),convert=p=>{const q=projectPoint(p);if(visible){for(let j=0;j<2;j++){limits[0][j]=Math.min(limits[0][j],q[j]);limits[1][j]=Math.max(limits[1][j],q[j]);}}return q};
@@ -3795,7 +3817,7 @@ function openTractNoteEditor(key,onSaved){
   if(target){cancel();clearHover();suppressTapUntil=Date.now()+900;map.closePopup();ttObjectAppearance.handle(target,{originalEvent:e,latlng:map.containerPointToLatLng(screen)});}
  });
 }
-function render(){window.ttUpdateTractProgress?.();if(typeof ownershipApplyColors==='function')ownershipApplyColors();ttLayerManager.prepare();refreshImportedLayersUI();for(const collection of state.reference){const fs=collection.type==='FeatureCollection'?collection.features:collection.type==='Feature'?[collection]:[];for(const f of fs){if(/Polygon/.test(f.geometry?.type||'')&&f.properties?._fillColor==='#d2a9ff'&&f.properties?._color==='#d2a9ff'){f.properties._fillColor='#28c72e';f.properties._color='#111111';f.properties._fillOpacity=0.5;}}}if(kmzPILayer)kmzPILayer.clearLayers();for(const g of [originalLayer,clLayer,vertexLayer,pointLayer,photoLayer,lineLayer,refLayer,drawLayer,annotationLayer])g.clearLayers();if($('showOriginal').checked&&state.original.length>1)L.polyline(state.original.map(coords),ttLayerManager.mapCAD('original',{color:'#f3a65b',weight:3,dashArray:'9 7'})).addTo(originalLayer).on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='alignmentPick'){L.DomEvent.stopPropagation(e);ttAlignment.accept({type:'original',name:'Original centerline'},e.latlng,state.original.map(p=>p.e!=null?p:toXY({lat:p.lat,lng:p.lon})));}});if($('showCad').checked){if(state.cl.length>1){const clObj=L.polyline(state.cl.map(coords),ttLayerManager.mapCAD('cl',{color:'#1be7ff',weight:4})).addTo(clLayer);clObj._ttAlignmentCADKey='cl';clObj.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='exportSurveyVertices'){L.DomEvent.stopPropagation(e);exportProjectLineVertices(state.cl,'Edited Centerline');return}if(isCADTransformMode(state.mode)){L.DomEvent.stopPropagation(e);handleCADObjectSelection({type:'cl'},e.latlng);return}if(state.mode==='stationPick'||state.mode==='alignmentPick'){L.DomEvent.stopPropagation(e);selectStationingSource({type:'cl',name:'Edited centerline'},e.latlng);return}if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='intersectLines'){L.DomEvent.stopPropagation(e);ttPickIntersect(state.cl,'cad',e.latlng,'Edited Centerline');return}if(state.mode==='offset'){L.DomEvent.stopPropagation(e);if(ttOffsetSelection)ttFinishOffset(e.latlng);else ttSelectOffset(state.cl.map(coords),e.latlng,'Centerline');return}if(state.mode==='gisPickLine'){L.DomEvent.stopPropagation(e);chooseGISRoute(state.cl.map(coords));return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='editLine'){L.DomEvent.stopPropagation(e);insertOnLine(state.cl,e.latlng,'centerline')}else if(state.mode==='trim'){L.DomEvent.stopPropagation(e);trimLineClick('cl',e.latlng)}})}if(state.mode!=='trim'&&$('showVertices').checked)state.cl.forEach((p,i)=>{const m=L.marker(coords(p),{icon:icon('vertex'),draggable:state.mode==='select'}).addTo(vertexLayer);m.bindTooltip(`CL ${i+1}`,{direction:'top'});if((state.stationEquations||[]).some(eq=>eq.vertex===i))m.bindTooltip(`CL ${i+1} · STATION EQUATION`,{direction:'top'});m.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='stationPick'||state.mode==='alignmentPick'){L.DomEvent.stopPropagation(e);selectStationingSource({type:'cl',name:'Edited centerline'},e.latlng);return}if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='stationEquation'){L.DomEvent.stopPropagation(e);editStationEquation(i)}else if(state.mode==='delete'){L.DomEvent.stopPropagation(e);deleteItem('CL vertex',i)}});m.on('dragstart',remember);m.on('dragend',e=>{try{state.cl[i]={...state.cl[i],...toXY(snapCADLatLng(e.target.getLatLng(),{type:'cl',index:i}))};render();persist()}catch(err){alert(err.message);render()}})});state.lines.forEach((line,i)=>{if(line.length>1){const obj=L.polyline(line.map(coords),ttLayerManager.mapCAD('cad:'+i,{color:state.trimTarget==='cad:'+i?'#ffcf66':state.selectedLine===i?'#ffcf66':'#77f39b',weight:state.trimTarget==='cad:'+i||state.selectedLine===i?6:4},state.trimTarget==='cad:'+i||state.selectedLine===i)).addTo(lineLayer);obj._ttAlignmentCADKey='cad:'+i;obj.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='exportSurveyVertices'){L.DomEvent.stopPropagation(e);exportProjectLineVertices(line,'CAD Line '+(i+1));return}if(isCADTransformMode(state.mode)){L.DomEvent.stopPropagation(e);handleCADObjectSelection({type:'line',index:i},e.latlng);return}if(state.mode==='stationPick'||state.mode==='alignmentPick'){L.DomEvent.stopPropagation(e);selectStationingSource({type:'cad',index:i,name:'CAD line '+(i+1)},e.latlng);return}if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='gisPickLine'){L.DomEvent.stopPropagation(e);chooseGISRoute(line.map(coords));return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='delete'){L.DomEvent.stopPropagation(e);ttObjectAppearance.deleteAt(e,{type:'line',index:i})}else if(state.mode==='editLine'){L.DomEvent.stopPropagation(e);insertOnLine(state.lines[i],e.latlng,`CAD line ${i+1}`)}else if(state.mode==='trim'){L.DomEvent.stopPropagation(e);trimLineClick('cad:'+i,e.latlng)}else if(state.mode==='intersectLines'){L.DomEvent.stopPropagation(e);ttPickIntersect(state.lines[i],'cad',e.latlng,'CAD Line '+(i+1))}else if(state.mode==='offset'){L.DomEvent.stopPropagation(e);cadLineClick(i,e.latlng)}})}if(state.mode!=='trim'&&$('showVertices').checked)line.forEach((p,j)=>{const vm=L.marker(coords(p),{icon:icon('vertex'),draggable:state.mode==='select'}).addTo(vertexLayer);vm.bindTooltip(`Line ${i+1} · ${j+1}`);vm.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='stationPick'||state.mode==='alignmentPick'){L.DomEvent.stopPropagation(e);selectStationingSource({type:'cad',index:i,name:'CAD line '+(i+1)},e.latlng);return}if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='delete'){L.DomEvent.stopPropagation(e);deleteItem('line vertex',i,j)}});vm.on('dragstart',remember);vm.on('dragend',e=>{try{state.lines[i][j]={...state.lines[i][j],...toXY(snapCADLatLng(e.target.getLatLng(),{type:'line',line:i,index:j}))};render();persist()}catch(err){alert(err.message);render()}})})});state.points.forEach((p,i)=>{if(ttCadSymbols.renderPoint(p,i))return;if(ttPointImport.renderPoint(p,i))return;const m=L.marker(coords(p),{icon:icon('cadpin'),draggable:state.mode==='select'}).addTo(pointLayer);m._ttPointRecord=p;m.bindPopup(`<b>${esc(p.name)}</b><p><button onclick="window.vectorEditPoint(${i})">Rename CAD point</button></p>`);m.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='delete'){L.DomEvent.stopPropagation(e);deleteItem('CAD point',i)}});m.on('dragstart',remember);m.on('dragend',e=>{try{Object.assign(p,toXY(e.target.getLatLng()));render();persist()}catch(err){alert(err.message);render()}})});state.photos.forEach((p,i)=>{const m=L.marker(coords(p),{icon:photoPriorityIcon(p.priority),draggable:state.mode==='select'}).addTo(photoLayer);m._ttBulkRecord=p;m._ttBulkKind='photos';m.bindPopup(`<b>${esc(p.name)}</b><p><b>Priority: ${esc(priorityLabel(p.priority))}</b></p><p>${esc(p.note||'')}</p>${p.image?`<img src="${p.image}" style="max-width:200px;max-height:160px">`:''}<p><button onclick="window.vectorEditPhoto(${i})">Edit photo pin</button></p>`);m.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='delete'){L.DomEvent.stopPropagation(e);deleteItem('photo pin',i)}});m.on('dragstart',remember);m.on('dragend',e=>{try{Object.assign(p,toXY(e.target.getLatLng()));render();persist()}catch(err){alert(err.message);render()}})})}if($('showRef').checked)state.reference.forEach((g,gi)=>{if(g._visible===false)return;try{L.geoJSON(g,{filter:f=>f.properties?._kmzHidden!==true&&!alignmentGISHidden(g,f),style:f=>{if(g._dxf)return ttDxfImport.style(f,g);const p=f.properties||{},polygon=/Polygon/.test(f.geometry?.type||'');return ttLayerManager.mapFeature(f,g,{color:p._color||'#d2a9ff',weight:polygon?Math.max(1,Number(p._width)||2):Math.max(4,Number(p._width)||3),opacity:p._outlineEnabled===false?0:(p._strokeOpacity??1),fillColor:p._fillColor||p._color||'#d2a9ff',fillOpacity:polygon?(p._ownershipStyled===true?0.5:((g._terraGISSearch&&String(p._category||p._gisCategory||'').toLowerCase().replace(/[\s_-]+/g,'')==='wetlands'||['texas_counties'].includes(String(p._category||p._gisCategory||'').toLowerCase()))?0:(p._fillEnabled===false?0:(p._fillOpacity??0.3)))):0,interactive:!polygon||(g._terraGISSearch&&String(p._category||p._gisCategory||'').toLowerCase()==='texas_counties')})},pointToLayer:(f,ll)=>{if(g._dxf)return ttDxfImport.pointLayer(f,ll,g);const p=f.properties||{},cat=String(p._category||p._gisCategory||'').toLowerCase().replace(/[\s_-]+/g,'');if(g._terraGISSearch&&cat==='wells'){const appearance=ttLayerManager.mapFeature(f,g,{color:p._color||'#ffcc3e',weight:2});return L.marker(ll,{color:appearance.color,ttSourceColor:appearance.ttSourceColor,icon:L.divIcon({className:'tt-well-marker',html:'<svg width=18 height=18 viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2 L16 15 H2 Z" fill="'+esc(appearance.color)+'" stroke="#161b22" stroke-width="2"/></svg>',iconSize:[18,18],iconAnchor:[9,9]})});}return L.circleMarker(ll,ttLayerManager.mapFeature(f,g,{radius:5,color:p._color||'#d2a9ff',fillColor:p._fillColor||p._color||'#d2a9ff'}))},onEachFeature:(f,layer)=>{
+function render(){window.ttUpdateTractProgress?.();if(typeof ownershipApplyColors==='function')ownershipApplyColors();ttLayerManager.prepare();refreshImportedLayersUI();for(const collection of state.reference){const fs=collection.type==='FeatureCollection'?collection.features:collection.type==='Feature'?[collection]:[];for(const f of fs){if(/Polygon/.test(f.geometry?.type||'')&&f.properties?._fillColor==='#d2a9ff'&&f.properties?._color==='#d2a9ff'){f.properties._fillColor='#28c72e';f.properties._color='#111111';f.properties._fillOpacity=0.5;}}}if(kmzPILayer)kmzPILayer.clearLayers();for(const g of [originalLayer,clLayer,vertexLayer,pointLayer,photoLayer,lineLayer,refLayer,drawLayer,annotationLayer])g.clearLayers();if($('showOriginal').checked&&state.original.length>1)L.polyline(state.original.map(coords),ttLayerManager.mapCAD('original',{color:'#f3a65b',weight:3,dashArray:'9 7'})).addTo(originalLayer).on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='stationPick'){L.DomEvent.stopPropagation(e);selectStationingSource({type:'original',name:'Original centerline'},e.latlng);return;}if(state.mode==='alignmentPick'){L.DomEvent.stopPropagation(e);ttAlignment.accept({type:'original',name:'Original centerline'},e.latlng,state.original.map(p=>p.e!=null?p:toXY({lat:p.lat,lng:p.lon})));}});if($('showCad').checked){if(state.cl.length>1){const clObj=L.polyline(state.cl.map(coords),ttLayerManager.mapCAD('cl',{color:'#1be7ff',weight:4})).addTo(clLayer);clObj._ttAlignmentCADKey='cl';clObj.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='exportSurveyVertices'){L.DomEvent.stopPropagation(e);exportProjectLineVertices(state.cl,'Edited Centerline');return}if(isCADTransformMode(state.mode)){L.DomEvent.stopPropagation(e);handleCADObjectSelection({type:'cl'},e.latlng);return}if(state.mode==='stationPick'||state.mode==='alignmentPick'){L.DomEvent.stopPropagation(e);selectStationingSource({type:'cl',name:'Edited centerline'},e.latlng);return}if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='intersectLines'){L.DomEvent.stopPropagation(e);ttPickIntersect(state.cl,'cad',e.latlng,'Edited Centerline');return}if(state.mode==='offset'){L.DomEvent.stopPropagation(e);if(ttOffsetSelection)ttFinishOffset(e.latlng);else ttSelectOffset(state.cl.map(coords),e.latlng,'Centerline');return}if(state.mode==='gisPickLine'){L.DomEvent.stopPropagation(e);chooseGISRoute(state.cl.map(coords));return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='editLine'){L.DomEvent.stopPropagation(e);insertOnLine(state.cl,e.latlng,'centerline')}else if(state.mode==='trim'){L.DomEvent.stopPropagation(e);trimLineClick('cl',e.latlng)}})}if(state.mode!=='trim'&&$('showVertices').checked)state.cl.forEach((p,i)=>{const m=L.marker(coords(p),{icon:icon('vertex'),draggable:state.mode==='select'}).addTo(vertexLayer);m.bindTooltip(`CL ${i+1}`,{direction:'top'});if((state.stationEquations||[]).some(eq=>eq.vertex===i))m.bindTooltip(`CL ${i+1} · STATION EQUATION`,{direction:'top'});m.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='stationPick'||state.mode==='alignmentPick'){L.DomEvent.stopPropagation(e);selectStationingSource({type:'cl',name:'Edited centerline'},e.latlng);return}if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='stationEquation'){L.DomEvent.stopPropagation(e);editStationEquation(i)}else if(state.mode==='delete'){L.DomEvent.stopPropagation(e);deleteItem('CL vertex',i)}});m.on('dragstart',remember);m.on('dragend',e=>{try{state.cl[i]={...state.cl[i],...toXY(snapCADLatLng(e.target.getLatLng(),{type:'cl',index:i}))};render();persist()}catch(err){alert(err.message);render()}})});state.lines.forEach((line,i)=>{if(line.length>1){const obj=L.polyline(line.map(coords),ttLayerManager.mapCAD('cad:'+i,{color:state.trimTarget==='cad:'+i?'#ffcf66':state.selectedLine===i?'#ffcf66':'#77f39b',weight:state.trimTarget==='cad:'+i||state.selectedLine===i?6:4},state.trimTarget==='cad:'+i||state.selectedLine===i)).addTo(lineLayer);obj._ttAlignmentCADKey='cad:'+i;obj.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='exportSurveyVertices'){L.DomEvent.stopPropagation(e);exportProjectLineVertices(line,'CAD Line '+(i+1));return}if(isCADTransformMode(state.mode)){L.DomEvent.stopPropagation(e);handleCADObjectSelection({type:'line',index:i},e.latlng);return}if(state.mode==='stationPick'||state.mode==='alignmentPick'){L.DomEvent.stopPropagation(e);selectStationingSource({type:'cad',index:i,name:'CAD line '+(i+1)},e.latlng);return}if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='gisPickLine'){L.DomEvent.stopPropagation(e);chooseGISRoute(line.map(coords));return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='delete'){L.DomEvent.stopPropagation(e);ttObjectAppearance.deleteAt(e,{type:'line',index:i})}else if(state.mode==='editLine'){L.DomEvent.stopPropagation(e);insertOnLine(state.lines[i],e.latlng,`CAD line ${i+1}`)}else if(state.mode==='trim'){L.DomEvent.stopPropagation(e);trimLineClick('cad:'+i,e.latlng)}else if(state.mode==='intersectLines'){L.DomEvent.stopPropagation(e);ttPickIntersect(state.lines[i],'cad',e.latlng,'CAD Line '+(i+1))}else if(state.mode==='offset'){L.DomEvent.stopPropagation(e);cadLineClick(i,e.latlng)}})}if(state.mode!=='trim'&&$('showVertices').checked&&ttAlignment.vertexEligible(null,line.name,ttObjectStyles.cadAppearance('cad:'+i)?.layer?.name))line.forEach((p,j)=>{const vm=L.marker(coords(p),{icon:icon('vertex'),draggable:state.mode==='select'}).addTo(vertexLayer);vm.bindTooltip(`Line ${i+1} · ${j+1}`);vm.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='stationPick'||state.mode==='alignmentPick'){L.DomEvent.stopPropagation(e);selectStationingSource({type:'cad',index:i,name:'CAD line '+(i+1)},e.latlng);return}if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='delete'){L.DomEvent.stopPropagation(e);deleteItem('line vertex',i,j)}});vm.on('dragstart',remember);vm.on('dragend',e=>{try{state.lines[i][j]={...state.lines[i][j],...toXY(snapCADLatLng(e.target.getLatLng(),{type:'line',line:i,index:j}))};render();persist()}catch(err){alert(err.message);render()}})})});state.points.forEach((p,i)=>{if(ttCadSymbols.renderPoint(p,i))return;if(ttPointImport.renderPoint(p,i))return;const m=L.marker(coords(p),{icon:icon('cadpin'),draggable:state.mode==='select'}).addTo(pointLayer);m._ttPointRecord=p;m.bindPopup(`<b>${esc(p.name)}</b><p><button onclick="window.vectorEditPoint(${i})">Rename CAD point</button></p>`);m.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='delete'){L.DomEvent.stopPropagation(e);deleteItem('CAD point',i)}});m.on('dragstart',remember);m.on('dragend',e=>{try{Object.assign(p,toXY(e.target.getLatLng()));render();persist()}catch(err){alert(err.message);render()}})});state.photos.forEach((p,i)=>{const m=L.marker(coords(p),{icon:photoPriorityIcon(p.priority),draggable:state.mode==='select'}).addTo(photoLayer);m._ttBulkRecord=p;m._ttBulkKind='photos';m.bindPopup(`<b>${esc(p.name)}</b><p><b>Priority: ${esc(priorityLabel(p.priority))}</b></p><p>${esc(p.note||'')}</p>${p.image?`<img src="${p.image}" style="max-width:200px;max-height:160px">`:''}<p><button onclick="window.vectorEditPhoto(${i})">Edit photo pin</button></p>`);m.on('click',e=>{if(ttCadSymbols.handleClick(e))return;if(state.mode==='inverse'||state.mode==='annotation'){L.DomEvent.stopPropagation(e);onMapClick(e);return}if(state.mode==='dimension'){L.DomEvent.stopPropagation(e);dimensionPick(e.latlng);return}if(state.mode==='delete'){L.DomEvent.stopPropagation(e);deleteItem('photo pin',i)}});m.on('dragstart',remember);m.on('dragend',e=>{try{Object.assign(p,toXY(e.target.getLatLng()));render();persist()}catch(err){alert(err.message);render()}})})}if($('showRef').checked)state.reference.forEach((g,gi)=>{if(g._visible===false)return;try{L.geoJSON(g,{filter:f=>f.properties?._kmzHidden!==true&&!alignmentGISHidden(g,f),style:f=>{if(g._dxf)return ttDxfImport.style(f,g);const p=f.properties||{},polygon=/Polygon/.test(f.geometry?.type||'');return ttLayerManager.mapFeature(f,g,{color:p._color||'#d2a9ff',weight:polygon?Math.max(1,Number(p._width)||2):Math.max(4,Number(p._width)||3),opacity:p._outlineEnabled===false?0:(p._strokeOpacity??1),fillColor:p._fillColor||p._color||'#d2a9ff',fillOpacity:polygon?(p._ownershipStyled===true?0.5:((g._terraGISSearch&&String(p._category||p._gisCategory||'').toLowerCase().replace(/[\s_-]+/g,'')==='wetlands'||['texas_counties'].includes(String(p._category||p._gisCategory||'').toLowerCase()))?0:(p._fillEnabled===false?0:(p._fillOpacity??0.3)))):0,interactive:!polygon||(g._terraGISSearch&&String(p._category||p._gisCategory||'').toLowerCase()==='texas_counties')})},pointToLayer:(f,ll)=>{if(g._dxf)return ttDxfImport.pointLayer(f,ll,g);const p=f.properties||{},cat=String(p._category||p._gisCategory||'').toLowerCase().replace(/[\s_-]+/g,'');if(g._terraGISSearch&&cat==='wells'){const appearance=ttLayerManager.mapFeature(f,g,{color:p._color||'#ffcc3e',weight:2});return L.marker(ll,{color:appearance.color,ttSourceColor:appearance.ttSourceColor,icon:L.divIcon({className:'tt-well-marker',html:'<svg width=18 height=18 viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2 L16 15 H2 Z" fill="'+esc(appearance.color)+'" stroke="#161b22" stroke-width="2"/></svg>',iconSize:[18,18],iconAnchor:[9,9]})});}return L.circleMarker(ll,ttLayerManager.mapFeature(f,g,{radius:5,color:p._color||'#d2a9ff',fillColor:p._fillColor||p._color||'#d2a9ff'}))},onEachFeature:(f,layer)=>{
  // No automatic KML/GIS information popup: command clicks must reach the active tool.
  layer.on('click',e=>{if(ttCadSymbols.handleClick(e))return;
   L.DomEvent.stopPropagation(e);
@@ -5321,16 +5343,17 @@ function exportDXF(targetEPSG='',options={}){
  }catch(e){if(options.collectOnly)throw e;alert('DXF export failed: '+e.message);return false}
 }
 function shiftEquations(insertIndex){}
-function selectStationingSource(source,tap){
+function selectStationingSource(source,tap,ends=null){
  if(state.mode==='alignmentPick'){ttAlignment.accept(source,tap);return;}
  try{
-  const pts=resolveMapStationSource({...source,reversed:false});
-  if(pts.length<2)throw Error('Pick a line with at least two points.');
-  const q=map.latLngToContainerPoint(tap),a=map.latLngToContainerPoint(toLL(pts[0])),b=map.latLngToContainerPoint(toLL(pts.at(-1)));
+  if(!ends){
+   const pts=resolveMapStationSource({...source,reversed:false});
+   ends=[toLL(pts[0]),toLL(pts.at(-1))];
+  }
+  const q=map.latLngToContainerPoint(tap),a=map.latLngToContainerPoint(ends[0]),b=map.latLngToContainerPoint(ends[1]);
   stationingSelection={...source,reversed:q.distanceTo(b)<q.distanceTo(a)};
   $('stationingInfo').textContent='Selected '+(source.name||'centerline')+' · beginning at the end nearest your tap. Enter a starting station, then press Set Stationing.';
-  status('Centerline selected for stationing. Press Set Stationing.');
-  setMode('select');
+  setMode('select');status('Line selected for stationing. Press Set Stationing.');
  }catch(e){alert('Pick CL: '+e.message)}
 }
 function chooseImportedStationSource(feature,tap){
@@ -5341,32 +5364,39 @@ function chooseImportedStationSource(feature,tap){
   if(!parts?.length)return;
   const q=map.latLngToContainerPoint(tap),dist=part=>{let best=Infinity;for(let i=1;i<part.length;i++){const a=map.latLngToContainerPoint([part[i-1][1],part[i-1][0]]),b=map.latLngToContainerPoint([part[i][1],part[i][0]]),vx=b.x-a.x,vy=b.y-a.y,t=Math.max(0,Math.min(1,((q.x-a.x)*vx+(q.y-a.y)*vy)/(vx*vx+vy*vy||1)));best=Math.min(best,Math.hypot(q.x-a.x-t*vx,q.y-a.y-t*vy))}return best};
   const partIndex=parts.reduce((best,p,i)=>dist(p)<dist(parts[best])?i:best,0);
-  selectStationingSource({type:'reference',referenceIndex:gi,featureIndex:fi,partIndex,name:feature.properties?.name||feature.properties?.CAD_LAYER||feature.properties?._layer||'Imported centerline'},tap);return;
+  const path=parts[partIndex];if(path.length<2)return;
+  const ends=[path[0],path.at(-1)].map(([lon,lat])=>[lat,lon]);
+  selectStationingSource({type:'reference',referenceIndex:gi,featureIndex:fi,partIndex,name:feature.properties?.name||feature.properties?.CAD_LAYER||feature.properties?._layer||feature.properties?._kmzLayer||'Imported centerline'},tap,ends);return;
  }
  alert('Imported line could not be located in the active layers.');
 }
-function resolveMapStationSource(source){
- validCRS();let points;
+function resolveMapStationSource(source,projection=state.crs){
+ if(!projection)throw Error('Set the project coordinate system to calculate stationing.');
+ let points;
  if(source.type==='cl')points=state.cl;
+ else if(source.type==='original')points=state.original.map(p=>p.e!=null?p:toXY({lat:p.lat,lng:p.lon}));
  else if(source.type==='cad')points=state.lines[source.index];
  else if(source.type==='reference'){
   const collection=state.reference[source.referenceIndex],f=(collection?.type==='FeatureCollection'?collection.features:collection?.type==='Feature'?[collection]:[])[source.featureIndex];
-  if(!f||!/LineString/.test(f.geometry?.type||''))throw Error('The saved KMZ/KML centerline was removed. Pick it again.');
+  if(!f||!/LineString/.test(f.geometry?.type||''))throw Error('The saved imported line was removed. Pick it again.');
   const parts=f.geometry.type==='LineString'?[f.geometry.coordinates]:f.geometry.coordinates;
-  points=parts[source.partIndex||0]?.map(p=>toXY(L.latLng(p[1],p[0])));
+  points=parts[source.partIndex||0]?.map(p=>{const [e,n]=proj4(WGS,projection,p.slice(0,2));return {e,n};});
  }
  if(!points||points.length<2)throw Error('Selected centerline no longer exists. Pick it again.');
  return source.reversed?points.slice().reverse():points.slice();
 }
 function stationFeetFactor(){return /\+units=m(?:\s|$)/.test(state.crs)?3937/1200:1}
 function buildMapStationing(source,start){
- const pts=resolveMapStationSource(source),factor=stationFeetFactor(),chain=[0];
+ const dxf=source.type==='reference'?state.reference[source.referenceIndex]?._dxf:null;
+ const code=dxf&&!state.crs?(Object.entries(TT_CAD_ZONE_CODES).find(([,name])=>name===dxf.crs)?.[0]||/^EPSG:(\d+)$/i.exec(dxf.crs)?.[1]):null;
+ const projection=state.crs||dxf?.projection||EPSG_DEFS[code];
+ const pts=resolveMapStationSource(source,projection),factor=state.crs?stationFeetFactor():dxf.metersPerUnit*3937/1200,chain=[0];
  for(let i=1;i<pts.length;i++)chain.push(chain.at(-1)+distance(pts[i-1],pts[i])*factor);
  const total=chain.at(-1);if(total<=0)throw Error('Centerline has no measurable length.');
  const equations=[],raw=state.stationEquations||[];let offset=start,previous=0;
  for(const eq of raw){const at=eq.back-offset;if(at<previous-0.01||at>total+0.01)throw Error('Station equation '+formatStation(eq.back,2)+' BCK is outside this selected CL or out of order. Check the starting station and equation values.');equations.push({distance:at,back:eq.back,ahead:eq.ahead});previous=at;offset=eq.ahead-at}
  const stationAt=d=>{let shift=start;for(const eq of equations){if(eq.distance<=d+1e-6)shift=eq.ahead-eq.distance;else break}return d+shift};
- const place=d=>{let i=1;while(i<chain.length-1&&chain[i]<d)i++;const a=pts[i-1],b=pts[i],length=chain[i]-chain[i-1],t=length?Math.max(0,Math.min(1,(d-chain[i-1])/length)):0;return toLL({e:a.e+(b.e-a.e)*t,n:a.n+(b.n-a.n)*t})};
+ const place=d=>{let i=1;while(i<chain.length-1&&chain[i]<d)i++;const a=pts[i-1],b=pts[i],length=chain[i]-chain[i-1],t=length?Math.max(0,Math.min(1,(d-chain[i-1])/length)):0;return proj4(projection,WGS,[a.e+(b.e-a.e)*t,a.n+(b.n-a.n)*t]).reverse()};
  const entries=[];const add=(d,kind)=>{if(entries.some(e=>Math.abs(e.distance-d)<0.1)){const existing=entries.find(e=>Math.abs(e.distance-d)<0.1);if(kind==='PI')existing.kind='PI';return}entries.push({distance:d,kind})};
  // Ball stationing: labels are exact multiples of 200 STATION FEET, not
  // locations at every 200 measured feet from the selected starting point.
@@ -5391,7 +5421,7 @@ function buildMapStationing(source,start){
 function setMapStationing(redo){
  try{
   const source=redo?state.stationingOverlay?.source:stationingSelection||state.stationingOverlay?.source;
-  if(!source)throw Error('Tap Pick CL for Stationing, then tap the centerline first.');
+  if(!source)throw Error('Choose Pick Line for Stationing, then click near the starting end of a line.');
   const start=parseStation($('stationingStart').value);
   const result=buildMapStationing(source,start);
   remember();state.stationingOverlay=result;state.stationingVisible=true;$('showStationing').checked=true;
@@ -5502,9 +5532,6 @@ function showKMZPIs(){
  if(!kmzPILayer)return;
  kmzPILayer.clearLayers();
  if(!$('showRef').checked||!$('showVertices').checked)return;
- // Vertex handles belong ONLY to KML/KMZ file imports. CAD and drawn centerline
- // vertices are rendered separately above in vertexLayer. GIS Data Hub, Company
- // GIS, ownership searches, and other GeoJSON imports are viewing layers here.
  const lines=[];
  for(const geo of state.reference){
   if(geo._visible===false || geo._terraGISSearch===true || geo._ownershipSearch===true)continue;
@@ -5514,22 +5541,23 @@ function showKMZPIs(){
   const fromKMZFile=/\.km[zl]$/i.test(String(geo._sourceName||''));
   for(const f of features){
    const dxf=!!geo._dxf,g=f.geometry;
-   if(!g||f.properties?._kmzHidden||dxf&&(state.mode!=='select'||alignmentGISHidden(geo,f)))continue;
-   if(!dxf&&(!fromKMZFile&&f.properties?._terraKMZ!==true||!/LineString/.test(g.type)))continue;
-   const parts=g.type==='LineString'?[g.coordinates]:g.type==='Point'?[[g.coordinates]]:
-    g.type==='MultiPolygon'?g.coordinates.flat():g.coordinates;
-   for(const part of parts)if(part?.length)lines.push({points:part,name:f.properties?.name||f.properties?.CAD_LAYER||f.properties?.Name||'Imported line',dxf,feature:f,whole:dxf&&(g.type==='Point'||!!f.properties?._dxfSymbolId)});
+   const p=f.properties||{};
+   if(!g||!/(?:LineString|Polygon)$/.test(g.type)||p._kmzHidden||alignmentGISHidden(geo,f))continue;
+   if(!dxf&&!fromKMZFile&&!p._terraKMZ)continue;
+   if(p._dxfSymbolId||p.BLOCK||!ttAlignment.vertexEligible(f,geo._sourceName,p._ttAppearance?.layer?.name))continue;
+   const parts=g.type==='LineString'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates.flat():g.coordinates;
+   for(const part of parts)if(part.length>1)lines.push({points:part,name:p.name||p.CAD_LAYER||p.Name||p._kmzLayer||'Imported line',dxf,feature:f});
 
   }
  }
  const iconFor=(fill)=>L.divIcon({className:'kmz-pi-icon',html:`<div class="kmz-pi" style="background:${fill}"></div>`,iconSize:[9,9],iconAnchor:[4.5,4.5]});
- const crs=state.crs||$('proj').value.trim();
+ const crs=state.crs||$('proj').value.trim(),view=map.getBounds().pad(.15);
  for(const line of lines){
   const pts=line.points;
   pts.forEach((p,i)=>{
    if(!Array.isArray(p)||!Number.isFinite(p[0])||!Number.isFinite(p[1]))return;
-   const closed=line.dxf&&pts.length>2&&pts[0][0]===pts.at(-1)[0]&&pts[0][1]===pts.at(-1)[1];
-   if(line.dxf&&(!map.getBounds().pad(.15).contains([p[1],p[0]])||closed&&i===pts.length-1))return;
+   const closed=pts.length>2&&pts[0][0]===pts.at(-1)[0]&&pts[0][1]===pts.at(-1)[1];
+   if(!view.contains([p[1],p[0]])||closed&&i===pts.length-1)return;
    const kind=i===0?'BEGIN':i===pts.length-1?'END':'PI '+(i+1);
    // All line vertices remain visible. Only the selected line uses colored endpoints.
    const selected=kmzSelectedCL && kmzSelectedCL.name===line.name &&
@@ -5546,11 +5574,6 @@ function showKMZPIs(){
    marker.on('dragend',ev=>{
      const old=p.slice(),newLL=snapCADLatLng(ev.target.getLatLng(),{type:'feature',point:p});
      if(!Number.isFinite(newLL.lat)||!Number.isFinite(newLL.lng)){render();return;}
-     if(line.whole){
-      const a=toXY({lng:old[0],lat:old[1]}),b=toXY(newLL);
-      transformCADTarget({type:'feature',feature:line.feature},ll=>{const q=toXY(ll);return L.latLng(toLL({e:q.e+b.e-a.e,n:q.n+b.n-a.n}));},false);
-      render();persist();status('CAD object moved');return;
-     }
      pts[i]=[newLL.lng,newLL.lat,...old.slice(2)];if(closed&&i===0)pts[pts.length-1]=pts[0].slice();
      if(kmzSelectedCL && (kmzSelectedCL.sourceCoordinates===pts ||
        (kmzSelectedCL.name===line.name && kmzSelectedCL.coordinates.length===pts.length &&
@@ -5564,9 +5587,10 @@ function showKMZPIs(){
    marker.on('click',e=>{
     if(ttCadSymbols.handleClick(e))return;
     L.DomEvent.stopPropagation(e);
-    if(line.dxf&&(line.whole||!/LineString/.test(line.feature.geometry.type))){ttObjectAppearance.edit({type:'feature',feature:line.feature},e.latlng);return;}
+    if(state.mode==='select'&&!/LineString/.test(line.feature.geometry.type)){ttObjectAppearance.edit({type:'feature',feature:line.feature},e.latlng);return;}
     if(state.mode==='stationPick'||state.mode==='alignmentPick'){
-     for(const geo of state.reference){const fs=geo.type==='FeatureCollection'?geo.features:geo.type==='Feature'?[geo]:[];for(const f of fs){const g=f.geometry;if(!g||!/LineString/.test(g.type))continue;const parts=g.type==='LineString'?[g.coordinates]:g.coordinates;if(parts.includes(pts)){chooseImportedStationSource(f,e.latlng);return}}}
+     if(/LineString$/.test(line.feature.geometry.type))chooseImportedStationSource(line.feature,e.latlng);
+     else if(state.mode==='alignmentPick')ttAlignment.external(line.feature,e);
      return;
     }
     if(state.mode==='inverse'||state.mode==='annotation'||state.mode==='dimension'||state.mode==='point'||state.mode==='photo'||state.mode==='draw'){if(state.mode==='dimension')dimensionPick(e.latlng);else onMapClick(e);return;}
@@ -6821,6 +6845,22 @@ function alignmentROWKind(value){
  if(temp&&(row||/\bTWS\b/.test(n)||!other))return 1;
  if(perm&&(row||!other))return 0;
  return null;
+}
+function vertexEligible(feature,sourceName,assigned){
+ const isRoute=value=>{
+  const n=alignmentROWName(String(value||'').replace(/\bC\s*\/\s*L\b/gi,'CL').replace(/([a-z])([A-Z])/g,'$1 $2'));
+  return alignmentROWKind(n)!==null||/\b(?:CL|C L|CENT(?:ER|RE)\s*LINES?)\b/.test(n)||
+   /\b(?:PIPELINE PROPOSED|PROPOSED PIPELINE)\b/.test(n);
+ };
+ if(assigned)return isRoute(assigned);
+ const p=feature?.properties||{};
+ const leaf=v=>String(v||'').split(/\s+\/\s+|\\|>/).at(-1).trim();
+ const explicit=p.CAD_LAYER||p.CADLayer||p.Layer||p.LAYER||p.layer||p._layer;
+ const generic=v=>/^(?:|0|unfiled|default|features?|document|kml feature|layer \d+)$/i.test(v);
+ if(!generic(leaf(explicit)))return isRoute(leaf(explicit));
+ const folder=leaf(p._kmzLayer),name=p.name||p.Name||p.NAME;
+ if(isRoute(folder)||isRoute(name))return true;
+ return generic(folder)&&generic(name)&&isRoute(leaf(sourceName).replace(/\.(?:dxf|kmz|kml)$/i,''));
 }
 function alignmentROWClassify(feature,descriptor,sourceName,assignedLayer){
  const names=values=>[...new Set(values.filter(v=>typeof v==='string'&&v.trim()).map(v=>v.trim()))];
@@ -8819,7 +8859,7 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
   return {img,bb:[-world+x0*unit,world-(y1+1)*unit,-world+(x1+1)*unit,world-y0*unit]};
  }
  async function aerialFor(sh,k,valid,report){
-  const box=sh.aerialBox||[157,1377,5857,2997],X=box[0],Y=box[1],PW=box[2]-X,PH=box[3]-Y,resolution=sh.platImagery?.50:1,W=Math.round(PW*resolution),H=Math.round(PH*resolution);
+  const box=sh.aerialBox||[157,1377,5857,2997],X=box[0],Y=box[1],PW=box[2]-X,PH=box[3]-Y,resolution=sh.platImagery ? .64*(sh.f.mag||1) : 1,W=Math.round(PW*resolution),H=Math.round(PH*resolution);
   const merc=(u,v)=>{const [e,n]=sh.f.inverse([X+u*PW/W,Y+v*PH/H]);const [lat,lon]=toLL({e:e/k,n:n/k});const p=L.CRS.EPSG3857.project(L.latLng(lat,lon));return [p.x,p.y];};
   const corners=[];for(let j=0;j<=4;j++)for(let i=0;i<=12;i++)corners.push(merc(i*W/12,j*H/4));
   let bb=bounds(corners);if(!bb.every(Number.isFinite))throw Error('Invalid projected imagery extent.');
@@ -8846,7 +8886,7 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
     const m=( (B[0]-A[0])*vy-(C[0]-A[0])*uy)/det,n=((C[0]-A[0])*ux-(B[0]-A[0])*vx)/det,o=((B[1]-A[1])*vy-(C[1]-A[1])*uy)/det,t=((C[1]-A[1])*ux-(B[1]-A[1])*vx)/det;
     const center=[(A[0]+B[0]+C[0])/3,(A[1]+B[1]+C[1])/3];ctx.save();ctx.beginPath();d.forEach((q,i)=>{const l=Math.hypot(q[0]-center[0],q[1]-center[1])||1;const x=q[0]+(q[0]-center[0])*2/l,y=q[1]+(q[1]-center[1])*2/l;i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.closePath();ctx.clip();ctx.setTransform(m,o,n,t,A[0]-m*a[0]-n*a[1],A[1]-o*a[0]-t*a[1]);ctx.drawImage(img,0,0);ctx.restore();}
    for(let j=0;j<4;j++)for(let i=0;i<12;i++){const a=[i*W/12,j*H/4],b=[(i+1)*W/12,j*H/4],c=[i*W/12,(j+1)*H/4],d=[(i+1)*W/12,(j+1)*H/4];triangle([a,b,c]);triangle([b,d,c]);}
-   if(sh.platImagery){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='rgba(255,255,255,.57)';ctx.fillRect(0,0,W,H);const color=canvas.toDataURL('image/jpeg',.96),pixels=ctx.getImageData(0,0,W,H),rgb=pixels.data;
+   if(sh.platImagery){ctx.setTransform(1,0,0,1,0,0);const color=canvas.toDataURL('image/jpeg',.96),pixels=ctx.getImageData(0,0,W,H),rgb=pixels.data;
     for(let i=0;i<rgb.length;i+=4){
      const gray=Math.round(.2126*rgb[i]+.7152*rgb[i+1]+.0722*rgb[i+2]);
      rgb[i]=rgb[i+1]=rgb[i+2]=gray;
@@ -9278,7 +9318,6 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
     }
     const legs=[];for(let i=1;i<pts.length;i++){const leg={a:pts[i-1],b:pts[i],id:'L'+(g.legs.length+1),bearing:bearing(pts[i-1],pts[i]),length:dist(pts[i-1],pts[i])};legs.push(leg);g.legs.push(leg)}
     const entry=onTractLine(pts[0],g.polys)?pts[0]:null,exit=onTractLine(pts.at(-1),g.polys)?pts.at(-1):null;
-    if(!entry||!exit)g.warnings.add('The selected centerline starts or ends inside this tract. Coordinates are labeled only where it meets a tract line.');
     return {a,b,pts,legs,entry,exit};
    });
    for(const t of data.tracts)if(t.enabled&&!g.tracts.includes(t)&&t.ranges.some(([s,e])=>spans.some(([a,b])=>Math.min(b,e)-Math.max(s,a)>.01)))g.warnings.add('Another selected owner overlaps this crossing. Check the parcel source.');
@@ -9849,16 +9888,26 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
    const v=item.dim?item.label:prop(p,'TEXT','TEXTSTRING','MTEXT','LABEL','ROADNAME','STREETNAME','FULLNAME','NAME','OPERNM','OPERATOR','DESCRIPTION','FEATURE')||(/POND/.test(kind)?'POND':item.sourceLine?.name||'');
    if(!native&&!deedLayer&&v&&!/^(?:FENCE|OHE|OVERHEAD (?:WIRE|POWER)S?|CAD LINE \d+)$/i.test(v))later.push(()=>note(path?middle(path.map(proj)):proj(g.runs[0].pts[0]),[v],31,680,'center',null,cadName,item));
   }
+  const calloutEnds=run=>[run.a<=EPS?data.r.pts[0]:run.entry,data.r.total-run.b<=EPS?data.r.pts.at(-1):run.exit];
   for(const run of g.runs){
    const path=mark(run.pts.map(proj));geometry.push(layer('PIPELINE_PROPOSED',pl(path,8),{plotColor:data.clColor}));
-   for(const [pt,t] of [[run.entry,run.startTie],[run.exit,run.endTie]]){
+   const [first,last]=calloutEnds(run);
+   for(const [pt,t] of [[first,run.startTie],[last,run.endTie]]){
     if(!pt)continue;
     const q=proj(pt);symbols.push(layer('CRDTXT',circ(q,12,3,'#fff')));occupied.push(pad(atPoint(q),20));
     if(t&&f.window.contains(t.p)){const a=proj(t.p);symbols.push(layer('BOUNDARY-CORNERS',circ(a,14,3,'#111')));geometry.push(layer('DIMENSIONS',pl(mark([a,q]),2.8,'26 10')));
      later.push(()=>note(a,[t.name],30,520),()=>note(lerp(a,q,.5),[t.bearing,t.length+"'"],32,580));}
    }
   }
-  for(const run of g.runs)for(const pt of [run.entry,run.exit])if(pt)note(proj(pt),['N: '+feet(pt[1])+"'",'E: '+feet(pt[0])+"'"],38,520,'coord',null,'CRDTXT');
+  const coordinatePoints=new Set();
+  for(const run of g.runs){
+   for(const pt of calloutEnds(run)){
+    if(!pt)continue;
+    const key=pt.map(v=>v.toFixed(5)).join(',');
+    if(coordinatePoints.has(key))continue;coordinatePoints.add(key);
+    note(proj(pt),['N: '+feet(pt[1])+"'",'E: '+feet(pt[0])+"'"],38,520,'coord',null,'CRDTXT');
+   }
+  }
   for(const leg of g.legs)note(proj(lerp(leg.a,leg.b,.5)),[leg.id],37,190,'point',null,'LAB_TEXT');
   function ownerLabel(parcel){
    const {tract:t,inside,anchor,primary,centerlines}=parcel;
@@ -10432,7 +10481,7 @@ Review the description, ties, ROW, extents and label placement against source re
  }
  window.addEventListener('tt-alignment-mode-exit',()=>{if(selection)clearPick();});
  window.addEventListener('tt-enterprise-role',roleUpdate);window.addEventListener('tt-enterprise-login',roleUpdate);window.addEventListener('tt-enterprise-logout',()=>{cancel();for(const btn of [$('ttOwnerPlats'),$('ttAlignmentSheets')])if(btn){btn.hidden=true;btn.style.display='none';}});window.addEventListener('tt-enterprise-project-open',cancel);
- return {begin,beginPlats:()=>begin(true),canPickBoundary:()=>sameContext()&&step>=0,accept,external,roleUpdate,cancel};
+ return {begin,vertexEligible,beginPlats:()=>begin(true),canPickBoundary:()=>sameContext()&&step>=0,accept,external,roleUpdate,cancel};
 })();
 window.ttPickAlignmentGIS=ttAlignment.external;
 

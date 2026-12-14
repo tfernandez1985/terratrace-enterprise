@@ -6697,7 +6697,12 @@ function ttClearSheetText(markup,reserved,{window:frame,occupied=[],relocate=fal
  const tags=markup.match(/<text(?=[\s>])[^>]*>[\s\S]*?<\/text>|<g(?=[\s>])[^>]*>|<\/g>/g)||[];
  probe.innerHTML=tags.join('');document.body.append(probe);
  try{
-  const nodes=[...probe.querySelectorAll('text')],inverse=probe.getCTM().inverse();
+   const nodes=[...probe.querySelectorAll('text')],inverse=probe.getCTM().inverse();
+   // Linetype lettering and symbol artwork are fixed to their source geometry.
+   // Clip them at the page edge; never pull an off-sheet fence X onto the map,
+   // move a utility label away from its line, or strip text out of a CAD symbol.
+   // Keep every node's index: the markup replacement below visits ALL text tags.
+   const fixed=nodes.map(node=>!!node.closest('.tt-survey-line,.tt-cad-symbol-plan,.tt-map-symbol-plan,[data-fixed-line-label]'));
   const overlaps=(a,b)=>a[0]<=b[2]&&a[2]>=b[0]&&a[1]<=b[3]&&a[3]>=b[1];
   const boxes=nodes.map(node=>{
    const b=node.getBBox(),m=inverse.multiply(node.getCTM()),stroke=parseFloat(getComputedStyle(node).strokeWidth)||0;
@@ -6711,7 +6716,8 @@ function ttClearSheetText(markup,reserved,{window:frame,occupied=[],relocate=fal
    // Measure the full rotated label in paper coordinates. A multi-line CAD
    // annotation receives one correction, expressed in each row's local axes.
    const groups=new Map(),corrections=new Map(),[left,top,right,bottom]=fitTo;
-   nodes.forEach((node,i)=>{
+    nodes.forEach((node,i)=>{
+     if(fixed[i])return;
     const group=node.closest('[data-cad-text],[data-move]')||node;
     if(!groups.has(group))groups.set(group,[]);groups.get(group).push(i);
    });
@@ -6745,7 +6751,8 @@ function ttClearSheetText(markup,reserved,{window:frame,occupied=[],relocate=fal
    });
   }
   const edits=new Map(),taken=[...occupied,...boxes.filter(b=>!reserved.some(r=>overlaps(b,r)))];
-  for(let i=0;i<nodes.length;i++){
+   for(let i=0;i<nodes.length;i++){
+    if(fixed[i])continue;
    const b=boxes[i];if(!reserved.some(r=>overlaps(b,r)))continue;
    if(relocate&&frame&&nodes[i].parentElement===probe){
     let best=null,bestDist=Infinity;
@@ -6758,7 +6765,7 @@ function ttClearSheetText(markup,reserved,{window:frame,occupied=[],relocate=fal
    }
    edits.set(i,null);
    const group=nodes[i].closest('[data-cad-text],[data-move]');
-   if(group)for(const sibling of group.querySelectorAll('text'))edits.set(nodes.indexOf(sibling),null);
+    if(group)for(const sibling of group.querySelectorAll('text')){const index=nodes.indexOf(sibling);if(index>=0&&!fixed[index])edits.set(index,null);}
   }
   if(!edits.size)return markup;
   let index=-1;return markup.replace(/<text(?=[\s>])[^>]*>[\s\S]*?<\/text>/g,tag=>{
@@ -6768,8 +6775,8 @@ function ttClearSheetText(markup,reserved,{window:frame,occupied=[],relocate=fal
  }finally{probe.remove();}
 }
 const ttAlignment = (() => {
- const alignmentBuild = 'MATCHED-VISIBLE-LINES-20261213-13';
- const alignmentBuildNote = 'Matched line weights · Original colors · v13';
+  const alignmentBuild = 'FIXED-LINEWORK-OHE-SCALE-20261214-14';
+  const alignmentBuildNote = 'Fixed linework · Readable OHE · Selected scale · v14';
  window.ttAlignmentBuild = alignmentBuild;
  const MILE = 5280, EPS = 0.001;
  const engineeringScales=[1,2,4,5,10,20,30,40,50,60,80,100,150,200,250,300,400,500,600,1000,2000];
@@ -8278,6 +8285,94 @@ function alignmentCautionGroups(r,sh){
  for(const group of groups)group.center=[0,1].map(axis=>group.targets.reduce((s,t)=>s+t.screen[axis],0)/group.targets.length);
  return groups.sort((a,b)=>a.targets[0].d-b.targets[0].d||a.kind.localeCompare(b.kind));
 }
+// OHE lettering is a fixed annotation on the original utility geometry. Never
+// change the base path, its dash pattern, color or weight to make it readable.
+function alignmentOverheadLabels(r,sh,markup,occupied,reserved,mapWindow,geometry=[]){
+ const targets=alignmentCautionGroups(r,sh).filter(g=>g.kind==='overhead').flatMap(g=>g.targets);
+ if(!targets.length)return {markup,html:'',placements:[]};
+ const size=50,pad=5,ctx=document.createElement('canvas').getContext('2d');ctx.font='600 '+size+'px Arial';
+ const width=ctx.measureText('OHE').width,placements=[],existing=[],used=new Set(),html=[];
+ const frame=mapWindow||[157,1377,5857,2997],inside=b=>b[0]>=frame[0]+8&&b[1]>=frame[1]+8&&b[2]<=frame[2]-8&&b[3]<=frame[3]-8;
+ const halo=color=>{const c=pipeRGB(color);return c&&.2126*c[0]+.7152*c[1]+.0722*c[2]>165?'#17262d':'#ffffff';};
+ const textPattern=/<text\b[^>]*>\s*OH[\s./_-]*E\s*<\/text>/gi;
+ // Only lettering gets a contrasting edge; no white casing is added to lines.
+ markup=markup.replace(textPattern,tag=>{const color=tag.match(/\bfill="([^"]+)"/)?.[1]||'#111111';return tag.replace(/\s(?:stroke|stroke-width|paint-order|stroke-linejoin|data-fixed-line-label)="[^"]*"/g,'').replace('<text','<text data-fixed-line-label="true" stroke="'+halo(color)+'" stroke-width="5" paint-order="stroke" stroke-linejoin="round"');});
+ const shape=(center,angle,w=width,h=size)=>{
+  const c=Math.cos(angle),s=Math.sin(angle),halfW=w/2+pad,halfH=h*.55+pad;
+  const corners=[[-halfW,-halfH],[halfW,-halfH],[halfW,halfH],[-halfW,halfH]].map(([x,y])=>[center[0]+c*x-s*y,center[1]+s*x+c*y]);
+  return {center,angle,c,s,halfW,halfH,box:bounds(corners)};
+ };
+ const clear=b=>inside(b)&&!reserved.some(o=>overlaps(b,o))&&!occupied.some(o=>overlaps(b,o));
+ const lineFree=(shape,paths)=>!paths.some(pts=>pts.slice(1).some((b,i)=>{
+  const local=p=>[(p[0]-shape.center[0])*shape.c+(p[1]-shape.center[1])*shape.s,-(p[0]-shape.center[0])*shape.s+(p[1]-shape.center[1])*shape.c];
+  return contractorSegmentHitsBox(local(pts[i]),local(b),[-shape.halfW,-shape.halfH,shape.halfW,shape.halfH],3);
+ }));
+ // Reuse a readable existing OHE/OH-E glyph on the same source line. Read only
+ // text/group tags so embedded aerial images never enter the measuring pass.
+ if(textPattern.test(markup)){
+  const tags=(markup.match(/<text(?=[\s>])[^>]*>[\s\S]*?<\/text>|<g(?=[\s>])[^>]*>|<\/g>/g)||[]).filter(tag=>!tag.startsWith('<text')||/^<text\b[^>]*>\s*OH[\s./_-]*E\s*<\/text>$/i.test(tag));
+  const doc=new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg">'+tags.join('')+'</svg>','image/svg+xml');
+  const metadata=new Map(targets.map(t=>[String(t.item.alignmentItemId??''),{layer:String(t.item.alignmentItemId??'')}])) ;
+  const records=ttAlignmentCad.svgRecords(doc.documentElement,doc,{model:true,sh:{f:{inverse:p=>p}},k:1,metadata,layers:new Map(),images:[],assets:new Map()});
+  for(const rec of records){
+   if(rec.type!=='TEXT'||!/^OH[\s./_-]*E$/i.test(rec.label)||rec.opacity<=0)continue;
+   const h=rec.textHeight/.72;if(h<40)continue;
+   ctx.font=(/BOLD/.test(rec.textStyle)?'bold ':'')+h+'px Arial';const w=ctx.measureText(rec.label).width*(rec.widthFactor||1),angle=rec.rotation*Math.PI/180;
+   const offset=rec.horizontalAlign===1?0:rec.horizontalAlign===2?-w/2:w/2,c=Math.cos(angle),s=Math.sin(angle);
+   const center=[rec.xyz[0]+c*offset+s*h*.35,rec.xyz[1]+s*offset-c*h*.35],label=shape(center,angle,w,h);
+   if(clear(label.box))existing.push({...label,itemId:rec.layer});
+  }
+ }
+ const linework=[sh.f.pts.map(sh.f.map),...geometry];
+ for(const target of targets){
+  const item=target.item,id=String(item.alignmentItemId??''),screen=target.screen;
+  const found=existing.find(p=>p.itemId===id&&dist(p.center,screen)<=390);
+  if(found){if(!used.has(found)){occupied.push(found.box);used.add(found);}placements.push({...found,targetId:target.crossingId,existing:true});continue;}
+  const raw=item.paths?.[target.pathIndex]||target.utilityEnds;if(!raw?.length)continue;
+  const pts=raw.map(sh.f.map),chain=[0];for(let i=1;i<pts.length;i++)chain.push(chain.at(-1)+dist(pts[i-1],pts[i]));
+  const total=chain.at(-1);if(!(total>1e-6))continue;
+  let crossing=0,nearest=Infinity;
+  for(let i=1;i<pts.length;i++){
+   const a=pts[i-1],b=pts[i],len=chain[i]-chain[i-1];if(!len)continue;
+   const t=clamp(((screen[0]-a[0])*(b[0]-a[0])+(screen[1]-a[1])*(b[1]-a[1]))/(len*len),0,1),p=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],d=dist(p,screen);
+   if(d<nearest){nearest=d;crossing=chain[i-1]+t*len;}
+  }
+  const at=d=>{
+   d=clamp(d,0,total);let i=1;while(i<pts.length-1&&chain[i]<d)i++;while(i<pts.length-1&&chain[i]===chain[i-1])i++;
+   const a=pts[i-1],b=pts[i],len=chain[i]-chain[i-1]||1,t=(d-chain[i-1])/len;
+   let angle=Math.atan2(b[1]-a[1],b[0]-a[0]);if(angle>Math.PI/2)angle-=Math.PI;if(angle<=-Math.PI/2)angle+=Math.PI;
+   return {p:[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],angle};
+  };
+  let selected=null;const tried=new Set();
+  const consider=(sample,normal,along=0,leader=false)=>{
+   const {p,angle}=sample,c=Math.cos(angle),s=Math.sin(angle),center=[p[0]+c*along-s*normal,p[1]+s*along+c*normal],key=center.map(n=>n.toFixed(3)).join(',');
+   if(tried.has(key))return false;tried.add(key);const candidate=shape(center,angle);
+   if(!clear(candidate.box)||!lineFree(candidate,linework))return false;
+   let ends=null;
+   if(leader){
+    const ax=-along,ay=-normal,x=clamp(ax,-candidate.halfW,candidate.halfW),y=clamp(ay,-candidate.halfH,candidate.halfH),end=[center[0]+c*x-s*y,center[1]+s*x+c*y];
+    if(reserved.some(box=>contractorSegmentHitsBox(p,end,box,4)))return false;ends=[p,end];
+   }
+   selected={...candidate,anchor:p,leader:ends};return true;
+  };
+  // Finite choices along the real path; only the label moves between candidates.
+  normalSearch:for(const delta of [145,-145,210,-210,290,-290,95,-95,380,-380,500,-500,650,-650,0]){
+   const sample=at(crossing+delta);for(const normal of [-40,40,-60,60,-80,80])if(consider(sample,normal))break normalSearch;
+  }
+  // Short or crowded fragments may not leave room for a full parallel word.
+  // A small leader ties the same-size label to the source; never extend it.
+  if(!selected)shortSearch:for(const d of [clamp(crossing-145,0,total),clamp(crossing+145,0,total)]){
+   const sample=at(d);for(const along of [0,-100,100,-170,170,-250,250])for(const normal of [-40,40,-80,80,-110,110,-150,150])if(consider(sample,normal,along,true))break shortSearch;
+  }
+  if(!selected)continue;
+  const color=alignmentVisibleColor(mapStroke(item.lineColor||item.lineStyle?.color,item.pipelineColor||'#526a79'),'#526a79');
+  const p=selected,angle=p.angle*180/Math.PI,leader=p.leader?'<path class="tt-ohe-label-leader" d="'+path(p.leader)+'" fill="none" stroke="'+esc(color)+'" stroke-width="1.5"/>':'';
+  html.push('<g class="tt-overhead-line-label" data-fixed-line-label="true" data-alignment-item-id="'+esc(id)+'" data-crossing-id="'+esc(target.crossingId)+'" data-source-anchor="'+p.anchor.join(',')+'">'+leader+'<text x="0" y="0" transform="translate('+p.center.join(' ')+') rotate('+angle+')" text-anchor="middle" dominant-baseline="central" font-family="Arial, Helvetica, sans-serif" font-size="'+size+'" font-weight="600" fill="'+esc(color)+'" stroke="'+halo(color)+'" stroke-width="5" stroke-linejoin="round" paint-order="stroke">OHE</text></g>');
+  occupied.push(p.box);placements.push({...p,targetId:target.crossingId,existing:false});
+ }
+ return {markup,html:html.join(''),placements};
+}
+
 function alignmentCautionObstacles(markup,occupied,mapWindow=[157,1377,5857,2997]){
  const windowBox=[157,1377,5857,2997],R=alignmentCautionDesign.resolution,W=Math.ceil((windowBox[2]-windowBox[0])/R),H=Math.ceil((windowBox[3]-windowBox[1])/R);
  const doc=new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg">'+markup+'</svg>','image/svg+xml'),svg=doc.documentElement;
@@ -8683,9 +8778,10 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
    'THE FACILITIES.'
   ].map((t,i)=>fitted(1120,85+39*i,t,36,2200,mid)).join('')+'</g>';
   const reserved=noticePos.outside?furniture:[...furniture,noticePos.box];
+  const overhead=alignmentOverheadLabels(r,sh,plan.join(''),occupied,reserved,mapWindow,geometry);
   const watermark=txt(3010,2880,'PRELIMINARY',118,mid+' fill="'+red+'" fill-opacity=".27" font-weight="900" letter-spacing="6"');
   const mapText=ttClearSheetText(watermark+labels.join(''),reserved,{window:mapWindow,occupied,relocate:true});
-  const planContents='<g class="tt-plan-linework">'+ttClearSheetText(ttClearSheetText(plan.join(''),reserved,{fitTo:mapWindow}),reserved)+'</g>'+mapText+(noticePos.outside?'':contractor)+arrow+survey.html+rowDetail;
+  const planContents='<g class="tt-plan-linework">'+ttClearSheetText(ttClearSheetText(overhead.markup+overhead.html,reserved,{fitTo:mapWindow}),reserved)+'</g>'+mapText+(noticePos.outside?'':contractor)+arrow+survey.html+rowDetail;
   const mapClipId='planMap_'+[a,b,sh.batch||1].map(value=>String(value).replace(/[^a-z0-9]/gi,'_')).join('_');
   const mapDefs='<defs><clipPath id="'+mapClipId+'"><rect x="'+mapWindow[0]+'" y="'+mapWindow[1]+'" width="'+mapWidth+'" height="'+mapHeight+'" data-plan-map-window="true"/></clipPath></defs>';
   const mappedContents='<g class="tt-plan-map-content" data-plan-map-window="'+[mapWindow[0],mapWindow[1],mapWidth,mapHeight].join(',')+'" clip-path="url(#'+mapClipId+')">'+planContents+'</g>';
@@ -9648,27 +9744,28 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
    data.forEach((r,j)=>r.forEach((v,k)=>buf.push(label((xx[k]+xx[k+1])/2,y+(j+.5)*d+size/2,v,size,xx[k+1]-xx[k]-20,0,'middle','font-style="italic"'))));
   }return buf.join('');
  }
- function referenceBar(centerX,captionY,magnification,plotScale,reference){
-  const caption= Math.abs(plotScale-reference)<.005?'SCALE':'REFERENCE SCALE';
-  const parts=[label(0,0,caption+': 1" = '+scaleText(reference)+"'",40,1100)];
-  for(const [x,t] of [[-500,scaleText(reference)+"'"],[-250,scaleText(reference/2)+"'"],[0,'0'],[500,scaleText(reference)+"'"]]){
+ function referenceBar(centerX,captionY,magnification,plotScale){
+  // One paper inch is 500 / magnification sheet units. Use the actual
+  // plotted scale for this bar and the title block, including explicit legal fit.
+  const parts=[label(0,0,'SCALE: 1" = '+scaleText(plotScale)+"'",40,1100)];
+  for(const [x,t] of [[-500,scaleText(plotScale)+"'"],[-250,scaleText(plotScale/2)+"'"],[0,'0'],[500,scaleText(plotScale)+"'"]]){
    parts.push(label(x,67,t,30,205));
   }
   const block=(x,y,w)=>'<polygon points="'+[[x,y],[x+w,y],[x+w,y+25],[x,y+25]].map(p=>p.join(',')).join(' ')+'" fill="#111"/>';
   parts.push(pl([[-500,92],[500,92],[500,142],[-500,142],[-500,92]],2.6),
    block(-500,117,250),block(-250,92,250),block(0,117,500),
    label(-465,215,'SCALE',30,190,0,'start'),label(465,215,'FEET',30,150,0,'end'));
-  return '<g data-plat-reference-scale="'+reference+'" transform="translate('+centerX+' '+captionY+') scale('+1/magnification+')">'+parts.join('')+'</g>';
+  return '<g data-plat-scale="'+plotScale+'" transform="translate('+centerX+' '+captionY+') scale('+1/magnification+')">'+parts.join('')+'</g>';
  }
  function base(g,opt,data,layout,detail){
   const {key,scale,tb}=layout,T=templates[key],f=T.fields,p=[],[x,y,w,h]=f.logo,county=clean(opt.county||g.tracts.find(t=>t.county)?.county);
   const place=[county&&!/county\b/i.test(county)?county+' County':county,opt.state].filter(Boolean).join(', ');
-  const sc='1" = '+Number(scale.toFixed(2))+"'";
+  const sc='1" = '+scaleText(scale)+"'";
   if(!county)g.warnings.add('County is missing.');
   if(!opt.client)g.warnings.add('Client name is blank.');
   const logo=opt.logo||defaultLogo;
   p.push(`<image x="${x}" y="${y-h}" width="${w}" height="${h}" href="${logo}"/>`);
-  p.push(referenceBar(f['1'][0],f.scale[1],layout.mag,scale,opt.scale));
+  p.push(referenceBar(f['1'][0],f.scale[1],layout.mag,scale));
 
   const wide=key==='B';
   if(wide){
@@ -10241,9 +10338,9 @@ Review the description, ties, ROW, extents and label placement against source re
   <div class="prcap">Plat logo</div><div style="display:flex;align-items:center;gap:12px"><img id="prLogoPreview" alt="Current plat logo" style="width:100px;height:50px;object-fit:contain;background:white"><label>Upload company logo<input type="file" accept="image/png,image/jpeg,image/webp" id="prLogo"></label></div><button id="prDefaultLogo" type="button" class="btn">Restore original logo</button> <small id="prLogoNote"></small>
   <label><input id="prBackground" type="checkbox" checked>Show aerial under drawing</label><small id="prImageStatus" aria-live="polite"></small>
   ${scaleManager('prScale')}
-  <label>Plot paper<select id="prPaper"><option value="legal">Legal · fit complete crossing</option><option value="plotter">Hold selected scale · enlarge paper if needed</option></select></label>
+  <label>Plot paper<select id="prPaper"><option value="plotter" selected>Hold selected scale · enlarge paper if needed</option><option value="legal">Fit legal paper · allow scale to change</option></select></label>
   <div class="prcap">Crossed properties</div>
-  <small>The full drawing area shows one tract’s complete centerline crossing, adjoining landowners and mapped survey detail. Auto prefers portrait. Legal sheets show the full crossing at the scale printed in the title block. Choose “Hold selected scale” to enlarge paper for long crossings. Choosing a scale switches to that mode. Edits apply only to this export.</small>
+  <small>The full drawing area shows one tract’s complete centerline crossing, adjoining landowners and mapped survey detail. Auto prefers portrait. The selected scale is held on every plat; larger tracts use larger paper when needed. “Fit legal paper” allows the scale to change, and the title block and scale bar show the actual plotted scale. Choosing a scale restores “Hold selected scale”. Edits apply only to this export.</small>
   <div style="margin:8px 0"><button class="btn" id="prAll">Select all</button> <button class="btn" id="prNone">Clear</button></div>
   <div id="prTracts">${data.tracts.map((t,i)=>`<div data-tract="${i}"><label style="display:flex;align-items:center"><input type="checkbox" checked data-k="enabled" aria-label="Include tract ${i+1}"> <input data-k="name" aria-label="Owner ${i+1}" placeholder="Enter recorded owner" value="${esc(t.name)}"></label><details ${t.name?'':'open'} style="margin:0 0 8px;border:0;padding:0 0 0 23px"><summary>${esc(t.tract||'Property '+(i+1))} · ${feet(t.ranges.reduce((s,[a,b])=>s+b-a,0))} ft</summary><div class="prgrid">${[['tract','Tract / ID'],['acre','Called acreage'],['survey','Survey'],['abstract','Abstract'],['county','County'],['deed','Deed / instrument']].map(([k,v])=>`<label>${v}<input data-k="${k}" value="${esc(t[k])}"></label>`).join('')}</div></details></div>`).join('')}</div>
   <div class="prcap">Current sheet</div><small>Subject and adjoining tracts. </small><small>Drag plan labels in the preview to move them. Leaders follow the feature. </small><button class="btn" id="prReset">Reset positions</button><div class="prgrid"><label>DXF layer colors<select id="prColors"><option value="map">TerraTrace map</option><option value="dwg">Johnson DWG • paper colors</option></select></label><label>DWG layout<select id="prLayout"><option value="auto">Auto · portrait preferred</option>${Object.keys(names).map(k=>'<option value="'+k+'">'+names[k]+'</option>').join('')}</select></label></div>

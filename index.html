@@ -205,6 +205,11 @@ header{border-bottom:1px solid #23282f!important;box-shadow:0 8px 24px rgba(0,0,
 #ttKmzExportBackdrop.open{display:flex}
 #ttKmzExportPanel{width:min(540px,96vw);max-height:min(86vh,740px);overflow:auto;background:#0b1016;border:1px solid #446073;border-radius:12px;box-shadow:0 24px 70px #000c;color:#e5f2f8;padding:18px;background-image:linear-gradient(130deg,rgba(18,26,30,.98),rgba(7,11,15,.97))}
 .tt-kmz-picking,.tt-kmz-picking .leaflet-interactive{cursor:crosshair}
+.tt-kmz-picking #ttSelectionInk{z-index:1000}
+#ttKmzPickBar{max-height:calc(100dvh - 108px);overflow:auto}
+#ttKmzPicked{display:flex;flex-wrap:wrap;gap:5px;max-height:15vh;overflow:auto;margin-bottom:6px}
+#ttKmzPicked button{padding:3px 7px;border:1px solid #b79c52;border-radius:5px;color:#ffe6a5;background:#322b1a;font:inherit;cursor:pointer}
+#ttKmzPickHits button[aria-pressed=true]{border-color:#e7c566}
 #alignSettings,#alignSheetReview{min-width:0;padding:0;margin:0;border:0}
 #alignSheetReview [hidden],#alignSettings[hidden],#alignSheetReview[hidden]{display:none}
 #modalbg .modal:has(#alignSheetReview:not([hidden])){width:min(1460px,98vw);padding:15px}
@@ -1344,7 +1349,9 @@ if(typeof module==='object'&&module.exports)module.exports=root.TTCADSymbols;
 })(typeof window!=='undefined'?window:globalThis);
 
 
-(()=>{'use strict';let kmzSelectedCL=null,kmzPILayer=null,stationingSelection=null;const $=id=>document.getElementById(id);const state={projectName:'Untitled Project',crs:'',cl:[],original:[],points:[],photos:[],lines:[],reference:[],gisLibrary:[],annotations:[],stationEquations:[],stationingOverlay:null,stationingVisible:true,dimensions:[],ownershipTracts:{},ownershipRows:[],ownershipRoute:null,tractFolders:{},tractDocuments:{},googleTractFolders:{},tractNotes:{},deletedTractNotes:{},buildSheets:{},ownershipSettings:{},cadStyle:structuredClone(TT_INTEGRITY_CAD_STYLE),cadCurrentLayer:'0',layerStyles:{},annotationStart:null,dimensionStart:[],mode:'select',history:[],drawing:[],inverse:[],counter:1,selectedLine:null,trimTarget:null};
+(()=>{'use strict';let kmzSelectedCL=null,kmzPILayer=null,stationingSelection=null;const $=id=>document.getElementById(id);const state={projectName:'Untitled Project',crs:'',cl:[],original:[],points:[],photos:[],lines:[],reference:[],gisLibrary:[],annotations:[],stationEquations:[],stationingOverlay:null,stationingVisible:true,dimensions:[],ownershipTracts:{},ownershipRows:[],ownershipLookup:null,ownershipRoute:null,tractFolders:{},tractDocuments:{},googleTractFolders:{},tractNotes:{},deletedTractNotes:{},buildSheets:{},ownershipSettings:{},cadStyle:structuredClone(TT_INTEGRITY_CAD_STYLE),cadCurrentLayer:'0',layerStyles:{},annotationStart:null,dimensionStart:[],mode:'select',history:[],drawing:[],inverse:[],counter:1,selectedLine:null,trimTarget:null};
+let ownershipPicking=false,ownershipStartClick=null,ownershipLoading=false;
+let ownershipMapColors=new Map();
 const OWNERSHIP_TRACKS={
  land:{
   name:'Land',fields:[
@@ -1380,6 +1387,14 @@ function saveCurrent(){const name=state.projectName;memoryProjects.set(name,stru
 async function refreshProjects(){knownProjects=await dbNames();projectList()}
 async function loadNamed(name){try{const obj=await dbGet(name);if(!obj)throw Error('Project not found');applyProject(obj,name);status('Opened '+name)}catch(e){alert(e.message)}}
 function applyProject(obj,name){ttObjectAppearance.close();ttPointImport.reset();ttCadSymbols.reset();ttSelectedNotes.clear();queueMicrotask(()=>window.ttUpdateTractProgress?.());$('showVertices').checked=false;kmzSelectedCL=null;stationingSelection=null;for(const k of ['crs','cl','original','points','photos','lines','reference','gisLibrary','annotations','stationEquations','stationingOverlay','stationingVisible','dimensions','counter','gisHiddenCategories','ownershipTracts','ownershipRows','ownershipRoute','tractFolders','tractDocuments','googleTractFolders','tractNotes','deletedTractNotes','buildSheets','ownershipSettings','layerStyles'])state[k]=obj[k]??({counter:1,crs:'',stationingOverlay:null,stationingVisible:true,ownershipTracts:{},ownershipRoute:null,ownershipSettings:{},layerStyles:{},tractFolders:{},tractDocuments:{},googleTractFolders:{}}[k]??[]);state.projectName=name||obj.projectName||'Untitled Project';
+ state.ownershipLookup=obj.ownershipLookup||null;
+ const legacy=state.reference.filter(g=>g?._ownershipSearch===true);
+ if(legacy.length){
+  if(!state.ownershipLookup)state.ownershipLookup={source:'hub',features:legacy.flatMap(asFeatures)};
+  const source=state.stationingOverlay?.source,group=source?.type==='reference'?state.reference[source.referenceIndex]:null;
+  state.reference=state.reference.filter(g=>!legacy.includes(g));
+  if(group){const index=state.reference.indexOf(group);if(index>=0)source.referenceIndex=index;else state.stationingOverlay=null;}
+ }
  // Restore legacy and current note formats; ownershipTracts is the canonical cloud-backed record.
  state.tractNotes=state.tractNotes&&typeof state.tractNotes==='object'&&!Array.isArray(state.tractNotes)?state.tractNotes:{};
  state.deletedTractNotes=state.deletedTractNotes&&typeof state.deletedTractNotes==='object'&&!Array.isArray(state.deletedTractNotes)?state.deletedTractNotes:{};
@@ -1426,7 +1441,7 @@ function init(){map=L.map('map',{zoomControl:false,preferCanvas:true}).setView([
  mapEl.addEventListener('touchstart',e=>{if(state.mode==='dimension'&&state.dimensionStart.length===2){dimensionTouchMoved=false;map.dragging.disable()}},{passive:true});
  mapEl.addEventListener('touchmove',e=>{if(state.mode==='dimension'&&state.dimensionStart.length===2&&e.touches.length===1){dimensionTouchMoved=true;const t=e.touches[0],r=mapEl.getBoundingClientRect();dimensionMove(map.containerPointToLatLng([t.clientX-r.left,t.clientY-r.top]));e.preventDefault()}},{passive:false});
  mapEl.addEventListener('touchend',e=>{if(state.mode==='dimension'&&state.dimensionStart.length===2&&dimensionTouchMoved){e.preventDefault();dimensionFinish();dimensionIgnoreClickUntil=Date.now()+450;dimensionTouchMoved=false;map.dragging.enable()}},{passive:false});
-map.on('moveend',()=>{if($('showVertices').checked)showKMZPIs();});map.on('zoomend',render);$('newProject').onclick=()=>{const name=prompt('New project name');if(!name?.trim())return;const n=name.trim();if(projectNames().includes(n))return alert('Project name already exists');if(!saveCurrent())return;Object.assign(state,{projectName:n,crs:'',cl:[],original:[],points:[],photos:[],lines:[],reference:[],gisLibrary:[],annotations:[],stationEquations:[],stationingOverlay:null,stationingVisible:true,dimensions:[],ownershipTracts:{},ownershipRows:[],ownershipRoute:null,tractFolders:{},tractDocuments:{},googleTractFolders:{},tractNotes:{},deletedTractNotes:{},buildSheets:{},ownershipSettings:{},cadStyle:structuredClone(TT_INTEGRITY_CAD_STYLE),cadCurrentLayer:'0',layerStyles:{},annotationStart:null,dimensionStart:[],counter:1,history:[],drawing:[],inverse:[],selectedLine:null,trimTarget:null});stationingSelection=null;$('stationingStart').value='0+00';$('showStationing').checked=true;$('proj').value='';$('epsg').value='';render();ownershipRefresh();ttRefreshSettings();saveCurrent()};$('openLocalProject').onclick=()=>{const n=$('projectSelect').value;if(!n){$('fileProject').click();return;}saveCurrent();loadNamed(n)};$('saveLocalProject').onclick=()=>download(state.projectName.replace(/[^a-z0-9_-]/gi,'_')+'_TerraTrace.json',new Blob([JSON.stringify(projectSnapshot(),null,2)],{type:'application/json'}));$('renameProject').onclick=async()=>{const old=state.projectName,n=prompt('Rename project',old)?.trim();if(!n||n===old)return;if(projectNames().includes(n))return alert('Name already exists');try{const data=await dbGet(old)||projectSnapshot();data.projectName=n;await dbSet(n,data);await dbDelete(old);state.projectName=n;await refreshProjects();status('Renamed '+old+' to '+n);}catch(e){alert(e.message)}};$('deleteProject').onclick=async()=>{const n=$('projectSelect').value;if(!n||!confirm('Delete local project '+n+'? Export a ZIP backup first.'))return;try{await dbDelete(n);await refreshProjects();const names=projectNames();if(names.length)await loadNamed(names[0]);else{Object.assign(state,{projectName:'Untitled Project',crs:'',cl:[],original:[],points:[],photos:[],lines:[],reference:[],gisLibrary:[],annotations:[],stationEquations:[],stationingOverlay:null,stationingVisible:true,dimensions:[],ownershipTracts:{},ownershipRows:[],ownershipRoute:null,tractFolders:{},tractDocuments:{},googleTractFolders:{},tractNotes:{},deletedTractNotes:{},buildSheets:{},ownershipSettings:{},cadStyle:structuredClone(TT_INTEGRITY_CAD_STYLE),cadCurrentLayer:'0',layerStyles:{},annotationStart:null,dimensionStart:[],counter:1,history:[]});render();saveCurrent()}}catch(e){alert(e.message)}};$('menuBtn').onclick=()=>toggle();$('closeMenu').onclick=()=>toggle(false);$('epsg').onchange=()=>{const def=EPSG_DEFS[$('epsg').value];if(def){$('proj').value=def;try{proj4(def,WGS,[0,0]);state.crs=def;render();persist();status('EPSG:'+ $('epsg').value+' selected')}catch(e){alert(e.message)}}};$('saveCrs').onclick=()=>{try{const v=$('proj').value.trim();if(!v)throw Error('Enter a PROJ4 definition.');proj4(v,WGS,[0,0]);state.crs=v;render();persist();status('CRS applied')}catch(e){alert(e.message)}};$('gps').onclick=()=>stopGPS();$('gpsCenter').onclick=locateGPS;setupGISUI();$('loadCL').onclick=()=>$('fileCL').click();$('loadProject').onclick=()=>$('fileProject').click();$('fileCL').onchange=e=>importCL(e.target.files[0]);$('fileGIS').onchange=e=>importGIS(e.target.files[0]);$('fileProject').onchange=async e=>{try{await openProject(e.target.files[0])}finally{e.target.value=''}};$('saveProject').onclick=()=>download((state.projectName.replace(/[^a-z0-9_-]/gi,'_')+'_TerraTrace_Field_Software.json'),new Blob([JSON.stringify(projectSnapshot(),null,2)],{type:'application/json'}));$('fetchGeo').onclick=async()=>{try{const r=await fetch($('geoUrl').value);if(!r.ok)throw Error('HTTP '+r.status);addGeoJSON(await r.json());status('GeoJSON loaded')}catch(e){alert('Could not load URL: '+e.message+' (check CORS and permissions)')}};document.querySelectorAll('.mode').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));$('finishLine').onclick=finishLine;$('finishIntersectLines').onclick=ttFinishIntersect;updateUndoButton();$('undo').onclick=()=>{if(!state.history.length){status('No earlier edits to undo');return;}const previous=JSON.parse(state.history.pop());if(previous.ownershipCheck)undoTractStatus(previous.ownershipCheck);else for(const key of Object.keys(previous))state[key]=previous[key];kmzSelectedCL=null;state.selectedLine=null;state.trimTarget=null;state.drawing=[];render();if(previous.ownershipCheck)ownershipRefresh();persist();updateUndoButton();status('Edit undone — '+state.history.length+' earlier edit(s) available');};$('resetCL').onclick=()=>{if(!confirm('Restore original CL geometry?'))return;remember();state.cl=structuredClone(state.original);state.stationEquations=[];render();persist()};$('showOriginal').onchange=render;$('showCad').onchange=render;$('showVertices').onchange=()=>render();$('showRef').onchange=render;$('showAnnotations').onchange=render;$('keyinPoint').onclick=keyInSurveyPoint;$('photoReport').onclick=()=>beginPhotoReportPick('html');$('kmz').onclick=openKmzExportDialog;$('dxf').onclick=openDxfExportDialog;$('ttDxfCrsHelper').onclick=ttDownloadCivilCRSHelper;$('exportSelectedKmzCL').onclick=exportSelectedKMZCL;$('exportCADPointsCSV').onclick=beginCADPointsCSVExport;$('kmzBendSummary').onclick=showKMZBendSummary;$('showStationing').onchange=()=>{state.stationingVisible=$('showStationing').checked;render();persist()};$('setStationing').onclick=()=>setMapStationing(false);$('redoStationing').onclick=()=>setMapStationing(true);$('addEquation').onclick=()=>editStationEquation();$('manageEquations').onclick=manageStationEquations;$('modalCancel').onclick=()=>{closeModal();$('modalOK').style.display='';};setMode('select')};function toggle(v){$('drawer').classList.toggle('open',v===undefined?!$('drawer').classList.contains('open'):v)}function setMode(m){ttMapSelection.reset();ttClearIntersectSelection();cadOperation=null;if(ttRubberBand){map.removeLayer(ttRubberBand);ttRubberBand=null}state.mode=m;ttCadSymbols.modeChanged(m);if(m!=='alignmentPick')window.dispatchEvent(new Event('tt-alignment-mode-exit'));if(gisPreview)gisPreview.clearLayers();gisArea=[];gisRoute=null;state.inverse=[];state.selectedLine=null;ttOffsetSelection=null;ttDrawCursor=null;state.trimTarget=null;state.annotationStart=null;state.dimensionStart=[];dimensionPreview=null;if(map)map.dragging.enable();document.querySelectorAll('.mode').forEach(b=>b.classList.toggle('active',b.dataset.mode===m));$('modeText').textContent=m.toUpperCase();status(m==='exportSurveyVertices'?'Tap the line to export ALL its vertices to CSV':m==='photoReportPick'?'Tap the imported KMZ/KML line near the START end to generate photo report with stations':m==='exportKmzCL'?'Tap a line imported from KMZ/KML to display its PI vertices and export coordinates':m==='delete'?'Tap a CAD point, photo pin, line or vertex to delete':m==='addVertex'?'Tap an imported KMZ/KML line or the edited centerline to insert a vertex':m==='editLine'?'Tap a CAD line or centerline segment to insert a vertex; switch to Select to drag it':m==='stationEquation'?'Tap a centerline vertex to enter BACK and AHEAD stations':m==='dimension'?'Tap first point, second point, then tap where to place the dimension line':m==='annotation'?'Tap the arrow tip (target), then tap where its text should appear':m==='photo'?'Tap map to place a photo pin':m==='gisPickLine'?'Tap any part of a KMZ or CAD line; its FULL length will be buffered':m==='gisPickArea'?'Tap ONE map position to search a circle at your entered buffer radius':m==='inverse'?'Tap first position on any line or map, then tap second position to calculate distance and bearing':m==='intersectLines'?'INTERSECT: tap a segment on the first CAD/KMZ line, then tap the second. Endpoints meet at the corner. Finish to exit':m==='offset'?'Tap a CAD/KMZ segment between two vertices, then tap the offset side':m==='trim'?'TRIM: Tap the cutting line first, then tap the section of another line to remove':m==='draw'?'Pick starting point, move pointer to preview next segment, tap to place; Finish Polyline':m.toUpperCase());render()}
+map.on('moveend',()=>{if($('showVertices').checked)showKMZPIs();});map.on('zoomend',render);$('newProject').onclick=()=>{const name=prompt('New project name');if(!name?.trim())return;const n=name.trim();if(projectNames().includes(n))return alert('Project name already exists');if(!saveCurrent())return;Object.assign(state,{projectName:n,crs:'',cl:[],original:[],points:[],photos:[],lines:[],reference:[],gisLibrary:[],annotations:[],stationEquations:[],stationingOverlay:null,stationingVisible:true,dimensions:[],ownershipTracts:{},ownershipRows:[],ownershipLookup:null,ownershipRoute:null,tractFolders:{},tractDocuments:{},googleTractFolders:{},tractNotes:{},deletedTractNotes:{},buildSheets:{},ownershipSettings:{},cadStyle:structuredClone(TT_INTEGRITY_CAD_STYLE),cadCurrentLayer:'0',layerStyles:{},annotationStart:null,dimensionStart:[],counter:1,history:[],drawing:[],inverse:[],selectedLine:null,trimTarget:null});stationingSelection=null;$('stationingStart').value='0+00';$('showStationing').checked=true;$('proj').value='';$('epsg').value='';render();ownershipRefresh();ttRefreshSettings();saveCurrent()};$('openLocalProject').onclick=()=>{const n=$('projectSelect').value;if(!n){$('fileProject').click();return;}saveCurrent();loadNamed(n)};$('saveLocalProject').onclick=()=>download(state.projectName.replace(/[^a-z0-9_-]/gi,'_')+'_TerraTrace.json',new Blob([JSON.stringify(projectSnapshot(),null,2)],{type:'application/json'}));$('renameProject').onclick=async()=>{const old=state.projectName,n=prompt('Rename project',old)?.trim();if(!n||n===old)return;if(projectNames().includes(n))return alert('Name already exists');try{const data=await dbGet(old)||projectSnapshot();data.projectName=n;await dbSet(n,data);await dbDelete(old);state.projectName=n;await refreshProjects();status('Renamed '+old+' to '+n);}catch(e){alert(e.message)}};$('deleteProject').onclick=async()=>{const n=$('projectSelect').value;if(!n||!confirm('Delete local project '+n+'? Export a ZIP backup first.'))return;try{await dbDelete(n);await refreshProjects();const names=projectNames();if(names.length)await loadNamed(names[0]);else{Object.assign(state,{projectName:'Untitled Project',crs:'',cl:[],original:[],points:[],photos:[],lines:[],reference:[],gisLibrary:[],annotations:[],stationEquations:[],stationingOverlay:null,stationingVisible:true,dimensions:[],ownershipTracts:{},ownershipRows:[],ownershipLookup:null,ownershipRoute:null,tractFolders:{},tractDocuments:{},googleTractFolders:{},tractNotes:{},deletedTractNotes:{},buildSheets:{},ownershipSettings:{},cadStyle:structuredClone(TT_INTEGRITY_CAD_STYLE),cadCurrentLayer:'0',layerStyles:{},annotationStart:null,dimensionStart:[],counter:1,history:[]});render();saveCurrent()}}catch(e){alert(e.message)}};$('menuBtn').onclick=()=>toggle();$('closeMenu').onclick=()=>toggle(false);$('epsg').onchange=()=>{const def=EPSG_DEFS[$('epsg').value];if(def){$('proj').value=def;try{proj4(def,WGS,[0,0]);state.crs=def;render();persist();status('EPSG:'+ $('epsg').value+' selected')}catch(e){alert(e.message)}}};$('saveCrs').onclick=()=>{try{const v=$('proj').value.trim();if(!v)throw Error('Enter a PROJ4 definition.');proj4(v,WGS,[0,0]);state.crs=v;render();persist();status('CRS applied')}catch(e){alert(e.message)}};$('gps').onclick=()=>stopGPS();$('gpsCenter').onclick=locateGPS;setupGISUI();$('loadCL').onclick=()=>$('fileCL').click();$('loadProject').onclick=()=>$('fileProject').click();$('fileCL').onchange=e=>importCL(e.target.files[0]);$('fileGIS').onchange=e=>importGIS(e.target.files[0]);$('fileProject').onchange=async e=>{try{await openProject(e.target.files[0])}finally{e.target.value=''}};$('saveProject').onclick=()=>download((state.projectName.replace(/[^a-z0-9_-]/gi,'_')+'_TerraTrace_Field_Software.json'),new Blob([JSON.stringify(projectSnapshot(),null,2)],{type:'application/json'}));$('fetchGeo').onclick=async()=>{try{const r=await fetch($('geoUrl').value);if(!r.ok)throw Error('HTTP '+r.status);addGeoJSON(await r.json());status('GeoJSON loaded')}catch(e){alert('Could not load URL: '+e.message+' (check CORS and permissions)')}};document.querySelectorAll('.mode').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));$('finishLine').onclick=finishLine;$('finishIntersectLines').onclick=ttFinishIntersect;updateUndoButton();$('undo').onclick=()=>{if(!state.history.length){status('No earlier edits to undo');return;}const previous=JSON.parse(state.history.pop());if(previous.ownershipCheck)undoTractStatus(previous.ownershipCheck);else for(const key of Object.keys(previous))state[key]=previous[key];kmzSelectedCL=null;state.selectedLine=null;state.trimTarget=null;state.drawing=[];render();if(previous.ownershipCheck||Object.hasOwn(previous,'ownershipRows'))ownershipRefresh();persist();updateUndoButton();status('Edit undone — '+state.history.length+' earlier edit(s) available');};$('resetCL').onclick=()=>{if(!confirm('Restore original CL geometry?'))return;remember();state.cl=structuredClone(state.original);state.stationEquations=[];render();persist()};$('showOriginal').onchange=render;$('showCad').onchange=render;$('showVertices').onchange=()=>render();$('showRef').onchange=render;$('showAnnotations').onchange=render;$('keyinPoint').onclick=keyInSurveyPoint;$('photoReport').onclick=()=>beginPhotoReportPick('html');$('kmz').onclick=openKmzExportDialog;$('dxf').onclick=openDxfExportDialog;$('ttDxfCrsHelper').onclick=ttDownloadCivilCRSHelper;$('exportSelectedKmzCL').onclick=exportSelectedKMZCL;$('exportCADPointsCSV').onclick=beginCADPointsCSVExport;$('kmzBendSummary').onclick=showKMZBendSummary;$('showStationing').onchange=()=>{state.stationingVisible=$('showStationing').checked;render();persist()};$('setStationing').onclick=()=>setMapStationing(false);$('redoStationing').onclick=()=>setMapStationing(true);$('addEquation').onclick=()=>editStationEquation();$('manageEquations').onclick=manageStationEquations;$('modalCancel').onclick=()=>{closeModal();$('modalOK').style.display='';};setMode('select')};function toggle(v){$('drawer').classList.toggle('open',v===undefined?!$('drawer').classList.contains('open'):v)}function setMode(m){if(m!=='gisPickLine'){ownershipPicking=false;ownershipStartClick=null;}ttMapSelection.reset();ttClearIntersectSelection();cadOperation=null;if(ttRubberBand){map.removeLayer(ttRubberBand);ttRubberBand=null}state.mode=m;ttCadSymbols.modeChanged(m);if(m!=='alignmentPick')window.dispatchEvent(new Event('tt-alignment-mode-exit'));if(gisPreview)gisPreview.clearLayers();gisArea=[];gisRoute=null;state.inverse=[];state.selectedLine=null;ttOffsetSelection=null;ttDrawCursor=null;state.trimTarget=null;state.annotationStart=null;state.dimensionStart=[];dimensionPreview=null;if(map)map.dragging.enable();document.querySelectorAll('.mode').forEach(b=>b.classList.toggle('active',b.dataset.mode===m));$('modeText').textContent=m.toUpperCase();status(m==='exportSurveyVertices'?'Tap the line to export ALL its vertices to CSV':m==='photoReportPick'?'Tap the imported KMZ/KML line near the START end to generate photo report with stations':m==='exportKmzCL'?'Tap a line imported from KMZ/KML to display its PI vertices and export coordinates':m==='delete'?'Tap a CAD point, photo pin, line or vertex to delete':m==='addVertex'?'Tap an imported KMZ/KML line or the edited centerline to insert a vertex':m==='editLine'?'Tap a CAD line or centerline segment to insert a vertex; switch to Select to drag it':m==='stationEquation'?'Tap a centerline vertex to enter BACK and AHEAD stations':m==='dimension'?'Tap first point, second point, then tap where to place the dimension line':m==='annotation'?'Tap the arrow tip (target), then tap where its text should appear':m==='photo'?'Tap map to place a photo pin':m==='gisPickLine'?'Tap any part of a KMZ or CAD line; its FULL length will be buffered':m==='gisPickArea'?'Tap ONE map position to search a circle at your entered buffer radius':m==='inverse'?'Tap first position on any line or map, then tap second position to calculate distance and bearing':m==='intersectLines'?'INTERSECT: tap a segment on the first CAD/KMZ line, then tap the second. Endpoints meet at the corner. Finish to exit':m==='offset'?'Tap a CAD/KMZ segment between two vertices, then tap the offset side':m==='trim'?'TRIM: Tap the cutting line first, then tap the section of another line to remove':m==='draw'?'Pick starting point, move pointer to preview next segment, tap to place; Finish Polyline':m.toUpperCase());render()}
 function deleteItem(kind,i,j){if(!confirm('Delete '+kind+'?'))return;remember();if(kind==='CL vertex'){if(state.cl.length<=2)return alert('A centerline needs at least two vertices');state.cl.splice(i,1);state.stationEquations=(state.stationEquations||[]).filter(x=>x.vertex!==i).map(x=>({...x,vertex:x.vertex>i?x.vertex-1:x.vertex}))}else if(kind==='line vertex'){if(state.lines[i].length<=2)return alert('A polyline needs at least two vertices. Delete the line instead.');state.lines[i].splice(j,1)}else if(kind==='CAD line')state.lines.splice(i,1);else if(kind==='CAD point')state.points.splice(i,1);else if(kind==='photo pin')state.photos.splice(i,1);else if(kind==='annotation')state.annotations.splice(i,1);else if(kind==='dimension')state.dimensions.splice(i,1);render();persist()}
 
 // A shared object editor for native geometry and loaded GIS/KML features.
@@ -1562,10 +1577,27 @@ const ttMapSelection=(()=>{
   if(selected.size){
    const rows=catalog();for(const id of selected){const row=rows.get(id);if(!row){selected.delete(id);continue;}for(const part of row.parts)ink(part,'#08dcff',4);}
   }
-  if(kmzPicker?.items.size){
-   for(const row of catalog().values())for(const part of row.parts){
-    if(kmzPicker.items.has(part.loc?.raw?part.loc.group:part.target?.feature||row.record))ink(part,'#ffda45',5);
+  if(kmzPicker){
+   const pointed=kmzPicker.choice??(kmzPicker.pointer?kmzHits(kmzPicker.pointer)[0]:null);
+   canvas.dataset.hover=pointed?'kmz':'';
+   const hot=[];
+   if(pointed||kmzPicker.items.size)for(const row of catalog().values())for(const part of row.parts){
+    const key=part.loc?.raw?part.loc.group:part.target?.feature||row.record;
+    if(kmzPicker.items.has(key)){ink(part,'#3e2c09',9);ink(part,'#ffda45',5);}
+    if(key===pointed?.key)hot.push(part);
    }
+   // Shade polygon interiors together so holes stay open under the cursor.
+   const polygons=new Map();
+   for(const part of hot)if(part.closed){
+    if(!polygons.has(part.layer))polygons.set(part.layer,[]);
+    polygons.get(part.layer).push(part.points);
+   }
+   c.fillStyle='rgba(90,251,255,.14)';
+   for(const rings of polygons.values()){
+    c.beginPath();for(const ring of rings){ring.forEach((v,i)=>i?c.lineTo(v.x,v.y):c.moveTo(v.x,v.y));c.closePath();}
+    c.fill('evenodd');
+   }
+   for(const part of hot){const width=Math.min(30,Math.max(6,(Number(part.layer.options.weight)||2)+3));ink(part,'#103744',width+4);ink(part,'#5afbff',width);}
   }
   if(moving&&moving.cursor){
    const row=catalog().get(moving.record);
@@ -1894,30 +1926,47 @@ const ttMapSelection=(()=>{
  }
  function tapKmz(event){
   if(!kmzPicker||kmzPicker.busy)return;
-  const {panel,items}=kmzPicker,hits=kmzHits(event),list=panel.querySelector('#ttKmzPickHits'),note=panel.querySelector('p');
-  list.replaceChildren();
-  function toggleItem(item){
-   const removing=items.has(item.key);
-   if(removing)items.delete(item.key);else items.set(item.key,item);
-   note.textContent=(removing?'Removed ':'Picked ')+item.name;
-   list.replaceChildren();kmzPicker.update();redraw();
-  }
-  if(!hits.length){note.textContent='Tap a visible line, boundary, annotation, dimension or station label.';return;}
-  if(hits.length===1){toggleItem(hits[0]);return;}
-  note.textContent='Choose the feature at this location.';
+  const picker=kmzPicker,{panel,items}=picker,hits=kmzHits(event),list=panel.querySelector('#ttKmzPickHits'),note=panel.querySelector('p');
+  list.replaceChildren();kmzPicker.choice=null;
+  if(!hits.length){note.textContent='Pick another feature or export the current selection.';return;}
+  if(hits.length===1){kmzPicker.toggleItem(hits[0]);return;}
+  note.textContent='Features overlap here. Select each one to include.';
   for(const item of hits){
    const button=document.createElement('button');button.className='btn';button.type='button';
-   button.textContent=(items.has(item.key)?'Remove ':'Pick ')+item.name+(item.source?' · '+item.source:'')+(item.number?' (#'+item.number+')':'');
-   button.onclick=()=>toggleItem(item);list.append(button);
+   const label=item.name+(item.source?' · '+item.source:'')+(item.number?' (#'+item.number+')':'');
+   const show=()=>{picker.choice=item;redraw();},hide=()=>{picker.choice=null;redraw();};
+   button.textContent=label;button.setAttribute('aria-pressed',String(items.has(item.key)));
+   button.onpointerenter=button.onfocus=show;button.onpointerleave=button.onblur=hide;
+   button.onclick=()=>kmzPicker.toggleItem(item);button.ttKmzKey=item.key;
+   list.append(button);
   }
  }
  function beginKmzPick(back){
   setMode('kmzPick');toggle(false);map.closePopup();
   const panel=document.createElement('section');panel.id='ttKmzPickBar';panel.setAttribute('aria-label','Pick features for KMZ');
-  panel.innerHTML='<b>Pick features for KMZ</b><p class="note" aria-live="polite">Tap a feature to select it. Tap again to remove it.</p><div id="ttKmzPickHits"></div><div class="flex"><button type="button" class="btn" data-back>Back to layers</button><button type="button" class="btn primary" data-export disabled></button></div>';
+  panel.innerHTML='<b>Pick features for KMZ</b><p class="note" aria-live="polite">Click or tap each feature to add it. Pick again to remove it.</p><div id="ttKmzPicked" aria-label="Picked features"></div><div id="ttKmzPickHits"></div><div class="flex"><button type="button" class="btn" data-back>Back to layers</button><button type="button" class="btn primary" data-export disabled></button></div>';
   document.body.append(panel);
   const button=panel.querySelector('[data-export]'),backBtn=panel.querySelector('[data-back]'),items=new Map();
-  const picker={panel,items,busy:false,update(){button.textContent='Export picked ('+items.size+')';button.disabled=picker.busy||!items.size;}};
+  const picked=panel.querySelector('#ttKmzPicked'),message=panel.querySelector('p');
+  const picker={panel,items,pointer:null,choice:null,busy:false,
+   toggleItem(item){
+    if(picker.busy)return;
+    const removing=items.has(item.key);
+    if(removing)items.delete(item.key);else items.set(item.key,item);
+    message.textContent=(removing?'Removed ':'Picked ')+item.name;
+    picker.update();redraw();
+   },
+   update(){
+    button.textContent='Export picked ('+items.size+')';button.disabled=picker.busy||!items.size;
+    for(const option of panel.querySelectorAll('#ttKmzPickHits button'))option.setAttribute('aria-pressed',String(items.has(option.ttKmzKey)));
+    picked.replaceChildren();
+    for(const item of items.values()){
+     const chip=document.createElement('button');chip.type='button';chip.textContent=item.name+' ×';
+     chip.setAttribute('aria-label','Remove '+item.name);chip.title=item.source||item.name;
+     chip.onclick=()=>picker.toggleItem(item);picked.append(chip);
+    }
+   }
+  };
   function leave(){if(kmzPicker!==picker||picker.busy)return;setMode('select');back();}
   picker.onKey=e=>{if(e.key==='Escape'){e.preventDefault();leave();}};
   backBtn.onclick=leave;
@@ -1955,6 +2004,10 @@ const ttMapSelection=(()=>{
   },true);
   el.addEventListener('pointermove',e=>{
    const q=screen(e);
+   if(kmzPicker){
+    kmzPicker.choice=null;kmzPicker.pointer=!e.buttons&&e.pointerType!=='touch'&&!ui(e)?e:null;
+    redraw();return;
+   }
    if(moving){moving.cursor=q;redraw();return;}
    if(gesture&&gesture.id===e.pointerId){
     if(q.distanceTo(gesture.start)<4&&!gesture.dragged)return;
@@ -1964,7 +2017,7 @@ const ttMapSelection=(()=>{
    }
    if(['stationPick','alignmentPick'].includes(state.mode)&&!e.buttons&&!ui(e)){lastMouse=q;redraw();}
   },true);
-  el.addEventListener('pointerleave',()=>{lastMouse=null;redraw();});
+  el.addEventListener('pointerleave',()=>{lastMouse=null;if(kmzPicker)kmzPicker.pointer=null;redraw();});
   window.addEventListener('pointerup',e=>{
    if(!gesture||e.pointerId!==gesture.id)return;
    if(gesture.active&&gesture.dragged){boxSelect(L.bounds(gesture.start,screen(e)),gesture.add);e.preventDefault();e.stopPropagation();}
@@ -3696,13 +3749,21 @@ const ttLayerManager = (() => {
   if(!info.kml&&!info.assignedBaseColor)info.defaultSize=boundedSize(base.weight,info.defaultSize);
   const result=mapStyle(info,base);
   if(isPoint(f)&&f.properties?._ttMarkerSize)result.radius=f.properties._ttMarkerSize/2;
-  if(f.properties?._ownershipStyled&&/Polygon$/.test(f.geometry?.type||''))result.fillColor=f.properties._fillColor;
+  const tract=ownershipMapColors.size&&/(Polygon|LineString)$/.test(f.geometry?.type)&&isTractFeature(f,g?._sourceName||sourceName)&&ownershipMapColors.get(ownershipKey(f));
+  if(tract){
+   result.color=tract;
+   if(tractGeometry(f))Object.assign(result,{fill:true,fillColor:tract,fillOpacity:.5,ttSourceFill:base.fill,ttSourceFillColor:base.fillColor,ttSourceFillOpacity:base.fillOpacity});
+  }
   else if(isPoint(f)||(validColor(info.objectColor)&&/Polygon$/.test(f.geometry?.type||'')))result.fillColor=result.color;
   return result;
  }
  function mapCAD(key,base,highlight=false){
   const d=cadDescriptor(key),original={...base,color:d.baseColor};
   const opts=mapStyle(d,original);
+  if(ownershipMapColors.size&&key.startsWith('cad:')&&isTractLabel(d.name)){
+   const f=nativeTractLine(state.lines[Number(key.slice(4))]),color=f&&ownershipMapColors.get(ownershipKey(f));
+   if(color){opts.color=color;if(tractGeometry(f))Object.assign(opts,{fill:true,fillColor:color,fillOpacity:.5});}
+  }
   if(highlight){opts.color=base.color;opts.weight=Math.max(opts.weight,base.weight);opts.ttStrokeWidth=opts.weight;opts.ttBaseWeight=opts.weight;}
   return opts;
  }
@@ -3838,7 +3899,7 @@ const ttLayerManager = (() => {
  function restyleExternal(){
   for(const layer of externalLayers()){
    if(!layer.setStyle)continue;
-   const base=layer._ttLayerStyleBase||(layer._ttLayerStyleBase={color:layer.options.ttSourceColor||layer.options.color||'#ffcc73',weight:layer.options.ttSourceWeight||layer.options.ttBaseWeight||layer.options.weight||1.5,dashArray:layer.options.dashArray||null,dashOffset:layer.options.dashOffset||null,lineCap:layer.options.lineCap,lineJoin:layer.options.lineJoin,opacity:layer.options.opacity??1,stroke:layer.options.stroke!==false});
+   const base=layer._ttLayerStyleBase||(layer._ttLayerStyleBase={fill:layer.options.ttSourceFill??(layer.feature?.geometry?.type?.endsWith('Polygon')||false),fillColor:layer.options.ttSourceFillColor??layer.options.fillColor,fillOpacity:layer.options.ttSourceFillOpacity??layer.options.fillOpacity,color:layer.options.ttSourceColor||layer.options.color||'#ffcc73',weight:layer.options.ttSourceWeight||layer.options.ttBaseWeight||layer.options.weight||1.5,dashArray:layer.options.dashArray||null,dashOffset:layer.options.dashOffset||null,lineCap:layer.options.lineCap,lineJoin:layer.options.lineJoin,opacity:layer.options.opacity??1,stroke:layer.options.stroke!==false});
    layer.setStyle(mapFeature(layer.feature,null,base,layer._ttAlignmentPreviewSource));
   }
  }
@@ -6360,15 +6421,20 @@ function ttSettingsUI(){
  document.getElementById('ttRemoveLogo').onclick=()=>{state.ownershipSettings=state.ownershipSettings||{};state.ownershipSettings.logo='';document.getElementById('ttLogoInput').value='';ttRefreshSettings();persist();};
  ttRefreshSettings();
 }
-let ownershipPicking=false,ownershipStartClick=null,ownershipLoading=false;
-const ownershipKey=f=>{
+
+function ownershipKey(f){
  const p=f.properties||{};
+ if(p._ownershipKey)return String(p._ownershipKey);
  const id=['PROP_ID','PARCEL_ID','Parcel_ID','parcel_id','GEO_ID','ACCOUNT','ACCOUNT_ID','R000','PID','GIS_NAME','_id','id'].map(k=>p[k]).find(x=>x!==undefined&&x!==null&&String(x).trim());
  // Include source layer to distinguish identical parcel IDs from different counties.
  const source=String(p._source||p._layer||p._category||p._gisCategory||'parcel').split(/[\\/]/).pop();
- return String(id||source+'|'+JSON.stringify(f.geometry?.coordinates||[]).slice(0,150));
+ if(id)return String(id);
+ const oldKey=source+'|'+JSON.stringify(f.geometry?.coordinates||[]).slice(0,150);
+ if(Object.hasOwn(state.ownershipTracts||{},oldKey))return oldKey;
+ const tract=p.TRACT_NO??p.TRACT_NUMBER??p.TRACT_ID??p.PARCELID;
+ return tract!=null&&String(tract).trim()?String(tract):oldKey;
 };
-function ownershipDetails(f){const p=f.properties||{};const pick=(keys,def='')=>keys.map(k=>p[k]).find(v=>v!==undefined&&v!==null&&String(v).trim())??def;return {owner:String(pick(['OWNER_NAME','OWNER','OWNERNM','OWNER_NM','OWNERNAME','OwnerName','ownername','owner_name','owner','LANDOWNER','Landowner','LAND_OWNER','OWNR_NAME','PROP_OWNER','SITUS_NAME','Name','name'],'NO OWNER DATA')),parcel:String(pick(['PROP_ID','PARCEL_ID','parcel_id','GEO_ID','ACCOUNT','ACCOUNT_ID','GIS_NAME','id'],ownershipKey(f)))};}
+function ownershipDetails(f){const p=f.properties||{};const pick=(keys,def='')=>keys.map(k=>p[k]).find(v=>v!==undefined&&v!==null&&String(v).trim())??def;return {owner:String(pick(['OWNER_NAME','OWNER','OWNERNM','OWNER_NM','OWNERNAME','OwnerName','ownername','owner_name','owner','LANDOWNER','Landowner','LAND_OWNER','OWNR_NAME','PROP_OWNER','OWNER1','OWNER_1','NAME1','SITUS_NAME','Name','name'],'NO OWNER DATA')),parcel:String(pick(['PROP_ID','PARCEL_ID','parcel_id','GEO_ID','ACCOUNT','ACCOUNT_ID','GIS_NAME','id'],ownershipKey(f)))};}
 function ownershipColor(flags,view,colors){
  const key=OWNERSHIP_TRACKS[view].priority.find(k=>flags[k]);
  return key?colors[key]:'#75818c';
@@ -6417,36 +6483,10 @@ function ownershipProgress(){
  return {view,name:OWNERSHIP_TRACKS[view].name,cards};
 }
 function ownershipApplyColors(){
- // Style the COMPLETE original parcel polygons, never the line-search corridor.
- // Search radius is used for finding candidates only; it is not rendered.
- const view=ownershipView(),colors=ownershipPalette(view),ownershipKeys=new Set((state.ownershipRows||[]).map(r=>r.key));
- for(const collection of state.reference){
-  if(!collection._ownershipSearch)continue;
-  for(const f of collection.features||(collection.type==='Feature'?[collection]:[])){
-   if(!/Polygon/.test(f.geometry?.type||''))continue;
-   const key=f.properties?._ownershipKey||ownershipKey(f);
-   (f.properties||={})._ownershipKey=key;
-   ownershipKeys.add(key);
-  }
- }
- for(const collection of state.reference){
-  for(const f of collection.features||(collection.type==='Feature'?[collection]:[])){
-   if(!/Polygon/.test(f.geometry?.type||''))continue;
-   const p=f.properties||(f.properties={});
-   const key=p._ownershipKey||ownershipKey(f);
-   if(!p._ownershipParcel&&!ownershipKeys.has(key))continue;
-   const flags=ownershipFlags(key,view),color=ownershipColor(flags,view,colors);
-   p._ownershipKey=key;
-   p._fillColor=color;
-   p._color=color;
-   p._fillOpacity=0.5;
-   p._fillEnabled=true;
-   p._outlineEnabled=true;
-   p._strokeOpacity=1;
-   p._width=2;
-   p._ownershipStyled=true;
-  }
- }
+ const view=ownershipView(),colors=ownershipPalette(view);
+ const next=new Map((state.ownershipRows||[]).map(row=>[row.key,ownershipColor(ownershipFlags(row.key,view),view,colors)]));
+ if(next.size===ownershipMapColors.size&&[...next].every(([k,v])=>ownershipMapColors.get(k)===v))return;
+ ownershipMapColors=next;ttLayerManager.restyleExternal();
 }
 // Stations derive from measured project CRS XY distances (US survey ft for ftUS project CRS).
 function ownershipBuildRows(route,parcels){
@@ -6550,7 +6590,8 @@ function ttGeneratePrelimPlats(){
  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   // Draw actual complete parcel GeoJSON; prefer the largest valid footprint for
   // repeated parcel IDs instead of the search corridor or an earlier clipped copy.
-  const parcelLayers=(state.reference||[]).filter(g=>g._ownershipSearch || /parcel|landowner|ownership|tract/i.test([g.name,g.title,g.category,g.type,g._sourceName].filter(Boolean).join(' ')) || (g.features||[]).some(f=>/land_parcel|parcel|tract|ownership/i.test(String(f.properties?._category||''))));
+  const parcelLayers=state.ownershipLookup?[]:(state.reference||[]).filter(g=>g._ownershipSearch || /parcel|landowner|ownership|tract/i.test([g.name,g.title,g.category,g.type,g._sourceName].filter(Boolean).join(' ')) || (g.features||[]).some(f=>/land_parcel|parcel|tract|ownership/i.test(String(f.properties?._category||''))));
+  parcelLayers.push({features:state.ownershipLookup?.features||[]});
   const parcelByKey=new Map();
   const geoArea=q=>{try{return turf.area(q)||0}catch(e){return 0}};
   for(const g of parcelLayers)for(const q of g.features||[]){
@@ -6860,18 +6901,79 @@ function ownershipRouteSelected(){
  let route=Array.isArray(gisRoute)?gisRoute:gisRoute?.multi?.[0];if(!route||route.length<2)return alert('Select a continuous line for ownership stationing. Multipart lines require a single route.');
  route=structuredClone(route);
  if(ownershipStartClick){const click=[ownershipStartClick.lng,ownershipStartClick.lat];const d=p=>Math.hypot(p[0]-click[0],p[1]-click[1]);if(d(route[route.length-1])<d(route[0]))route.reverse()}
- state.ownershipRoute=route;ownershipStartClick=null;
- ownershipFetchForRoute().catch(e=>{ttPrelimPicking=false;alert('Ownership: '+e.message);console.error(e)});
+ ownershipStartClick=null;gisRoute=null;gisArea=[];gisPreview?.clearLayers();
+ ownershipFetchForRoute(route).catch(e=>{ttPrelimPicking=false;alert('Ownership: '+e.message);console.error(e)});
 }
-async function ownershipFetchForRoute(){
- if(ownershipLoading)return;ownershipLoading=true;const btn=$('ownershipPick');btn.disabled=true;
- try{
-  validCRS();const route=state.ownershipRoute;if(!route?.length)throw Error('Select a line first.');
-  const categoryInputs=[...document.querySelectorAll('#pythonGISCategories input[type=checkbox]')];
-  const parcelInputs=categoryInputs.filter(i=>/parcel/i.test(i.value));
-  if(!parcelInputs.length)throw Error('Connect GIS Categories and make sure land_parcels is available.');
-  if(!window.terraTracePythonGIS?.enabled?.())throw Error('Connect the GIS Data Hub first.');
-  const selected=categoryInputs.map(i=>i.checked);
+function isTractLabel(value){
+ const name=String(value||'').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_./\\-]+/g,' ');
+ return /\b(?:parcels?|land\s*owners?|ownership|tracts?|boundar(?:y|ies)|property\s*(?:lines?|boundar(?:y|ies)|bndy))\b|(?:tract|parcel)boundar/i.test(name);
+}
+function isTractFeature(f,source){
+ const p=f.properties||{};
+ const layer=[p.CAD_LAYER,p.Layer,p.LAYER,p._layer,p._ttAppearance?.layer?.name,p._kmzLayer,p._category,p._gisCategory].filter(Boolean).join(' ');
+ if(/\b(?:workspace|atws|easements?|right of way|row|centerline|corridor|temporary|wetlands?|floodplains?|county boundary|city limits)\b/i.test((layer+' '+(p.name||'')).replace(/[_-]/g,' ')))return false;
+ return p._ownershipParcel||p._ownershipKey||isTractLabel(layer)||isTractLabel(source)||isTractLabel(p.name)||
+  Object.keys(p).some(k=>/^(owner(?:_?(?:nm|name|1))?|land_?owner|prop_?owner|parcel_?id|prop_id|tract_?(?:no|num|number|id))$/i.test(k)&&String(p[k]??'').trim());
+}
+function tractGeometry(f){
+ if(/^(Multi)?Polygon$/.test(f.geometry?.type))return f;
+ const parts=f.geometry?.type==='LineString'?[f.geometry.coordinates]:f.geometry?.type==='MultiLineString'?f.geometry.coordinates:[];
+ if(!parts.length||!parts.every(r=>r.length>=4&&r[0][0]===r.at(-1)[0]&&r[0][1]===r.at(-1)[1]))return null;
+ const geometry=parts.length===1?{type:'Polygon',coordinates:parts}:{type:'MultiPolygon',coordinates:parts.map(r=>[r])};
+ return {...f,properties:{...f.properties,_ownershipKey:ownershipKey(f)},geometry};
+}
+function nativeTractLine(line){
+ const name=ttObjectStyles.lineAppearance(line).layer?.name;
+ if(!isTractLabel(name)||line.length<2)return null;
+ return {type:'Feature',properties:{_layer:name,...line[0]?.properties},geometry:{type:'LineString',coordinates:line.map(p=>toLL(p).reverse())}};
+}
+function collectTractSources(sets){
+ const features=[],seen=new Set(),edges=new Map();let identified=false;
+ function include(polygon){
+  const id=ownershipKey(polygon)+'|'+JSON.stringify(polygon.geometry.coordinates);
+  if(!seen.has(id)){features.push(polygon);seen.add(id);}
+ }
+ for(const {name,features:list} of sets)for(const f of list){
+  if(!f?.geometry||!/(Polygon|LineString)$/.test(f.geometry.type)||!isTractFeature(f,name))continue;
+  identified=true;
+  const polygon=tractGeometry(f);if(polygon){include(polygon);continue;}
+  const p=f.properties||{},group=JSON.stringify([name,p.CAD_LAYER||p._layer||p._kmzLayer||'',p.PROP_ID||p.PARCEL_ID||p.TRACT_NO||'',ownershipDetails(f).owner]);
+  if(!edges.has(group))edges.set(group,[]);
+  edges.get(group).push(f);
+ }
+ for(const lines of edges.values()){
+  const faces=turf.polygonize(turf.featureCollection(lines)).features;
+  for(const face of faces)include({...face,properties:{...lines[0].properties}});
+ }
+ return identified?{source:'project',features}:null;
+}
+async function ownershipSources(route){
+ const sets=state.reference.map(g=>({name:g._sourceName||g.name,features:asFeatures(g),hub:g._terraGISSearch}));
+ const native=[];
+ for(const line of state.lines){
+  const f=nativeTractLine(line);if(f)native.push(f);
+ }
+ const local=collectTractSources([...sets.filter(s=>!s.hub),{name:'',features:native}]);
+ if(local)return local;
+ const libraries=[...(state.gisLibrary||[]),...(window.ttPersonalGISLibrary?.()||[])];
+ const library=collectTractSources(libraries.map(d=>({name:[d.name,d.category].filter(Boolean).join(' '),features:asFeatures(d.geo)})));
+ if(library)return library;
+ if(window.ttCompanyGIS?.hasParcelSource?.()){
+  const search=turf.buffer(turf.lineString(route),10,{units:'feet'});
+  const sets=await window.ttCompanyGIS.searchBuffer(search.geometry,true);
+  return collectTractSources(sets.map(d=>({name:d.name,features:asFeatures(d.geo)})))||{source:'company',features:[]};
+ }
+ const previews=[];
+ map.eachLayer(l=>{if(l.feature&&l._ttAlignmentPreviewSource!==undefined)previews.push({name:l._ttAlignmentPreviewSource,features:[l.feature]});});
+ const loaded=collectTractSources([...sets.filter(s=>s.hub),...previews]);
+ if(loaded)return loaded;
+ const saved=state.ownershipLookup;
+ if(saved?.features?.length&&saved.source==='hub'&&state.ownershipRoute&&[route,[...route].reverse()].some(r=>JSON.stringify(r)===JSON.stringify(state.ownershipRoute)))return saved;
+ return fetchHubOwnership(route);
+}
+async function fetchHubOwnership(route){
+ const categories=[...document.querySelectorAll('#pythonGISCategories input[type=checkbox]')].map(i=>i.value).filter(v=>/parcel/i.test(v));
+ if(!categories.length||!window.terraTracePythonGIS?.enabled?.())throw Error('Load tract boundaries into the project or connect the GIS Data Hub for parcel lookup.');
   const bufferFeet=10; // Determine true CL crossings, not adjoining tracts.
    const found=[],seen=new Set(),allByKey=new Map();
    const putParcel=f=>{
@@ -6884,18 +6986,17 @@ async function ownershipFetchForRoute(){
     if(larger)allByKey.set(key,copy);
     return copy;
    };
-  try{
-   categoryInputs.forEach(i=>i.checked=parcelInputs.includes(i));
+
    const meta=await window.terraTracePythonGIS.query(turf.lineString(route),bufferFeet,(f,cat,origin)=>{
     if(!f?.geometry||!/Polygon/.test(f.geometry.type))return;
     const key=ownershipKey(f);const copy=putParcel(f);if(seen.has(key))return;seen.add(key);found.push(copy);
-   },message=>{status(message);$('ownershipSummary').textContent=message},100000);
+   },message=>{status(message);$('ownershipSummary').textContent=message},100000,categories);
     if(meta?.datasets_failed)alert('Some parcel datasets failed to load. Review GIS search details before treating results as complete.');
-    if(!found.length)throw Error('No land parcels returned for the selected line.');
+    if(!found.length)return {source:'hub',features:[]};
     // First determine which properties CL actually crosses. Context parcels are
     // never promoted to subject exhibits simply because they adjoin a tract.
     const crossingRows=ownershipBuildRows(route,found);
-    if(!crossingRows.length)throw Error('GIS parcels loaded, but none intersect the alignment. Verify the CRS and route.');
+    if(!crossingRows.length)return {source:'hub',features:[]};
     const subjectKeys=new Set(crossingRows.map(r=>r.key));
     const subjects=found.filter(f=>subjectKeys.has(ownershipKey(f)));
     // Look up neighboring owners along the entire subject boundary, not just
@@ -6909,35 +7010,49 @@ async function ownershipFetchForRoute(){
      try{
       await window.terraTracePythonGIS.query(turf.multiPolygon(polys),60,(f)=>{
        if(/Polygon/.test(f?.geometry?.type||''))putParcel(f);
-      },msg=>{status('Adjoining tracts '+(i+1)+'/'+groups.length+' · '+msg);},25000);
+      },msg=>{status('Adjoining tracts '+(i+1)+'/'+groups.length+' · '+msg);},25000,categories);
      }catch(err){contextFailed++;console.warn('Adjoining tract polygon query failed; using route-nearby fallback',err);}
     }
     if(contextFailed){
      try{await window.terraTracePythonGIS.query(turf.lineString(route),500,(f)=>{
       if(/Polygon/.test(f?.geometry?.type||''))putParcel(f);
-     },msg=>status('Adjoining tract fallback · '+msg),30000)}catch(err){console.warn('Adjoining tract fallback failed',err)}
+     },msg=>status('Adjoining tract fallback · '+msg),30000,categories)}catch(err){console.warn('Adjoining tract fallback failed',err)}
     }
     // Retain crossed parcels even if the lookup returned only partial context.
     // allByKey chooses the largest available full parcel geometry per ID.
     if(contextFailed)status('Adjoining parcel lookup partially unavailable; check GIS source data.');
-  }finally{categoryInputs.forEach((i,j)=>i.checked=selected[j]);}
-   if(!found.length)throw Error('No land parcels returned for the selected line.');
-   const rows=ownershipBuildRows(route,found);
-   if(!rows.length)throw Error('GIS parcels loaded, but none intersect the alignment. Verify the CRS and route.');
-  remember();
-  // Replace prior ownership search layers; leave unrelated layers untouched.
-  state.reference=state.reference.filter(g=>!g._ownershipSearch);
-  state.reference.push({type:'FeatureCollection',_sourceName:'OWNERSHIP LAND PARCELS',_ownershipSearch:true,_terraGISSearch:true,_visible:true,features:[...allByKey.values()]});
-  state.ownershipRows=rows;
-  const shownCategories=new Set([...allByKey.values()].map(gisResultCategory));
-  state.gisHiddenCategories=(state.gisHiddenCategories||[]).filter(c=>!shownCategories.has(c)&&!/^(?:landparcels?|parcels?|landowners?|ownership)$/.test(String(c).toLowerCase().replace(/[^a-z0-9]/g,'')));
-  ownershipApplyColors();render();persist();ownershipRefresh();setMode('select');
+
+ return {source:'hub',features:[...allByKey.values()]};
+}
+async function ownershipFetchForRoute(route){
+ if(ownershipLoading)return;ownershipLoading=true;const btn=$('ownershipPick');btn.disabled=true;
+ const project=state.reference;
+ try{
+  validCRS();if(!route?.length)throw Error('Select a line first.');
+  const selected=await ownershipSources(route);
+  if(project!==state.reference)return;
+  const routeBox=gisFeatureBounds(turf.lineString(route));
+  const bounds=new Map(),nearRoute=selected.features.filter(f=>{
+   const box=gisFeatureBounds(f);bounds.set(f,box);return gisBoundsOverlap(box,routeBox);
+  });
+  const rows=ownershipBuildRows(route,nearRoute);
+  const keys=new Set(rows.map(row=>row.key)),subjects=nearRoute.filter(f=>keys.has(ownershipKey(f)));
+  // Keep full parcel geometry for documents, independently of displayed map layers.
+  const extent=subjects.reduce((b,f)=>{const [w,s,e,n]=bounds.get(f);return [Math.min(b[0],w),Math.min(b[1],s),Math.max(b[2],e),Math.max(b[3],n)];},[Infinity,Infinity,-Infinity,-Infinity]);
+  const features=subjects.length?selected.features.filter(f=>gisBoundsOverlap(extent,bounds.get(f))):[];
+  pushUndo(JSON.stringify({ownershipLookup:state.ownershipLookup,ownershipRows:state.ownershipRows,ownershipRoute:state.ownershipRoute}));
+  state.ownershipLookup={source:selected.source,features};state.ownershipRoute=route;state.ownershipRows=rows;
+  render();persist();ownershipRefresh();setMode('select');
+  if(!rows.length){
+   if(!ttPrelimPicking)$('ownershipOverlay').style.display='flex';
+   return alert('No closed tract boundary from the selected parcel source crosses this line.');
+  }
   if(ttPrelimPicking){
    ttPrelimPicking=false;
    status('Preliminary Exhibits: '+rows.length+' centerline crossings detected.');
    ttGeneratePrelimPlats();
   }else{
-   $('ownershipOverlay').style.display='flex';status('Ownership: '+rows.length+' parcel crossings ready. Press Sync Project to share.');
+   $('ownershipOverlay').style.display='flex';status('Ownership: '+rows.length+' crossings from '+(selected.source==='hub'?'GIS Data Hub parcels':'project tract boundaries')+'.');
   }
  }finally{ownershipLoading=false;btn.disabled=false;ttPrelimPicking=false}
 }
@@ -9841,6 +9956,10 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
   if(!pickedVisible(source,source.feature,snap))throw Error('Turn on the selected centerline and pick it again.');
   const sets=state.reference.map((g,referenceIndex)=>({referenceIndex,name:g._sourceName||g.name||'',parcels:g._ownershipSearch,gisSource:!!(g._terraGISSearch||g._ownershipSearch),features:g.features||(g.type==='Feature'?[g]:[])})).concat(snap.previews);
   snap.ownership=alignmentOwnershipSource(sets,snap);
+  if(snap.ownership.mode==='hub'&&state.ownershipLookup?.features.length){
+   const features=state.ownershipLookup.features;snap.ownership.features=new Set(features);
+   sets.push({name:'Tract boundaries',parcels:true,hubFallback:true,features});
+  }
   // Project only data intersecting the full extent of candidate ownership polygons, with no alignment corridor cut-off.
   const qbox=bounds(pts.map(p=>toLL(p).reverse()));
   const region=pad(qbox,.012);
@@ -9859,7 +9978,7 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
   }
   }
   const records=parcelsFor(r,items),tracts=records.filter(t=>t.ranges.length).sort((a,b)=>a.ranges[0][0]-b.ranges[0][0]);
-  if(!tracts.length)throw Error('No visible ownership polygon was crossed. Turn on your landowner KMZ or use Ownership → Pick Line to load complete parcels first. Then pick the centerline through the property.');
+  if(!tracts.length)throw Error('No visible ownership polygon was crossed. Turn on your landowner KMZ or use Ownership → Pick Line to calculate tract stations first. Then pick the centerline through the property.');
   const parcelContext=records.flatMap(t=>t.members.map(m=>Object.assign(Object.create(t),m)));
   return {crs,k,r,items,row,tracts,parcelContext,clColor,mode:snap.ownership.mode,project:state.projectName,route:source.name||'Selected CL'};
  }
@@ -11296,7 +11415,7 @@ window.ttPickAlignmentGIS=ttAlignment.external;
 
 function ownershipUI(){
  const drawer=$('drawer');const section=document.createElement('details');section.className='tt-section';section.id='ownershipSection';
- section.innerHTML='<summary>OWNERSHIP (LAND-SURVEY ONLY)</summary><div class="tt-section-body"><div class="note">Pick a complete CL/CAD/KMZ line. TerraTrace loads the actual, complete GIS parcel polygons intersected by the line (not a buffer), calculates stations, and saves tract progress with the project.</div><button class="btn primary" id="ownershipPick">⌁ Pick Line → Load Parcels + Stationing</button><button class="btn" id="ownershipOpen">View / Edit Ownership Table</button><button class="btn" id="ownershipExport">Export Ownership CSV</button><button class="btn primary" id="ttPrelimPlats" type="button">▤ Generate Preliminary Exhibits → Pick CL</button><button class="btn primary" id="ttOwnerPlats" type="button" hidden style="display:none">Generate Tract Plats → Pick CL / ROW</button><button class="btn primary" id="ttAlignmentSheets" type="button" hidden style="display:none">Generate Preliminary Alignment Sheets → Pick CL / ROW</button><button class="btn" id="ownershipLink" type="button">🔗 Link Tracts (Egnyte)</button><button class="btn" id="ownershipLinkGoogle" type="button">🔗 Link Tracts (Google Drive)</button><div class="note">Choose Egnyte or Google Drive below to link documents directly to a tract. Choose Land or Survey to change the map and table. Set tract colors under Settings. Complete parcel polygons fill at 50% opacity; no buffer polygon is displayed. Press Sync Project to share changes.</div><div class="note" id="ownershipSummary">No parcel stationing calculated.</div></div>';
+ section.innerHTML='<summary>OWNERSHIP (LAND-SURVEY ONLY)</summary><div class="tt-section-body"><div class="note">Pick a centerline to calculate tract stations from project boundaries. Ownership searches the GIS Data Hub only when parcel boundaries are unavailable.</div><button class="btn primary" id="ownershipPick">⌁ Pick Line → Calculate Tract Stations</button><button class="btn" id="ownershipOpen">View / Edit Ownership Table</button><button class="btn" id="ownershipExport">Export Ownership CSV</button><button class="btn primary" id="ttPrelimPlats" type="button">▤ Generate Preliminary Exhibits → Pick CL</button><button class="btn primary" id="ttOwnerPlats" type="button" hidden style="display:none">Generate Tract Plats → Pick CL / ROW</button><button class="btn primary" id="ttAlignmentSheets" type="button" hidden style="display:none">Generate Preliminary Alignment Sheets → Pick CL / ROW</button><button class="btn" id="ownershipLink" type="button">🔗 Link Tracts (Egnyte)</button><button class="btn" id="ownershipLinkGoogle" type="button">🔗 Link Tracts (Google Drive)</button><div class="note">Choose Egnyte or Google Drive below to link documents directly to a tract. Choose Land or Survey to change the map and table. Set tract colors under Settings. Complete parcel polygons fill at 50% opacity; no buffer polygon is displayed. Press Sync Project to share changes.</div><div class="note" id="ownershipSummary">No parcel stationing calculated.</div></div>';
  section.querySelector('.tt-section-body').prepend(ownershipViewSwitch());
  // Keep Ownership at drawer root; do not nest it inside Project / Coordinates.
  drawer.prepend(section);
@@ -11316,7 +11435,7 @@ function ownershipUI(){
 }
 ownershipUI();
 window.ttOwnershipDisplay={progress:ownershipProgress,makeViewSwitch:ownershipViewSwitch};
-window.ttOwnershipRows=()=>state.ownershipRows||[];window.ttLandownerReferenceFeatures=()=>state.reference||[];
+window.ttOwnershipRows=()=>state.ownershipRows||[];window.ttLandownerReferenceFeatures=()=>[...state.reference,{type:'FeatureCollection',name:'Ownership lookup',features:state.ownershipLookup?.features||[]}];
 window.ttOwnershipFeatureKey=ownershipKey;
 window.ttSaveTractFolder=(key,folder)=>{state.tractFolders=state.tractFolders||{};if(folder)state.tractFolders[key]=folder;else delete state.tractFolders[key];persist();status('Tract Egnyte folder updated — Sync Changes to share');};
 window.ttGetTractFolder=key=>state.tractFolders?.[key]||null;
@@ -13137,7 +13256,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   await request(url(d.id,'index'),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({chunks:index.meta})});
   await refresh();status('Indexed '+d.name+' for company-wide buffer searches.');
  }
- async function searchBuffer(geometry){const selected=[...document.querySelectorAll('.ttSharedGIS:checked')].map(x=>companyList.find(d=>d.id===x.dataset.id)).filter(Boolean);
+ const parcelDataset=d=>/parcel|tract|landowner|ownership|property[ _-]*(?:lines?|boundar)/i.test([d.name,d.category].join(' '));
+ function selectedShared(){return [...document.querySelectorAll('.ttSharedGIS:checked')].map(x=>companyList.find(d=>d.id===x.dataset.id)).filter(Boolean);}
+ async function searchBuffer(geometry,parcelsOnly=false){const selected=selectedShared().filter(d=>!parcelsOnly||parcelDataset(d));
   const datasets=[];
   for(const d of selected){const features=[];let cursor=null,pages=0;
    do{status('Cloud GIS buffer search: '+d.name+' · '+features.length+' matched…');
@@ -13155,7 +13276,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   window.addEventListener('tt-enterprise-login',refresh);window.addEventListener('tt-enterprise-project-open',refresh);window.addEventListener('tt-enterprise-logout',clear);
   if(signed())refresh();else clear();
  }
- window.ttCompanyGIS={queue,refresh,syncPending,searchBuffer,searchOwners,getOwnerFeature,decodeFGB,version:'fgb-upload-preflight-2026-11-21'};
+ window.ttCompanyGIS={queue,refresh,syncPending,searchBuffer,hasParcelSource:()=>selectedShared().some(parcelDataset),searchOwners,getOwnerFeature,decodeFGB,version:'fgb-upload-preflight-2026-11-21'};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
 </script>

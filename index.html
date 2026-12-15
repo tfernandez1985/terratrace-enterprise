@@ -7575,7 +7575,7 @@ const ttAlignmentCad = (() => {
    if(el.classList.contains('tt-alignment-centerline'))ctx=metadata.get('centerline')||ctx;
    if(el.classList.contains('tt-pipe-change-line')||el.classList.contains('tt-pipe-change-edge')||el.classList.contains('tt-pipe-change-halo'))ctx=metadata.get('centerline')||ctx;
    const rowId=el.getAttribute('data-alignment-row-index');if(rowId!==null)ctx=metadata.get('row:'+rowId)||ctx;
-   if(!model){const label=el.getAttribute('aria-label')||'';if(/Bill of materials/i.test(label))ctx={layer:'TT_BILL_OF_MATERIALS'};else if(/Notice to Contractor/i.test(label))ctx={layer:'TT_CONTRACTOR_NOTICE'};else if(el.classList.contains('tt-caution-callout'))ctx={layer:'TT_CAUTION_CALLOUTS'};else if(el.classList.contains('tt-alignment-logo'))ctx={layer:el.getAttribute('data-logo-role')==='client'?'TT_CLIENT_LOGO':'TT_COMPANY_LOGO'};}
+   if(!model){const label=el.getAttribute('aria-label')||'';if(el.hasAttribute('data-row-leader')||el.hasAttribute('data-row-station'))ctx={layer:'TT_ROW_DETAIL_LEADER'};else if(/Bill of materials/i.test(label))ctx={layer:'TT_BILL_OF_MATERIALS'};else if(/Notice to Contractor/i.test(label))ctx={layer:'TT_CONTRACTOR_NOTICE'};else if(el.classList.contains('tt-caution-callout'))ctx={layer:'TT_CAUTION_CALLOUTS'};else if(el.classList.contains('tt-alignment-logo'))ctx={layer:el.getAttribute('data-logo-role')==='client'?'TT_CLIENT_LOGO':'TT_COMPANY_LOGO'};}
    const clipRef=el.getAttribute('clip-path')?.match(/#([^)]*)/);if(clipRef&&!model){const rect=doc.getElementById(clipRef[1])?.querySelector('rect');if(rect){const x=+rect.getAttribute('x')||0,y=+rect.getAttribute('y')||0,w=+rect.getAttribute('width'),h=+rect.getAttribute('height');clip=[x,y,x+w,y+h];}}
    if(tag==='use'){const target=doc.getElementById((el.getAttribute('href')||el.getAttribute('xlink:href')||'').replace(/^#/,''));if(target)walk(target,m,style,ctx,clip,depth+1);return;}
    if(['g','svg','a','symbol'].includes(tag)){for(const child of el.children)walk(child,m,style,ctx,clip,depth+1);return;}
@@ -7820,6 +7820,28 @@ function ttClearSheetText(markup,reserved,{window:frame,occupied=[],relocate=fal
 }
 // Layout offsets are in the drawing's own paper coordinates. Geometry and its
 // map-to-paper transformation never change when a sheet annotation is moved.
+// The first two coordinates belong to the mapped station. Only the bubble
+// has a layout translation. A manually placed bend is stored in sheet units.
+function rowLeaderShape(spec,offset,bend){
+ const [ax,ay,x,y,r]=spec,cx=x+offset[0],cy=y+offset[1];
+ const dx=ax-cx,dy=ay-cy,len=Math.hypot(dx,dy),ux=len?dx/len:1,uy=len?dy/len:0;
+ const gap=Math.max(0,len-r),lift=(offset[0]||offset[1])?Math.min(95,gap/4):0;
+ let knee=[ax-ux*gap/2-uy*lift,ay-uy*gap/2+ux*lift];
+ if(!lift&&spec.length===7&&!offset[0]&&!offset[1])knee=spec.slice(5);
+ if(Array.isArray(bend)&&bend.length===2&&bend.every(Number.isFinite))knee=bend;
+ const kx=knee[0]-cx,ky=knee[1]-cy,dist=Math.hypot(kx,ky);
+ // When a bend or the station is behind the opaque detail, terminate at the
+ // first intersection. The user's stored bend stays available as a grip.
+ let points=[[ax,ay]];
+ if(dist>r){
+  points.push(knee,[cx+r*kx/dist,cy+r*ky/dist]);
+ }else if(len>r){
+  const vx=knee[0]-ax,vy=knee[1]-ay,a=vx*vx+vy*vy,b=dx*vx+dy*vy;
+  const t=a?(-b-Math.sqrt(Math.max(0,b*b-a*(len*len-r*r))))/a:0;
+  points.push([ax+t*vx,ay+t*vy]);
+ }
+ return {knee,path:points.map((p,i)=>(i?'L':'M')+p.join(' ')).join(' ')};
+}
 const sheetLayout=(()=>{
  const ns='http://www.w3.org/2000/svg';
  const pair=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite);
@@ -7838,17 +7860,17 @@ const sheetLayout=(()=>{
    const [x,y]=delta(key,id);return x||y?tag+' transform="translate('+x+' '+y+')"':tag;
   });
  }
- function editor(controls,available,changed){
+ function editor(controls,available,changed,detailOnly=false){
   const project=state.projectName,reference=state.reference;
   const valid=()=>available()&&state.projectName===project&&state.reference===reference;
   const select=controls.querySelector('[data-layout-select]'),reset=controls.querySelector('[data-layout-reset]');
   const note=controls.querySelector('[data-layout-note]');
   let svg,key,stage,drag,collect=false,nodes=new Map(),selected=new Set();
-  const report=()=>{select.setAttribute('aria-pressed',String(collect));reset.disabled=!key||!Object.keys(read(key)).length;
-   note.textContent=selected.size?selected.size+' selected · drag any selected block to move them together.':collect?'Click or tap the blocks to move together.':'Drag a block to move it. Grab any line of a note or table.';
+  const report=()=>{select?.setAttribute('aria-pressed',String(collect));reset.disabled=!key||!Object.keys(read(key)).length;
+   note.textContent=(detailOnly||[...selected].some(id=>nodes.get(id)?.callout)||!selected.size&&[...nodes.values()].some(n=>n.callout)&&!collect)?'Drag the ROW bubble to place it. Drag the blue handle to bend its leader.':selected.size?selected.size+' selected · drag any selected block to move them together.':collect?'Click or tap the blocks to move together.':'Drag a block to move it. Grab any line of a note or table.';
    for(const [id,entry] of nodes){entry.rect.setAttribute('stroke',selected.has(id)?'#008db5':'transparent');entry.rect.setAttribute('fill-opacity',selected.has(id)?'.09':'0');}
   };
-  select.onclick=()=>{collect=!collect;if(collect)selected.clear();report();};
+  if(select)select.onclick=()=>{collect=!collect;if(collect)selected.clear();report();};
   reset.onclick=()=>{if(!valid()||!key)return;save(key,null);selected.clear();collect=false;changed();};
   function bind(root,sheetKey){
    if(!root||!valid())return;
@@ -7857,11 +7879,12 @@ const sheetLayout=(()=>{
    svg=root;key=sheetKey;nodes=new Map();const doc=svg.ownerDocument;
    stage=doc.createElementNS(ns,'g');stage.setAttribute('data-layout-handles','');svg.append(stage);
    const inverse=svg.getScreenCTM()?.inverse();if(!inverse)return;
-   for(const g of svg.querySelectorAll('[data-sheet-item],[data-move]')){
+   for(const g of svg.querySelectorAll(detailOnly?'[data-row-spec] > [data-sheet-item]':'[data-sheet-item],[data-move]')){
     const id=g.dataset.sheetItem||'label/'+g.dataset.move;
     let entry=nodes.get(id);
     if(!entry){entry={groups:[],box:[Infinity,Infinity,-Infinity,-Infinity]};nodes.set(id,entry);}
     entry.groups.push(g);
+    if(g.parentElement.hasAttribute('data-row-spec'))entry.callout=g.parentElement;
     if(g.dataset.sheetItem){const p=delta(key,id);g.setAttribute('transform','translate('+p.join(' ')+')');}
     for(const el of g.dataset.move?g.querySelectorAll('text'):[g]){
      const b=el.getBBox(),m=inverse.multiply(el.getScreenCTM());
@@ -7883,17 +7906,43 @@ const sheetLayout=(()=>{
     rect.onpointerenter=()=>{if(!drag)rect.setAttribute('stroke','#008db5');};
     rect.onpointerleave=()=>{if(!drag&&!selected.has(id))rect.setAttribute('stroke','transparent');};
    }
+   function placeLeader(id,offset=delta(key,id),bend=read(key)['bend/'+id]){
+    const n=nodes.get(id);
+    if(!n?.callout)return;
+    const shape=rowLeaderShape(n.spec,offset,bend);
+    n.callout.querySelector('[data-row-leader]').setAttribute('d',shape.path);
+    n.handle.setAttribute('transform','translate('+shape.knee.join(' ')+')');
+   }
+   for(const [id,n] of nodes){
+    if(!n.callout)continue;
+    n.spec=n.callout.dataset.rowSpec.split(' ').map(Number);
+    const h=doc.createElementNS(ns,'g');n.handle=h;h.dataset.rowBend=id;
+    h.style.cssText='cursor:move;touch-action:none;user-select:none';
+    const title=doc.createElementNS(ns,'title');title.textContent='Drag to bend the ROW detail leader';h.append(title);
+    const unitsPerPixel=Math.hypot(inverse.a,inverse.b);
+    for(const [color,pixels] of [['white',6],['#007da2',4],['transparent',12]]){
+     const dot=doc.createElementNS(ns,'circle');dot.setAttribute('r',unitsPerPixel*pixels);
+     dot.setAttribute('fill',color);dot.setAttribute('pointer-events','all');h.append(dot);
+    }
+    stage.append(h);placeLeader(id);
+   }
    selected=new Set([...selected].filter(id=>nodes.has(id)));report();
    // SVG descendants do not consistently suppress native touch scrolling.
    // Reserve only touches that start on a grip, leaving blank paper scrollable.
    for(const name of ['touchstart','touchmove'])stage.addEventListener(name,e=>{
-    if(valid()&&e.cancelable&&(drag||e.target.closest('[data-grip]')))e.preventDefault();
+    if(valid()&&e.cancelable&&(drag||e.target.closest('[data-grip],[data-row-bend]')))e.preventDefault();
    },{passive:false});
    stage.onpointerdown=e=>{
-    const id=e.target.dataset.grip;if(!id||!e.isPrimary||e.button!==0||!valid())return;
+    const bend=e.target.closest('[data-row-bend]'),id=bend?.dataset.rowBend||e.target.dataset.grip;
+    if(!id||drag||!e.isPrimary||e.button!==0||!valid())return;
+    const m=svg.getScreenCTM().inverse(),point=ev=>new DOMPoint(ev.clientX,ev.clientY).matrixTransform(m);
+    if(bend){
+     const n=nodes.get(id),base=rowLeaderShape(n.spec,delta(key,id),read(key)['bend/'+id]).knee;
+     drag={id:e.pointerId,hit:id,bend:base,point,start:point(e),screen:[e.clientX,e.clientY],moved:false};
+     stage.setPointerCapture(e.pointerId);e.preventDefault();e.stopPropagation();return;
+    }
     if(!selected.has(id)&&!collect&&!e.shiftKey)selected.clear();
     const had=selected.has(id);selected.add(id);report();
-    const m=svg.getScreenCTM().inverse(),point=ev=>new DOMPoint(ev.clientX,ev.clientY).matrixTransform(m);
     const entries=[...selected].map(name=>{const n=nodes.get(name);return {name,n,base:delta(key,name),original:n.groups.map(g=>g.getAttribute('transform'))};});
     drag={id:e.pointerId,hit:id,had,add:collect||e.shiftKey,point,start:point(e),screen:[e.clientX,e.clientY],entries,moved:false,dx:0,dy:0};
     stage.setPointerCapture(e.pointerId);e.preventDefault();e.stopPropagation();
@@ -7901,18 +7950,31 @@ const sheetLayout=(()=>{
    stage.onpointermove=e=>{
     if(!drag||drag.id!==e.pointerId||!valid())return;
     if(!drag.moved&&Math.hypot(e.clientX-drag.screen[0],e.clientY-drag.screen[1])<3)return;
-    const p=drag.point(e),v=svg.viewBox.baseVal,box=drag.entries.map(z=>z.n.box);
+    const p=drag.point(e),v=svg.viewBox.baseVal;
+    if(drag.bend){
+     drag.knee=[Math.max(v.x,Math.min(v.x+v.width,drag.bend[0]+p.x-drag.start.x)),Math.max(v.y,Math.min(v.y+v.height,drag.bend[1]+p.y-drag.start.y))];
+     drag.moved=true;placeLeader(drag.hit,delta(key,drag.hit),drag.knee);return;
+    }
+    const box=drag.entries.map(z=>z.n.box);
     const bound=(d,min,max)=>Math.min(Math.max(0,max),Math.max(Math.min(0,min),d));
     drag.dx=bound(p.x-drag.start.x,v.x-Math.min(...box.map(b=>b[0])),v.x+v.width-Math.max(...box.map(b=>b[2])));
     drag.dy=bound(p.y-drag.start.y,v.y-Math.min(...box.map(b=>b[1])),v.y+v.height-Math.max(...box.map(b=>b[3])));
     drag.moved=true;
     const tr='translate('+drag.dx+' '+drag.dy+')';
-    for(const {n,original} of drag.entries){n.groups.forEach((g,i)=>g.setAttribute('transform',tr+' '+(original[i]||'')));n.rect.setAttribute('transform',tr);}
+    for(const {name,n,original,base} of drag.entries){
+     n.groups.forEach((g,i)=>g.setAttribute('transform',tr+' '+(original[i]||'')));n.rect.setAttribute('transform',tr);
+     if(n.callout)placeLeader(name,[base[0]+drag.dx,base[1]+drag.dy]);
+    }
    };
    function finish(e){
     if(!drag||drag.id!==e.pointerId)return;
     const d=drag;drag=null;
     if(stage.hasPointerCapture(e.pointerId))stage.releasePointerCapture(e.pointerId);
+    if(d.bend){
+     if(e.type==='pointerup'&&d.moved&&valid()){save(key,{['bend/'+d.hit]:d.knee});changed();}
+     else placeLeader(d.hit);
+     return;
+    }
     if(e.type==='pointerup'&&d.moved&&valid()){
      const changes={};
      for(const {name,n,base} of d.entries){
@@ -7922,7 +7984,7 @@ const sheetLayout=(()=>{
      }
      save(key,changes);changed();return;
     }
-    for(const {n,original} of d.entries){n.groups.forEach((g,i)=>original[i]===null?g.removeAttribute('transform'):g.setAttribute('transform',original[i]));n.rect.removeAttribute('transform');}
+    for(const {name,n,original} of d.entries){n.groups.forEach((g,i)=>original[i]===null?g.removeAttribute('transform'):g.setAttribute('transform',original[i]));n.rect.removeAttribute('transform');if(n.callout)placeLeader(name);}
     if(!d.moved&&d.had&&d.add)selected.delete(d.hit);
     report();
    }
@@ -8971,7 +9033,7 @@ function alignmentAutoROW(chosen,snapshot=alignmentMapSnapshot()){
   // A leader may cross the map, but must never cross another annotation.
   function leaderClear(a,b,box){let lo=0,hi=1;for(let i=0;i<2;i++){const d=b[i]-a[i],min=box[i]-8,max=box[i+2]+8;if(Math.abs(d)<1e-8){if(a[i]<min||a[i]>max)return true;continue;}const t0=(min-a[i])/d,t1=(max-a[i])/d;lo=Math.max(lo,Math.min(t0,t1));hi=Math.min(hi,Math.max(t0,t1));if(lo>hi)return true;}return false;}
   let html='';
-  for(const s of picks){
+  for(const [index,s] of picks.entries()){
    const anchor=proj(s.p);let best=null,fallback=null;
    for(const radius of [300]){
     let candidate=null;
@@ -8990,9 +9052,26 @@ function alignmentAutoROW(chosen,snapshot=alignmentMapSnapshot()){
    best=best||fallback;
    // Keep the same radius on every sheet; never shrink to conceal a collision.
    if(!best)continue;
-   const {x,y,radius,edge,clearLeader}=best;
+   const {x,y,radius,clearLeader}=best,id=index?'ROW detail '+(index+1):'ROW detail';
+   const spec=[...anchor,x,y,radius];
+   if(!clearLeader){
+    // Choose a turn around occupied annotations when the direct segment is blocked.
+    const candidates=[[anchor[0],y],[x,anchor[1]],...occupied.flatMap(([left,top,right,bottom])=>
+     [[left-22,top-22],[left-22,bottom+22],[right+22,top-22],[right+22,bottom+22]])];
+    let score=Infinity,knee;
+    for(const p of candidates){
+     const d=Math.hypot(p[0]-x,p[1]-y);
+     if(d<=radius||p[0]<157||p[0]>5857||p[1]<1377||p[1]>2997)continue;
+     const rim=[x+radius*(p[0]-x)/d,y+radius*(p[1]-y)/d];
+     const cost=occupied.filter(box=>!leaderClear(anchor,p,box)||!leaderClear(p,rim,box)).length*25000+dist(anchor,p)+dist(p,rim);
+     if(cost<score){score=cost;knee=p;}
+    }
+    if(knee)spec.push(...knee);
+   }
+   const shape=rowLeaderShape(spec,sheetLayout.delta(sh.sheetKey,id),sheetLayout.read(sh.sheetKey)['bend/'+id]);
    occupied.push([x-radius,y-radius,x+radius,y+radius]);
-   if(clearLeader)html+=segment(edge,anchor,'stroke="'+ink+'" stroke-width="9"')+'<circle cx="'+anchor[0]+'" cy="'+anchor[1]+'" r="13" fill="'+ink+'" stroke="white" stroke-width="4"/>';
+   const leader='<path data-row-leader="" d="'+shape.path+'" fill="none" stroke="'+ink+'" stroke-width="9" stroke-linejoin="round"/>';
+   const mark='<circle data-row-station="" cx="'+anchor[0]+'" cy="'+anchor[1]+'" r="13" fill="'+ink+'" stroke="white" stroke-width="4"/>';
    let g='<g transform="translate('+x+' '+y+') scale('+(radius/365)+')"><circle r="365" fill="white" stroke="'+ink+'" stroke-width="7"/><circle r="353" fill="none" stroke="'+ink+'" stroke-width="2"/>';
    const text=(y,v,size=29)=>fitted(0,y,v,size,Math.min(650,2*Math.sqrt(Math.max(0,345*345-y*y))-12),mid+' fill="'+ink+'" stroke="white" stroke-width="2.8" stroke-linejoin="round" paint-order="stroke" font-weight="bold"');
    g+=text(-293,'ROW DETAIL',43)+text(-248,'STA '+r.station(s.d),42);
@@ -9023,7 +9102,8 @@ function alignmentAutoROW(chosen,snapshot=alignmentMapSnapshot()){
    g+=segment([-285,top],[-285,bottom],'stroke="'+ink+'" stroke-width="3"');for(const yy of [top,bottom])g+=segment([-295,yy],[-275,yy],'stroke="'+ink+'" stroke-width="3"');
    g+=text(226,ft(s.permTotal)+' PERM  ·  '+ft(s.total)+' TOTAL ROW',42);
    g+=text(263,s.tempUnknown?'TEMP SIDE UNVERIFIED':'USER-DEFINED DESIGN WIDTHS',33);
-   g+=text(307,'NOT TO SCALE',34)+'</g>';html+=g;
+   g+=text(307,'NOT TO SCALE',34)+'</g>';
+   html+='<g data-row-spec="'+spec.join(' ')+'">'+leader+sheetLayout.block(id,g)+mark+'</g>';
   }
   return html;
  }
@@ -9878,7 +9958,7 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
   const watermark=txt(3010,2880,'PRELIMINARY',118,mid+' fill="'+red+'" fill-opacity=".27" font-weight="900" letter-spacing="6"');
   const mapText=ttClearSheetText(watermark+labels.join(''),reserved,{window:mapWindow,occupied,relocate:true});
   const planContents='<g class="tt-plan-linework">'+ttClearSheetText(ttClearSheetText(plan.join(''),reserved,{fitTo:mapWindow}),reserved)+'</g>'+mapText;
-  const furnishings=paperNotes.join('')+sheetLayout.block('Contractor notice',contractor)+sheetLayout.block('North arrow',arrow)+survey.html+sheetLayout.block('ROW detail',rowDetail);
+  const furnishings=paperNotes.join('')+sheetLayout.block('Contractor notice',contractor)+sheetLayout.block('North arrow',arrow)+survey.html+rowDetail;
   const mapClipId='planMap_'+[a,b,sh.batch||1].map(value=>String(value).replace(/[^a-z0-9]/gi,'_')).join('_');
   const mapDefs='<defs><clipPath id="'+mapClipId+'"><rect x="'+mapWindow[0]+'" y="'+mapWindow[1]+'" width="'+mapWidth+'" height="'+mapHeight+'" data-plan-map-window="true"/></clipPath></defs>';
   const mappedContents='<g class="tt-plan-map-content" data-plan-map-window="'+[mapWindow[0],mapWindow[1],mapWidth,mapHeight].join(',')+'" clip-path="url(#'+mapClipId+')">'+planContents+'</g>';

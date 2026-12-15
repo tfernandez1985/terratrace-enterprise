@@ -402,9 +402,9 @@ body:has(#drawer.open) .leaflet-bottom.leaflet-left .tt-location-control{margin-
       <div class="note" id="etDrawerIdentity">Sign in to your company workspace</div>
       <label for="etDrawerProjectSelect">Authorized company projects</label>
       <select id="etDrawerProjectSelect" aria-label="Authorized Enterprise projects"><option value="">Select cloud project</option></select>
-      <div class="flex"><button class="btn primary" type="button" id="etDrawerOpen">Open Project</button><button class="btn" type="button" id="etDrawerRefresh">↻ Refresh</button></div>
+      <div class="flex"><button class="btn primary" type="button" id="etDrawerOpen">Open Project</button><button class="btn" type="button" id="etDrawerRefresh" title="Load the selected project’s latest cloud revision">↻ Refresh</button></div>
       <button class="btn primary" type="button" id="etDrawerSync">↻ Sync Changes</button>
-      <div class="note" id="etDrawerCurrent">Open an Enterprise cloud project to begin.</div>
+      <div class="note" id="etDrawerCurrent" aria-live="polite">Open an Enterprise cloud project to begin.</div>
       <button class="btn" type="button" id="etDrawerNew" hidden>＋ New Enterprise Project</button>
       <button class="btn" type="button" id="etDrawerSuperAdmin" hidden>▦ Super Admin Dashboard</button>
       <div class="note">Field / Viewer: CAD drawings and photo pins can sync. Imported KML / KMZ layers are local to your device and never published by your account. Export a local backup if you need those layers later.</div>
@@ -12325,7 +12325,61 @@ async function newProject(){const company_id=companyChoice();if(!company_id)retu
   await refreshAll();syncProjectSelect(r.project.id);throw Error('Created '+name+', but its CAD style could not be confirmed. '+error.message);
  }
  await refreshAll();syncProjectSelect(r.project.id);output(`Created ${name} with the Integrity Positions CAD style. Open it to work on the map.`);}
-async function openProject(id){const r=await api(`/v1/projects/${encodeURIComponent(id)}`);selected=r.project;selectedRev=r.project.revision;window.ttProject.open(r.data,r.project.name);window.ttStartGISLayersUnchecked?.();syncProjectSelect(id);$('etSelected').textContent=`Current: ${r.project.name} · revision ${selectedRev}`;drawerState();output(`Opened ${r.project.name} from ${r.project.company_id}.`);window.dispatchEvent(new Event('tt-enterprise-project-open'));closeGate();}
+let projectRead=0,writeGeneration=0,pendingSave=null;
+function snapshotFields(project){
+ return Object.fromEntries(Object.entries(project).map(([key,value])=>[key,JSON.stringify(value)]));
+}
+let cleanMap=snapshotFields(window.ttProject.snapshot());
+function mapHasLocalChanges(cloud){
+ const local=snapshotFields(window.ttProject.snapshot());
+ return [...new Set([...Object.keys(local),...Object.keys(cleanMap)])].some(key=>
+  local[key]!==cleanMap[key]&&(!cloud||local[key]!==JSON.stringify(cloud[key])));
+}
+function drawerProjectId(){return $('etDrawerProjectSelect').value||selected?.id||'';}
+async function openProject(id,refresh=false){
+ const request=++projectRead,session=token,startingMap=window.ttProject.name;
+ const current=()=>request===projectRead&&session===token&&!!me&&
+  (!refresh||(id===drawerProjectId()&&startingMap===window.ttProject.name));
+ let result;
+ // If a sync starts while the GET is in flight, read again after the write finishes.
+ for(;;){
+  while(pendingSave)await pendingSave;
+  if(!current())return;
+  const generation=writeGeneration,rev=selectedRev;
+  try{result=await api('/v1/projects/'+encodeURIComponent(id));}
+  catch(e){if(request===projectRead&&(session===token||!me))throw e;return;}
+  if(!current())return;
+  if(generation===writeGeneration&&rev===selectedRev)break;
+ }
+ const {project,data}=result;
+ if(project?.id!==id||project.revision==null||!data||typeof data!=='object'||Array.isArray(data))
+  throw Error('The server did not return a complete project revision. Try Refresh again.');
+ const same=selected?.id===id&&window.ttProject.name===selected.name;
+ if(refresh&&mapHasLocalChanges(same?data:null)&&!confirm('Replace local changes on the map with '+project.name+' revision '+project.revision+'? Choose Cancel to keep your edits.'))return;
+ const map=refresh&&same?window.ttMapForCompanyLayers:null,center=map?.getCenter(),zoom=map?.getZoom();
+ const previous=selected,previousRev=selectedRev;
+ selected=project;selectedRev=project.revision;
+ try{
+  window.ttProject.open(data,project.name);
+  if(!refresh||!same)window.ttStartGISLayersUnchecked?.();
+ }catch(e){selected=previous;selectedRev=previousRev;throw e;}
+ if(center)map.setView(center,zoom,{animate:false});
+ cleanMap=snapshotFields(window.ttProject.snapshot());
+ const entry=projects.find(p=>p.id===id);
+ if(entry)Object.assign(entry,project);
+ renderProjects();syncProjectSelect(id);
+ $('etSelected').textContent='Current: '+project.name+' · revision '+selectedRev;
+ drawerState();output((refresh?'Refreshed ':'Opened ')+project.name+' · revision '+selectedRev+'.');
+ window.dispatchEvent(new Event('tt-enterprise-project-open'));closeGate();
+}
+async function refreshDrawerProject(){
+ const button=$('etDrawerRefresh');if(button.disabled)return;
+ button.disabled=true;button.textContent='Refreshing…';button.setAttribute('aria-busy','true');
+ try{
+  const id=drawerProjectId();
+  if(id)await openProject(id,true);else await refreshAll();
+ }finally{button.disabled=false;button.textContent='↻ Refresh';button.removeAttribute('aria-busy');}
+}
 // Viewer role: only notes and build sheets can be submitted, using the restricted
 // authenticated Worker route. Never send a viewer's entire project snapshot.
 async function saveViewerPaperwork(){
@@ -12412,7 +12466,18 @@ async function saveViewerCAD(){
  $('etSelected').textContent=`Current: ${selected.name} · revision ${selectedRev}`;
  drawerState();output('Viewer CAD changes saved and verified · revision '+selectedRev+'.');
 }
-async function saveProject(){
+function saveProject(){
+ const prior=pendingSave,session=token,id=selected?.id;
+ writeGeneration++;
+ async function save(){
+  if(prior)await prior;
+  if(session!==token||selected?.id!==id)throw Error('The open project changed. Sync the intended project again.');
+  return saveEnterpriseSnapshot();
+ }
+ const next=save().finally(()=>{if(pendingSave===next)pendingSave=null;});
+ pendingSave=next;return next;
+}
+async function saveEnterpriseSnapshot(){
  if(!selected)throw Error('Open an Enterprise project first');
  if(window.ttProject.name!==selected.name)throw Error('The current map is a different local project. Reopen the Enterprise project before syncing GIS.');
  if(window.ttCompanyGIS)await window.ttCompanyGIS.syncPending();
@@ -12423,12 +12488,13 @@ async function saveProject(){
  }
  if(!selected)throw Error('Open an Enterprise project first');
  if(window.ttProject.name!==selected.name)throw Error('The current map is a different local project. Reopen the intended Enterprise project before syncing.');
- const snapshot=window.ttProject.snapshot();
+ const snapshot=window.ttProject.snapshot(),savedMap=snapshotFields(snapshot),saveSession=token,saveId=selected.id;
  // Field-added KML/KMZ and GIS layers are personal overlays, NOT shared project data.
  // Keep existing cloud reference layers unchanged rather than wiping admin-owned files.
  if(me?.role==='field'){
   const currentCloud=await api(`/v1/projects/${encodeURIComponent(selected.id)}`);
   if(currentCloud.project.revision!==selectedRev)throw Error('Cloud project changed. Save a local backup, then reopen the project before syncing.');
+  savedMap.reference=cleanMap.reference;savedMap.gisLibrary=cleanMap.gisLibrary;
   snapshot.reference=currentCloud.data.reference||[];
   snapshot.gisLibrary=currentCloud.data.gisLibrary||[];
  }
@@ -12472,6 +12538,7 @@ async function saveProject(){
   });
   if(missed.length){output('Revision changed but '+missed.length+' pipeline build sheet(s) were missing or changed on re-read.',true);throw Error('Cloud did not retain the pipeline build sheet for '+missed.length+' tract(s). Keep this session open and export a backup.');}
  }
+ if(selected?.id===saveId&&token===saveSession)cleanMap=savedMap;
  await refreshAll();drawerState();output('Saved and verified cloud revision '+selectedRev+' ('+expected.length+' tract notes, '+sheets.length+' build sheets).');
 }
 async function setAccess(){const id=$('etProjectsSelect').value;if(!id)throw Error('Select a project first');if(!['super_admin','company_admin','management'].includes(me.role))throw Error('Permission denied');const p=projects.find(x=>x.id===id);if(!p)throw Error('Project not found');const relevant=users.filter(u=>u.company_id===p.company_id);const email=prompt('Enter employee email to grant access:\n'+relevant.map(u=>u.email+' ('+u.role+')').join('\n'));if(!email)return;const u=relevant.find(x=>x.email.toLowerCase()===email.toLowerCase());if(!u)throw Error('User not found in this company.');await api(`/v1/projects/${encodeURIComponent(id)}/access`,'PUT',{user_id:u.id});output('Project assigned to '+email);}
@@ -12521,9 +12588,9 @@ function install(){
  $('etUsersBody').addEventListener('change',e=>{if(e.target.matches('[data-et-access-select]'))updateAccessButtons();});
  $('etUsersBody').addEventListener('click',e=>{const grant=e.target.closest('[data-et-access-grant]');if(grant){const p=grant.closest('.et-user-grant').querySelector('select').value;if(p)wrap(()=>changeEmployeeProjectAccess(grant.dataset.etAccessGrant,p,true))();return;}const remove=e.target.closest('[data-et-access-remove]');if(remove){wrap(()=>changeEmployeeProjectAccess(remove.dataset.etAccessUser,remove.dataset.etAccessRemove,false))();return;}const role=e.target.closest('[data-et-save-role]');if(role){wrap(()=>changeUserRole(role.dataset.etSaveRole))();return;}const del=e.target.closest('[data-et-delete-user]');if(del){wrap(()=>deleteEnterpriseRecord('user',del.dataset.etDeleteUser))();return;}const b=e.target.closest('[data-et-disable]');if(b)wrap(async()=>{await api(`/v1/users/${encodeURIComponent(b.dataset.etDisable)}`,'PUT',{active:!['true','1'].includes(b.dataset.active)});await refreshUsers();})();});
  // Initial Super Admin setup is intentionally absent from the public login interface.
- $('etDrawerProjectSelect').onchange=()=>syncProjectSelect($('etDrawerProjectSelect').value);
- $('etProjectsSelect').onchange=()=>syncProjectSelect($('etProjectsSelect').value);
- $('etDrawerRefresh').onclick=wrap(refreshAll);
+ $('etDrawerProjectSelect').onchange=()=>{projectRead++;syncProjectSelect($('etDrawerProjectSelect').value);};
+ $('etProjectsSelect').onchange=()=>{projectRead++;syncProjectSelect($('etProjectsSelect').value);};
+ $('etDrawerRefresh').onclick=wrap(refreshDrawerProject);
  $('etDrawerOpen').onclick=wrap(async()=>{const id=$('etDrawerProjectSelect').value;if(!id)throw Error('Select an Enterprise cloud project first.');await openProject(id);});
  // Expose the existing authenticated project save for tract-note persistence.
  // Reuses Enterprise auth, revision checks, and permissions; no credentials in notes.

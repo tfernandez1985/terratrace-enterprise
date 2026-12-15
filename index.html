@@ -197,6 +197,27 @@ header{border-bottom:1px solid #23282f!important;box-shadow:0 8px 24px rgba(0,0,
 #ttKmzExportBackdrop{position:fixed;inset:0;z-index:9900;background:rgba(0,0,0,.76);display:none;align-items:center;justify-content:center;padding:16px}
 #ttKmzExportBackdrop.open{display:flex}
 #ttKmzExportPanel{width:min(540px,96vw);max-height:min(86vh,740px);overflow:auto;background:#0b1016;border:1px solid #446073;border-radius:12px;box-shadow:0 24px 70px #000c;color:#e5f2f8;padding:18px;background-image:linear-gradient(130deg,rgba(18,26,30,.98),rgba(7,11,15,.97))}
+.tt-kmz-picking,.tt-kmz-picking .leaflet-interactive{cursor:crosshair}
+#alignSettings,#alignSheetReview{min-width:0;padding:0;margin:0;border:0}
+#alignSheetReview [hidden],#alignSettings[hidden],#alignSheetReview[hidden]{display:none}
+#modalbg .modal:has(#alignSheetReview:not([hidden])){width:min(1460px,98vw);padding:15px}
+#alignReviewGrid{display:grid;grid-template-columns:minmax(235px,310px) minmax(0,1fr);gap:16px;margin-top:10px;align-items:start}
+#alignReviewGrid aside{min-width:0}#alignReviewGrid .tt-preview-toolbar{display:flex;gap:6px;align-items:center;margin-bottom:7px;flex-wrap:wrap}
+.tt-preview-toolbar .btn,.tt-preview-toolbar select{margin:0;width:auto}.tt-preview-toolbar [data-page]{flex:1;min-width:100px}
+.tt-preview-window{--fit-width:calc(93vh - 4px);overflow:auto;background:#26343e;border:1px solid #496171;max-height:62vh;min-height:110px}
+.tt-preview-window iframe{display:block;border:0;margin:0 auto;width:calc(min(100%,var(--fit-width)) * var(--preview-zoom,1));aspect-ratio:3/2;height:auto;max-width:none;background:white}
+.tt-range-row[data-active="true"]{border-left:3px solid #36cadd;padding-left:7px;background:#152a37}
+.tt-range-row [data-view]{width:auto;text-align:left;padding:4px 7px;justify-self:start}
+#modalbg .modal:has(#alignSheetReview:not([hidden]))>.flex:last-child{position:sticky;bottom:0;background:#101419;padding:4px 0}
+#alignSheetReview[data-visual="true"]>#alignBackSettings{width:auto}
+@media(max-width:760px){#alignReviewGrid{grid-template-columns:minmax(0,1fr);gap:8px}#alignReviewGrid aside{grid-row:1}.tt-preview-window{--fit-width:calc(57vh - 4px);max-height:38vh}#alignReviewGrid #alignSheetRows{max-height:23vh}}
+#alignSheetRows{max-height:48vh;overflow-y:auto;overscroll-behavior:contain;padding-right:4px}
+.tt-range-row{display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;border-top:1px solid #345062;padding:12px 0}
+.tt-range-row>[data-length]{text-align:right;color:#a8c1cf}.tt-range-row label{min-width:0}.tt-range-row input{width:100%}
+.tt-range-actions{grid-column:1/-1;display:flex;gap:12px}.tt-range-actions .btn{width:auto;padding:4px 8px}
+#ttKmzPickBar{position:fixed;z-index:1350;top:80px;right:12px;width:min(340px,calc(100vw - 24px));padding:12px;border:1px solid #446073;border-radius:10px;background:#101820f5;color:#eef6fb;box-shadow:0 4px 18px #0008}
+#ttKmzPickBar p{margin:5px 0 9px}#ttKmzPickBar .flex{display:flex;gap:7px;flex-wrap:wrap}
+#ttKmzPickHits{max-height:30vh;overflow:auto}#ttKmzPickHits button{text-align:left}
 #ttKmzExportPanel h3{font-size:17px;letter-spacing:.5px;margin:0 0 5px;color:#f1f6f8}
 #ttKmzExportPanel .tt-export-hint{font-size:11px;color:#a1bac7;line-height:1.55;margin:0 0 10px}
 #ttKmzExportPanel .tt-export-group-title{font-size:10px;color:#68d8ee;font-weight:800;letter-spacing:1.2px;margin:15px 0 7px;text-transform:uppercase}
@@ -474,10 +495,11 @@ body:has(#drawer.open) .leaflet-bottom.leaflet-left .tt-location-control{margin-
  <div class="flex"><button type="button" class="btn" id="ttMapSync">↑ Sync Custom Maps</button><button type="button" class="btn" id="ttMapRefresh">↻ Refresh Maps</button></div>
  <div class="note" id="ttMapStatus" role="status">Sign in to access company map layers.</div><div id="ttMapList" class="note"></div>
 </div>
-<label class="tt-internal-map-toggle"><input type="checkbox" id="showOriginal" checked> Original IFC CL (dashed)</label><label class="tt-internal-map-toggle"><input type="checkbox" id="showCad" checked> CAD / edited centerline</label><label class="tt-internal-map-toggle"><input type="checkbox" id="showRef" checked> Reference GIS</label><label class="tt-internal-map-toggle"><input type="checkbox" id="showAnnotations" checked> Arrow annotations</label><h2>EXPORT</h2><button class="btn primary" id="kmz">Export KMZ · Choose Layers</button><button class="btn primary" id="dxf">Export DXF · All Project Layers</button><button class="btn" id="ttDxfCrsHelper">CRS Helper for Older DXFs (.LSP)</button><div class="note">DXF exports use the selected Texas State Plane zone and US survey feet. Centerlines, CAD features and imported GIS datasets are exported on separate layers.</div><button class="btn primary" id="photoReport">▣ Export Photo Report — Pick CL First</button><p class="note">Projects are not automatically saved. Export ZIP backups to On My iPad for durable copies.</p></aside><div class="foot"><div class="chip" id="modeText">SELECT</div><div class="chip" id="measure">CL: —</div><div class="spacer"></div><button class="btn" id="closeMenu">Hide menu</button></div><div class="modalbg" id="modalbg"><div class="modal"><h3 id="modalTitle">Pin</h3><div id="modalBody"></div><div class="flex" style="margin-top:12px"><button class="btn" id="modalCancel">Close</button><button class="btn primary" id="modalOK">Save</button></div></div></div><div id="ttKmzExportBackdrop" role="presentation">
+<label class="tt-internal-map-toggle"><input type="checkbox" id="showOriginal" checked> Original IFC CL (dashed)</label><label class="tt-internal-map-toggle"><input type="checkbox" id="showCad" checked> CAD / edited centerline</label><label class="tt-internal-map-toggle"><input type="checkbox" id="showRef" checked> Reference GIS</label><label class="tt-internal-map-toggle"><input type="checkbox" id="showAnnotations" checked> Arrow annotations</label><h2>EXPORT</h2><button class="btn primary" id="kmz">Export KMZ · Layers or Map Picks</button><button class="btn primary" id="dxf">Export DXF · All Project Layers</button><button class="btn" id="ttDxfCrsHelper">CRS Helper for Older DXFs (.LSP)</button><div class="note">DXF exports use the selected Texas State Plane zone and US survey feet. Centerlines, CAD features and imported GIS datasets are exported on separate layers.</div><button class="btn primary" id="photoReport">▣ Export Photo Report — Pick CL First</button><p class="note">Projects are not automatically saved. Export ZIP backups to On My iPad for durable copies.</p></aside><div class="foot"><div class="chip" id="modeText">SELECT</div><div class="chip" id="measure">CL: —</div><div class="spacer"></div><button class="btn" id="closeMenu">Hide menu</button></div><div class="modalbg" id="modalbg"><div class="modal"><h3 id="modalTitle">Pin</h3><div id="modalBody"></div><div class="flex" style="margin-top:12px"><button class="btn" id="modalCancel">Close</button><button class="btn primary" id="modalOK">Save</button></div></div></div><div id="ttKmzExportBackdrop" role="presentation">
   <div id="ttKmzExportPanel" role="dialog" aria-modal="true" aria-labelledby="ttKmzExportHeading" tabindex="-1">
-    <h3 id="ttKmzExportHeading">EXPORT KMZ · SELECT LAYERS</h3>
-    <p class="tt-export-hint">Choose the layers to export. KMZ contains no pins or point placemarks; drawn lines, GIS boundaries, colors, attributes, annotations, and dimension labels remain.</p>
+    <h3 id="ttKmzExportHeading">EXPORT KMZ</h3>
+    <p class="tt-export-hint">Pick individual features on the map or check the layers to export. KMZ keeps lines, boundaries, attributes, and labels. Point pins are excluded.</p>
+    <button type="button" class="btn" id="ttKmzPick">Pick on map</button>
     <div class="tt-export-group-title">Project drawing</div>
     <div id="ttKmzMainChecks"></div>
     <div class="tt-export-mini"><div class="tt-export-group-title">Imported GIS categories</div><div><button type="button" class="btn" id="ttKmzSelectAll">All</button> <button type="button" class="btn" id="ttKmzSelectNone">None</button></div></div>
@@ -1380,6 +1402,7 @@ function deleteItem(kind,i,j){if(!confirm('Delete '+kind+'?'))return;remember();
 const ttMapSelection=(()=>{
  const checkedGroups=new WeakSet();
  let el,canvas,bar,box,frame=0,index=null,hover=null,gesture=null,lastMouse=null;
+ let kmzPicker=null;
  let selected=new Set(),projectRef=null,similarSet=false,boxSet=false,moving=null;
  const string=v=>String(v??'').trim().toUpperCase();
  const projectPoint=ll=>map.latLngToContainerPoint(ll);
@@ -1387,8 +1410,9 @@ const ttMapSelection=(()=>{
  const ui=e=>e.target.closest?.('.leaflet-control,.leaflet-popup,#ttSelectionBar,button,input,select,textarea,a');
  function catalog(){
   if(index)return index;
-  const rows=new Map(),locations=new Map(),symbols=new Map(),panes=new Map();
+  const rows=new Map(),locations=new Map(),rawGeometry=new Map(),symbols=new Map(),panes=new Map();
   state.reference.forEach((group,gi)=>{
+   if(kmzPicker&&(group.coordinates||group.geometries))rawGeometry.set(group,{group,gi,raw:true});
    const instances=new Map(),features=group.features||(group.type==='Feature'?[group]:[]);
    features.forEach((feature,fi)=>{
     locations.set(feature,{group,gi,fi});
@@ -1398,8 +1422,17 @@ const ttMapSelection=(()=>{
     const members=instances.get(id);members.push(feature);symbols.set(feature,members);
    });
   });
+  const collectionParent=new WeakMap();
+  if(kmzPicker)map.eachLayer(layer=>{
+   if(layer.feature?.geometry?.type!=='GeometryCollection'||!layer.eachLayer)return;
+   const source=layer._ttAlignmentPreviewSource,feature=layer.feature;
+   if(!locations.has(feature)&&!rawGeometry.has(feature.geometry)&&source===undefined)return;
+   function visit(child){collectionParent.set(child,{feature,source});child.eachLayer?.(visit);}
+   layer.eachLayer(visit);
+  });
   map.eachLayer(layer=>{
-   const o=layer.options||{},f=layer.feature,loc=locations.get(f);
+   const parent=collectionParent.get(layer),o=layer.options||{},f=parent?.feature||layer.feature;
+   const previewSource=parent?.source??layer._ttAlignmentPreviewSource,loc=locations.get(f)||rawGeometry.get(f?.geometry);
    const position=layer.getLatLng?.(),paths=layer.getLatLngs?.();
    if(!position&&!paths)return;
    const pane=layer.getPane?.();if(pane&&!panes.has(pane)){const css=getComputedStyle(pane);panes.set(pane,css.display!=='none'&&css.visibility!=='hidden'&&Number(css.opacity)>0);}
@@ -1407,12 +1440,14 @@ const ttMapSelection=(()=>{
    const stroke=o.stroke!==false&&(o.opacity??1)>.001,fill=o.fill&&(o.fillOpacity??0)>.001;
    if(!stroke&&!fill)return;
    let record,kind,layerName,type,members,target;
-   if(loc||layer._ttAlignmentPreviewSource!==undefined&&f){
+   if(loc||previewSource!==undefined&&f){
     const p=f.properties||{};members=symbols.get(f);record=members?.[0]||f;
-    kind=loc?'feature':'external';if(loc?.group._dxf?.original&&p.BLOCK&&!p._dxfSymbolId)kind='unresolved';target={type:'feature',feature:f};
+    kind=loc?'feature':'external';if(loc?.group._dxf?.original&&p.BLOCK&&!p._dxfSymbolId)kind='unresolved';target={type:'feature',feature:f,previewSource};
     const g=f.geometry.type.replace(/^Multi/,'');
     type=p._dxfSymbolName||p.BLOCK||p.DXF_TYPE||g;
     layerName=p._ttAppearance?.layer?.name||p.CAD_LAYER||p._layer||p._kmzLayer||p._category||loc?.group._sourceName||layer._ttAlignmentPreviewSource;
+   }else if(layer._ttKmzStation){
+    if(!kmzPicker)return;record=layer._ttKmzStation;kind=type=layerName='stationing';
    }else if(layer._ttPointRecord||layer._ttSymbolPoint){
     record=layer._ttPointRecord||layer._ttSymbolPoint;kind='points';type=record._ttSymbol?.type||'Point';layerName=ttObjectStyles.pointDescriptor(record).name;
    }else if(layer._ttBulkRecord){
@@ -1427,7 +1462,7 @@ const ttMapSelection=(()=>{
    if(!row){
     const sym=members?.length?(f.properties._dxfSymbolName||f.properties.BLOCK):record._ttSymbol?.type;
     row={record,kind,members,similar:sym?'symbol|'+string(sym):JSON.stringify([string(type),string(layerName)]),parts:[],
-     editable:!['cl','original','external','unresolved'].includes(kind)};
+     editable:!['cl','original','external','unresolved','stationing'].includes(kind)};
     rows.set(record,row);
    }
    const store=(latlngs,closed=false)=>{
@@ -1494,6 +1529,11 @@ const ttMapSelection=(()=>{
   if(selected.size){
    const rows=catalog();for(const id of selected){const row=rows.get(id);if(!row){selected.delete(id);continue;}for(const part of row.parts)ink(part,'#08dcff',4);}
   }
+  if(kmzPicker?.items.size){
+   for(const row of catalog().values())for(const part of row.parts){
+    if(kmzPicker.items.has(part.loc?.raw?part.loc.group:part.target?.feature||row.record))ink(part,'#ffda45',5);
+   }
+  }
   if(moving&&moving.cursor){
    const row=catalog().get(moving.record);
    if(row){const delta=moving.cursor.subtract(projectPoint(moving.anchor));c.save();c.translate(delta.x,delta.y);
@@ -1503,7 +1543,7 @@ const ttMapSelection=(()=>{
   bar.hidden=!selected.size;bar.firstChild.textContent=selected.size.toLocaleString()+' selected';bar.dataset.count=selected.size;ttObjectAppearance.selectionChanged(selected.size);
  }
  function redraw(){if(el&&!frame)frame=requestAnimationFrame(paint);}
- function invalidate(){index=null;if(selected.size||hover||lastMouse||moving)redraw();}
+ function invalidate(){index=null;if(selected.size||hover||lastMouse||moving||kmzPicker)redraw();}
  function clear(){boxSet=false;similarSet=false;selected.clear();lastMouse=null;hover=null;redraw();}
  function similar(row){
   boxSet=false;
@@ -1647,7 +1687,83 @@ const ttMapSelection=(()=>{
    endMove();render();persist();status('Object moved · Undo restores its position');
   }catch(err){endMove();status('Move failed: '+err.message);}
  }
- function reset(){endMove();finish();clear();invalidate();}
+ function endKmzPick(){
+  if(!kmzPicker)return;
+  const picker=kmzPicker;kmzPicker=null;picker.panel.remove();
+  document.removeEventListener('keydown',picker.onKey);
+  el.classList.remove('tt-kmz-picking');invalidate();redraw();
+ }
+ function kmzHits(event){
+  const q=screen(event),ll=map.containerPointToLatLng(q),tol=event.pointerType==='touch'?22:12,hits=new Map();
+  for(const row of catalog().values()){
+   if(row.kind==='points'||row.kind==='photos')continue;
+   for(const part of row.parts){
+    const {bounds,points,layer,radius}=part,f=part.target?.feature;
+    if(f&&(!ttKmzHasGeometry(f.geometry)||points.length===1&&!ttKmzHasGeometry(layer.feature?.geometry)))continue;
+    const labelBox=points.length===1&&layer.getElement?.()?.firstElementChild?.getBoundingClientRect();
+    const onLabel=labelBox&&labelBox.width>0&&event.clientX>=labelBox.left&&event.clientX<=labelBox.right&&event.clientY>=labelBox.top&&event.clientY<=labelBox.bottom;
+    if(!onLabel&&(q.x<bounds.min.x-tol-radius||q.x>bounds.max.x+tol+radius||q.y<bounds.min.y-tol-radius||q.y>bounds.max.y+tol+radius))continue;
+    let d=onLabel?0:points.length===1?Math.max(0,q.distanceTo(points[0])-radius):Infinity;
+    for(let i=1;i<points.length;i++)d=Math.min(d,distance(q,points[i-1],points[i]));
+    if(d>tol){
+     const polygon=layer.feature;
+     if(!part.closed||!polygon||!/Polygon$/.test(polygon.geometry?.type)||!turf.booleanPointInPolygon([ll.lng,ll.lat],polygon))continue;
+     d=tol+1;
+    }
+    const record=f||row.record,key=part.loc?.raw?part.loc.group:record,previous=hits.get(key);
+    if(previous&&previous.d<=d)continue;
+    const group=part.loc?.group,source=group?group._sourceName||('Imported Layer '+(part.loc.gi+1)):part.target?.previewSource;
+    const p=f?.properties||{};
+    const name=f?(p.name||p.Name||p.NAME||p.OWNER_NAME||p._layer||p._kmzLayer||f.geometry.type):
+     row.kind==='lines'?'CAD Polyline '+(state.lines.indexOf(record)+1):row.kind==='cl'?'Edited Centerline':
+     row.kind==='original'?'Original IFC Centerline':row.kind==='annotations'?record.text||'Arrow annotation':
+     row.kind==='dimensions'?'Dimension '+(state.dimensions.indexOf(record)+1):record.text||'Station';
+    hits.set(key,{key,kind:f?'feature':row.kind,record,group,source,name,d,number:part.loc?.fi===undefined?null:part.loc.fi+1});
+   }
+  }
+  return [...hits.values()].sort((a,b)=>a.d-b.d);
+ }
+ function tapKmz(event){
+  if(!kmzPicker||kmzPicker.busy)return;
+  const {panel,items}=kmzPicker,hits=kmzHits(event),list=panel.querySelector('#ttKmzPickHits'),note=panel.querySelector('p');
+  list.replaceChildren();
+  function toggleItem(item){
+   const removing=items.has(item.key);
+   if(removing)items.delete(item.key);else items.set(item.key,item);
+   note.textContent=(removing?'Removed ':'Picked ')+item.name;
+   list.replaceChildren();kmzPicker.update();redraw();
+  }
+  if(!hits.length){note.textContent='Tap a visible line, boundary, annotation, dimension or station label.';return;}
+  if(hits.length===1){toggleItem(hits[0]);return;}
+  note.textContent='Choose the feature at this location.';
+  for(const item of hits){
+   const button=document.createElement('button');button.className='btn';button.type='button';
+   button.textContent=(items.has(item.key)?'Remove ':'Pick ')+item.name+(item.source?' · '+item.source:'')+(item.number?' (#'+item.number+')':'');
+   button.onclick=()=>toggleItem(item);list.append(button);
+  }
+ }
+ function beginKmzPick(back){
+  setMode('kmzPick');toggle(false);map.closePopup();
+  const panel=document.createElement('section');panel.id='ttKmzPickBar';panel.setAttribute('aria-label','Pick features for KMZ');
+  panel.innerHTML='<b>Pick features for KMZ</b><p class="note" aria-live="polite">Tap a feature to select it. Tap again to remove it.</p><div id="ttKmzPickHits"></div><div class="flex"><button type="button" class="btn" data-back>Back to layers</button><button type="button" class="btn primary" data-export disabled></button></div>';
+  document.body.append(panel);
+  const button=panel.querySelector('[data-export]'),backBtn=panel.querySelector('[data-back]'),items=new Map();
+  const picker={panel,items,busy:false,update(){button.textContent='Export picked ('+items.size+')';button.disabled=picker.busy||!items.size;}};
+  function leave(){if(kmzPicker!==picker||picker.busy)return;setMode('select');back();}
+  picker.onKey=e=>{if(e.key==='Escape'){e.preventDefault();leave();}};
+  backBtn.onclick=leave;
+  button.onclick=async()=>{
+   if(!items.size||picker.busy)return;
+   picker.busy=true;button.disabled=backBtn.disabled=true;button.textContent='Building KMZ…';
+   const ok=await exportKMZ({mapItems:[...items.values()],current:()=>kmzPicker===picker});
+   if(kmzPicker!==picker)return;
+   if(ok){setMode('select');status('Exported '+items.size+' picked KMZ feature'+(items.size===1?'':'s')+'.');}
+   else{picker.busy=false;backBtn.disabled=false;picker.update();}
+  };
+  kmzPicker=picker;picker.update();el.classList.add('tt-kmz-picking');invalidate();backBtn.focus();
+  document.addEventListener('keydown',picker.onKey);
+ }
+ function reset(){endKmzPick();endMove();finish();clear();invalidate();}
  function init(){
   el=map.getContainer();projectRef=state.reference;
   canvas=document.createElement('canvas');canvas.id='ttSelectionInk';box=document.createElement('div');box.id='ttMapBox';box.hidden=true;
@@ -1689,6 +1805,7 @@ const ttMapSelection=(()=>{
   window.addEventListener('pointercancel',finish);window.addEventListener('blur',finish);
   el.addEventListener('click',e=>{
    if(ui(e))return;
+   if(kmzPicker){e.preventDefault();e.stopImmediatePropagation();if(!map.dragging.moved())tapKmz(e);return;}
    if(moving){e.preventDefault();e.stopImmediatePropagation();placeMove(map.containerPointToLatLng(screen(e)));return;}
    const mode=state.mode,transform=isCADTransformMode(mode);
    if(transform||['addVertex','editLine','trim','intersectLines','offset'].includes(mode)){
@@ -1741,7 +1858,7 @@ const ttMapSelection=(()=>{
   for(const row of catalog().values())if(row.editable&&(row.record===record||row.members?.includes(record)))return similar(row);
   return 0;
  }
- return {init,refresh,reset,selectLike,erase,startMove,moveRow};
+ return {init,refresh,reset,selectLike,erase,startMove,moveRow,beginKmzPick};
 })();
 
 const ttObjectAppearance = (() => {
@@ -4425,7 +4542,7 @@ function dimensionFinish(latlng){
 function addDimension(a,b,p){if(distance(a,b)<1e-7)throw Error('Choose two different points');remember();state.dimensions=state.dimensions||[];state.dimensions.push({a,b,offset:dimOffset(a,b,p),precision:2,prefix:''});render();persist();status('Dimension created. Select / Drag to reposition dimension line or endpoints.')}
 function annotationGeometry(tip,label){const dx=tip.e-label.e,dy=tip.n-label.n,len=Math.hypot(dx,dy);if(len<1e-9)return {shaft:[label,tip],head:[]};const ux=dx/len,uy=dy/len,wing=Math.min(len*.22,Math.max(len*.08,8));const back={e:tip.e-ux*wing,n:tip.n-uy*wing};const side=wing*.42;return{shaft:[label,tip],head:[[tip,{e:back.e-uy*side,n:back.n+ux*side}],[tip,{e:back.e+uy*side,n:back.n-ux*side}]]}}
 function editAnnotation(index,initial){const a=index<0?initial:{...state.annotations[index]};openModal(index<0?'New Arrow Annotation':'Edit Arrow Annotation',`<label>Annotation text</label><input id="annotationText" value="${esc(a.text)}" placeholder="Enter callout text"><div class="note">Drag the label or arrow tip in Select mode to reposition. Tap the label to edit its text; use Delete mode to remove it.</div>`,()=>{const text=$('annotationText').value.trim();if(!text)return alert('Enter annotation text');remember();a.text=text;if(index<0)state.annotations.push(a);else state.annotations[index]=a;closeModal();render();persist();status('Annotation saved')})}
-function openModal(title,html,onSave){$('modalTitle').textContent=title;$('modalBody').innerHTML=html;$('modalbg').classList.add('show');$('modalOK').onclick=onSave}function closeModal(){$('modalbg').classList.remove('show')}async function compressPhoto(file){
+function openModal(title,html,onSave,action='Save'){$('modalOK').textContent=action;$('modalOK').disabled=false;$('modalTitle').textContent=title;$('modalBody').innerHTML=html;$('modalbg').classList.add('show');$('modalOK').onclick=onSave}function closeModal(){$('modalbg').classList.remove('show')}async function compressPhoto(file){
  const url=URL.createObjectURL(file);
  try{
   const img=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(Error('Unable to read photo'));im.src=url});
@@ -4642,7 +4759,7 @@ function ttKmzExportGroups(references=state.reference||[]){
  for(let i=0;i<references.length;i++){
   const ref=references[i];
   if(!ref)continue;
-  const features=ref.type==='FeatureCollection'?(ref.features||[]):ref.type==='Feature'?[ref]:ref.geometry?[{type:'Feature',geometry:ref,properties:{}}]:[];
+  const features=ref.type==='FeatureCollection'?(ref.features||[]):ref.type==='Feature'?[ref]:(ref.coordinates||ref.geometries)?[{type:'Feature',geometry:ref,properties:{}}]:[];
   for(const feature of features){
    if(!feature?.geometry)continue;
    const category=ttKmzCategoryForFeature(ref,feature),p=feature.properties||{};
@@ -4665,6 +4782,7 @@ const TT_KMZ_OPTIONS=[
  ['stationing','Stationing labels','No-pin image labels from selected line']
 ];
 function openKmzExportDialog(){
+ if(state.mode==='kmzPick')setMode('select');
  const backdrop=$('ttKmzExportBackdrop'),main=$('ttKmzMainChecks'),gis=$('ttKmzCategoryList'),groups=ttKmzExportGroups();
  main.replaceChildren();gis.replaceChildren();
  function checkbox(target,name,title,detail,checked){
@@ -4695,6 +4813,7 @@ function openKmzExportDialog(){
  $('ttKmzSelectNone').onclick=()=>{all().forEach(c=>c.checked=false);update()};
  const close=()=>{backdrop.classList.remove('open');document.removeEventListener('keydown',onKey)};
  const onKey=e=>{if(e.key==='Escape'){e.preventDefault();close()}};
+ $('ttKmzPick').onclick=()=>{close();ttMapSelection.beginKmzPick(()=>{backdrop.classList.add('open');document.addEventListener('keydown',onKey);$('ttKmzPick').focus();});};
  $('ttKmzExportCancel').onclick=close;
  backdrop.onclick=e=>{if(e.target===backdrop)close()};
  $('ttKmzExportConfirm').onclick=async()=>{
@@ -4707,10 +4826,40 @@ function openKmzExportDialog(){
  backdrop.classList.add('open');$('ttKmzExportPanel').focus();
  document.addEventListener('keydown',onKey);
 }
+function ttKmzHasGeometry(g){
+ return !!g&&(/^(?:Multi)?(?:LineString|Polygon)$/.test(g.type)||
+  g.type==='GeometryCollection'&&(g.geometries||[]).some(ttKmzHasGeometry));
+}
+function ttKmzExportItems(selection){
+ const picks=selection.mapItems,chosen=picks&&new Set(picks.map(item=>item.record));
+ const take=(items,enabled)=>items.map((value,index)=>({value,index})).filter(({value})=>chosen?chosen.has(value):enabled);
+ let gis;
+ if(picks){
+  const refs=new Map();
+  for(const {kind,record,group,source} of picks){
+   if(kind!=='feature')continue;
+   const key=group||source;
+   if(!refs.has(key))refs.set(key,{type:'FeatureCollection',_sourceName:source||'Map features',_terraGISSearch:group?._terraGISSearch,_ownershipSearch:group?._ownershipSearch,features:[]});
+   refs.get(key).features.push(record);
+  }
+  gis=ttKmzExportGroups([...refs.values()]);
+ }else gis=ttKmzExportGroups().filter(group=>selection.categories.has(group.name));
+ return {original:state.original?.length>1&&(chosen?chosen.has(state.original):selection.centerlines),
+  edited:state.cl?.length>1&&(chosen?chosen.has(state.cl):selection.centerlines),
+  lines:take(state.lines||[],selection.cadLines).filter(x=>x.value?.length>1),
+  annotations:take(state.annotations||[],selection.annotations),dimensions:take(state.dimensions||[],selection.dimensions).filter(x=>dimGeometry(x.value)),
+  labels:take(state.stationingOverlay?.labels||[],selection.stationing),gis};
+}
 async function exportKMZ(selection){
  try{
   if(!selection)throw Error('Open the KMZ export options first.');
-  if((selection.centerlines&&(state.original?.length||state.cl?.length))||(selection.cadLines&&state.lines?.length)||(selection.annotations&&state.annotations?.length)||(selection.dimensions&&state.dimensions?.length))validCRS();
+  const items=ttKmzExportItems(selection);
+  if(selection.mapItems){
+   const count=Number(!!items.original)+Number(!!items.edited)+items.lines.length+items.annotations.length+
+    items.dimensions.length+items.labels.length+items.gis.reduce((n,g)=>n+g.count,0);
+   if(count!==selection.mapItems.length)throw Error('A picked feature changed. Return to layers and pick the features again.');
+  }
+  if(items.original||items.edited||items.lines.length||items.annotations.length||items.dimensions.length)validCRS();
   const zip=new JSZip();
   // Export is read-only: no geometry, markers, layers, or project storage are modified.
   // Export only line/polygon geometry. Labels are raster ground overlays, not KML Point placemarks.
@@ -4729,15 +4878,15 @@ async function exportKMZ(selection){
    if(!Array.isArray(pts)||pts.length<2)return;
    parts.push(`<Placemark><name>${kmlSafeName(name)}</name><styleUrl>#${style}</styleUrl>${lineKml(pts)}</Placemark>`);
   };
-    if(selection.centerlines){parts.push('<Folder><name>Centerlines</name>');
-   addLine('Original IFC Centerline',state.original,'originalLine');
-   addLine('Edited Centerline',state.cl,'editedLine');parts.push('</Folder>')}
-   if(selection.cadLines){parts.push('<Folder><name>Drawn CAD Lines</name>');
-   state.lines.forEach((line,i)=>addLine('CAD Polyline '+(i+1),line,'cadLine'));parts.push('</Folder>')}
-   if(selection.annotations){parts.push('<Folder><name>Arrow Annotations</name>');
+    if(items.original||items.edited){parts.push('<Folder><name>Centerlines</name>');
+   if(items.original)addLine('Original IFC Centerline',state.original,'originalLine');
+   if(items.edited)addLine('Edited Centerline',state.cl,'editedLine');parts.push('</Folder>')}
+   if(items.lines.length){parts.push('<Folder><name>Drawn CAD Lines</name>');
+   items.lines.forEach(({value:line,index:i})=>addLine('CAD Polyline '+(i+1),line,'cadLine'));parts.push('</Folder>')}
+   if(items.annotations.length){parts.push('<Folder><name>Arrow Annotations</name>');
   // Export readable, fixed-width label graphics instead of Google Earth's tiny auto-wrapped labels.
   // This changes only the exported KMZ; annotations stay editable and unchanged in TerraTrace.
-  (state.annotations||[]).forEach((a,i)=>{
+  items.annotations.forEach(({value:a,index:i})=>{
    const geom=annotationGeometry(a.tip,a.label);
    const pieces=[geom.shaft,...geom.head].map(lineKml).join('');
    parts.push(`<Placemark><name>Arrow ${i+1}</name><styleUrl>#annotationArrow</styleUrl><MultiGeometry>${pieces}</MultiGeometry></Placemark>`);
@@ -4765,15 +4914,15 @@ async function exportKMZ(selection){
    parts.push(noPinImageOverlay(a.text,path,alat,alon,65,65*height/width));
   });
   parts.push('</Folder>')}
-   if(selection.dimensions){parts.push('<Folder><name>Dimensions</name>');
+   if(items.dimensions.length){parts.push('<Folder><name>Dimensions</name>');
   parts.push('<Style id="dimensionLine"><LineStyle><color>fff3d936</color><width>2</width></LineStyle></Style>');
-  (state.dimensions||[]).forEach((d,i)=>{const g=dimGeometry(d);if(!g)return;const lines=[[g.c,g.e],...g.extensions];parts.push(`<Placemark><name>Dimension ${i+1}</name><styleUrl>#dimensionLine</styleUrl><MultiGeometry>${lines.map(lineKml).join('')}</MultiGeometry></Placemark>`);const canvas=document.createElement('canvas');const ctx=canvas.getContext('2d');ctx.font='bold 38px Arial';const label=dimensionLabel(d);const labelWidth=Math.ceil(ctx.measureText(label).width);const boxWidth=Math.max(170,labelWidth+62);canvas.width=boxWidth;canvas.height=90;ctx.fillStyle='#0b1724';ctx.fillRect(0,0,boxWidth,66);ctx.strokeStyle='#36d9f3';ctx.lineWidth=3;ctx.strokeRect(2,2,boxWidth-4,86);ctx.fillStyle='#e5faff';ctx.font='bold 38px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,boxWidth/2,45);const path=`dimensions/dim_${i+1}.png`;zip.file(path,canvas.toDataURL('image/png').split(',')[1],{base64:true});const [lat,lon]=coords(g.mid);const heading=(Math.atan2(g.e.e-g.c.e,g.e.n-g.c.n)*180/Math.PI+360)%360;parts.push(noPinImageOverlay(label,path,lat,lon,40,40*canvas.height/canvas.width,heading))});
+  items.dimensions.forEach(({value:d,index:i})=>{const g=dimGeometry(d);const lines=[[g.c,g.e],...g.extensions];parts.push(`<Placemark><name>Dimension ${i+1}</name><styleUrl>#dimensionLine</styleUrl><MultiGeometry>${lines.map(lineKml).join('')}</MultiGeometry></Placemark>`);const canvas=document.createElement('canvas');const ctx=canvas.getContext('2d');ctx.font='bold 38px Arial';const label=dimensionLabel(d);const labelWidth=Math.ceil(ctx.measureText(label).width);const boxWidth=Math.max(170,labelWidth+62);canvas.width=boxWidth;canvas.height=90;ctx.fillStyle='#0b1724';ctx.fillRect(0,0,boxWidth,66);ctx.strokeStyle='#36d9f3';ctx.lineWidth=3;ctx.strokeRect(2,2,boxWidth-4,86);ctx.fillStyle='#e5faff';ctx.font='bold 38px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,boxWidth/2,45);const path=`dimensions/dim_${i+1}.png`;zip.file(path,canvas.toDataURL('image/png').split(',')[1],{base64:true});const [lat,lon]=coords(g.mid);const heading=(Math.atan2(g.e.e-g.c.e,g.e.n-g.c.n)*180/Math.PI+360)%360;parts.push(noPinImageOverlay(label,path,lat,lon,40,40*canvas.height/canvas.width,heading))});
   parts.push('</Folder>')}
    // Keep stationing text as image overlays, never as Google Earth pins.
   let stationExportCount=0;
-  if(selection.stationing && state.stationingOverlay?.labels?.length){
+  if(items.labels.length){
    parts.push('<Folder><name>Stationing Labels</name>');
-   for(const label of state.stationingOverlay.labels){
+   for(const {value:label} of items.labels){
     if(!Number.isFinite(label.lat)||!Number.isFinite(label.lon))continue;
     const name=String(label.text||'Station');
     const canvas=document.createElement('canvas');const ctx=canvas.getContext('2d');
@@ -4823,7 +4972,7 @@ async function exportKMZ(selection){
    if(obj.type==='Feature')return [obj];
    return [{type:'Feature',properties:{},geometry:obj}];
   };
-    const selectedGIS=ttKmzExportGroups().filter(group=>selection.categories.has(group.name));
+    const selectedGIS=items.gis;
    if(selectedGIS.length)parts.push('<Folder><name>Imported GIS Layers</name>');
    for(const group of selectedGIS){
     parts.push(`<Folder><name>${xml(group.name)}</name>`);
@@ -4849,14 +4998,14 @@ async function exportKMZ(selection){
   // Validate the XML and count geometry before creating the archive.
   const doc=new DOMParser().parseFromString(kml,'application/xml');
   if(doc.getElementsByTagName('parsererror').length)throw Error('KMZ KML validation failed; nothing exported.');
-   const expectedLines=(selection.centerlines?((state.original.length>1?1:0)+(state.cl.length>1?1:0)):0)+(selection.cadLines?state.lines.filter(x=>x.length>1).length:0);
-   const annotationCount=selection.annotations?(state.annotations||[]).length:0;
-   const dimensionCount=selection.dimensions?(state.dimensions||[]).filter(d=>dimGeometry(d)).length:0;
+   const expectedLines=(items.original?1:0)+(items.edited?1:0)+items.lines.length;
+   const annotationCount=items.annotations.length,dimensionCount=items.dimensions.length;
   if(doc.getElementsByTagName('LineString').length!==expectedLines+importedLineCount+annotationCount*3+dimensionCount*3||doc.getElementsByTagName('Point').length!==0||doc.getElementsByTagName('Polygon').length!==importedPolygonCount)throw Error('KMZ geometry validation failed (or a pin was included); nothing exported.');
   if(!doc.getElementsByTagName('LineString').length&&!doc.getElementsByTagName('Polygon').length&&!doc.getElementsByTagName('GroundOverlay').length)throw Error('No exportable line, polygon, or label geometry was selected. KMZ point pins are disabled.');
   zip.file('doc.kml',kml);
   const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE'});
-  download((state.projectName||'TerraTrace').replace(/[^a-z0-9_-]/gi,'_')+'_Selected_Layers.kmz',blob);
+  if(selection.current&&!selection.current())return false;
+  download((state.projectName||'TerraTrace').replace(/[^a-z0-9_-]/gi,'_')+(selection.mapItems?'_Picked_Features.kmz':'_Selected_Layers.kmz'),blob);
   status(`KMZ exported without pins: ${expectedLines} CAD lines, ${importedLineCount} imported lines, ${importedPolygonCount} polygons, ${stationExportCount} station labels`);return true;
  }catch(e){alert('KMZ export failed: '+e.message);return false}
 }
@@ -5450,7 +5599,8 @@ function renderStationingOverlay(){
   const color=p.kind==='EQUATION'?'#ffcc66':p.kind==='PI'?'#64e5ff':'#e2f8ff';
   const fontSize=zoom<14?8:zoom<17?9:10,pad=zoom<14?'1px 2px':'2px 3px';
   const html='<span style="display:inline-block;white-space:nowrap;background:#07151ddd;color:'+color+';border:1px solid #5e8491;border-radius:3px;padding:'+pad+';font:600 '+fontSize+'px system-ui;box-shadow:0 1px 3px #0009">'+esc(p.kind==='PI'?'PI '+p.text:p.text)+'</span>';
-  L.marker([p.lat,p.lon],{icon:L.divIcon({className:'',html,iconSize:[0,0],iconAnchor:[-5,10]}),interactive:false,keyboard:false}).addTo(stationLayer);
+  const marker=L.marker([p.lat,p.lon],{icon:L.divIcon({className:'',html,iconSize:[0,0],iconAnchor:[-5,10]}),interactive:false,keyboard:false});
+  marker._ttKmzStation=p;marker.addTo(stationLayer);
  }
 }
 function parseStation(v){const t=String(v??'').trim().replace(/,/g,'');if(/^\d+\+\d+(?:\.\d+)?$/.test(t)){const [a,b]=t.split('+').map(Number);if(b>=100)throw Error('Station remainder must be below 100: '+t);return a*100+b}const n=Number(t);if(!t||!Number.isFinite(n)||n<0)throw Error('Enter a station such as 12+50 or 1250');return n;}
@@ -6697,12 +6847,7 @@ function ttClearSheetText(markup,reserved,{window:frame,occupied=[],relocate=fal
  const tags=markup.match(/<text(?=[\s>])[^>]*>[\s\S]*?<\/text>|<g(?=[\s>])[^>]*>|<\/g>/g)||[];
  probe.innerHTML=tags.join('');document.body.append(probe);
  try{
-   const nodes=[...probe.querySelectorAll('text')],inverse=probe.getCTM().inverse();
-   // Linetype lettering and symbol artwork are fixed to their source geometry.
-   // Clip them at the page edge; never pull an off-sheet fence X onto the map,
-   // move a utility label away from its line, or strip text out of a CAD symbol.
-   // Keep every node's index: the markup replacement below visits ALL text tags.
-   const fixed=nodes.map(node=>!!node.closest('.tt-survey-line,.tt-cad-symbol-plan,.tt-map-symbol-plan,[data-fixed-line-label]'));
+  const nodes=[...probe.querySelectorAll('text')],inverse=probe.getCTM().inverse();
   const overlaps=(a,b)=>a[0]<=b[2]&&a[2]>=b[0]&&a[1]<=b[3]&&a[3]>=b[1];
   const boxes=nodes.map(node=>{
    const b=node.getBBox(),m=inverse.multiply(node.getCTM()),stroke=parseFloat(getComputedStyle(node).strokeWidth)||0;
@@ -6716,8 +6861,7 @@ function ttClearSheetText(markup,reserved,{window:frame,occupied=[],relocate=fal
    // Measure the full rotated label in paper coordinates. A multi-line CAD
    // annotation receives one correction, expressed in each row's local axes.
    const groups=new Map(),corrections=new Map(),[left,top,right,bottom]=fitTo;
-    nodes.forEach((node,i)=>{
-     if(fixed[i])return;
+   nodes.forEach((node,i)=>{
     const group=node.closest('[data-cad-text],[data-move]')||node;
     if(!groups.has(group))groups.set(group,[]);groups.get(group).push(i);
    });
@@ -6751,8 +6895,7 @@ function ttClearSheetText(markup,reserved,{window:frame,occupied=[],relocate=fal
    });
   }
   const edits=new Map(),taken=[...occupied,...boxes.filter(b=>!reserved.some(r=>overlaps(b,r)))];
-   for(let i=0;i<nodes.length;i++){
-    if(fixed[i])continue;
+  for(let i=0;i<nodes.length;i++){
    const b=boxes[i];if(!reserved.some(r=>overlaps(b,r)))continue;
    if(relocate&&frame&&nodes[i].parentElement===probe){
     let best=null,bestDist=Infinity;
@@ -6765,7 +6908,7 @@ function ttClearSheetText(markup,reserved,{window:frame,occupied=[],relocate=fal
    }
    edits.set(i,null);
    const group=nodes[i].closest('[data-cad-text],[data-move]');
-    if(group)for(const sibling of group.querySelectorAll('text')){const index=nodes.indexOf(sibling);if(index>=0&&!fixed[index])edits.set(index,null);}
+   if(group)for(const sibling of group.querySelectorAll('text'))edits.set(nodes.indexOf(sibling),null);
   }
   if(!edits.size)return markup;
   let index=-1;return markup.replace(/<text(?=[\s>])[^>]*>[\s\S]*?<\/text>/g,tag=>{
@@ -6775,8 +6918,8 @@ function ttClearSheetText(markup,reserved,{window:frame,occupied=[],relocate=fal
  }finally{probe.remove();}
 }
 const ttAlignment = (() => {
-  const alignmentBuild = 'FIXED-LINEWORK-OHE-SCALE-20261214-14';
-  const alignmentBuildNote = 'Fixed linework · Readable OHE · Selected scale · v14';
+ const alignmentBuild = 'MATCHED-VISIBLE-LINES-20261213-13';
+ const alignmentBuildNote = 'Matched line weights · Original colors · v13';
  window.ttAlignmentBuild = alignmentBuild;
  const MILE = 5280, EPS = 0.001;
  const engineeringScales=[1,2,4,5,10,20,30,40,50,60,80,100,150,200,250,300,400,500,600,1000,2000];
@@ -7052,7 +7195,20 @@ function alignmentAutoROW(chosen,snapshot=alignmentMapSnapshot()){
    }
    if(eq.ahead!==undefined){add(eq.d,'EQUATION '+wholeStation(eq.back)+' BCK / '+wholeStation(eq.ahead)+' AHD');shift=eq.ahead-eq.d;from=eq.d;}
   }
-  return {pts,chain,total,at,part,index,station,events,ticks,add};
+  function distancesForStation(value){
+   const matches=[];let lo=0,shift=start;
+   for(const eq of [...eqs,{d:total}]){
+    const d=value-shift;
+    // Fields show hundredths of a foot. Snap displayed endpoints back to the exact geometry.
+    if(d>=lo-.005001&&d<=eq.d+.005001){
+     const hit=Math.abs(d-lo)<=.005001?lo:Math.abs(d-eq.d)<=.005001?eq.d:d;
+     if(!matches.some(n=>Math.abs(n-hit)<EPS))matches.push(hit);
+    }
+    lo=eq.d;shift=eq.ahead-eq.d;
+   }
+   return matches;
+  }
+  return {pts,chain,total,at,part,index,station,distancesForStation,events,ticks,add};
  }
  function intersect(a,b,c,d){
   const vx=b[0]-a[0],vy=b[1]-a[1],wx=d[0]-c[0],wy=d[1]-c[1],den=cross(vx,vy,wx,wy);
@@ -7236,10 +7392,10 @@ function alignmentAutoROW(chosen,snapshot=alignmentMapSnapshot()){
   if(line)lines.push(line);return lines;
  }
  const bandSlot=(r,e)=>bandLines(r,e).length*bandPitch+12;
- function sheets(r,spans=[],start=0,end=r.total,makeFrame=frame){
+ function sheets(r,spans=[],start=0,end=r.total,makeFrame=frame,maxSpan=MILE){
   const result=[];
   for(let a=start;a<end;){
-   let b=end-a<=MILE+EPS?end:a+MILE,f=makeFrame(r,a,b);
+   let b=end-a<=maxSpan+EPS?end:a+maxSpan,f=makeFrame(r,a,b);
    if(!f.fits){let lo=a,hi=b;for(let i=0;i<18;i++){const m=(lo+hi)/2;if(makeFrame(r,a,m).fits)lo=m;else hi=m;}b=Math.min(b,lo-a>=1?Math.max(a+1,Math.floor(lo)):lo);if(b<=a)throw Error('Choose a larger scale to fit the alignment.');f=makeFrame(r,a,b);}
    // Larger table rows require fewer vertices per sheet to retain plan space.
    const interior=r.chain.filter(d=>d>a+EPS&&d<b-EPS);
@@ -8285,94 +8441,6 @@ function alignmentCautionGroups(r,sh){
  for(const group of groups)group.center=[0,1].map(axis=>group.targets.reduce((s,t)=>s+t.screen[axis],0)/group.targets.length);
  return groups.sort((a,b)=>a.targets[0].d-b.targets[0].d||a.kind.localeCompare(b.kind));
 }
-// OHE lettering is a fixed annotation on the original utility geometry. Never
-// change the base path, its dash pattern, color or weight to make it readable.
-function alignmentOverheadLabels(r,sh,markup,occupied,reserved,mapWindow,geometry=[]){
- const targets=alignmentCautionGroups(r,sh).filter(g=>g.kind==='overhead').flatMap(g=>g.targets);
- if(!targets.length)return {markup,html:'',placements:[]};
- const size=50,pad=5,ctx=document.createElement('canvas').getContext('2d');ctx.font='600 '+size+'px Arial';
- const width=ctx.measureText('OHE').width,placements=[],existing=[],used=new Set(),html=[];
- const frame=mapWindow||[157,1377,5857,2997],inside=b=>b[0]>=frame[0]+8&&b[1]>=frame[1]+8&&b[2]<=frame[2]-8&&b[3]<=frame[3]-8;
- const halo=color=>{const c=pipeRGB(color);return c&&.2126*c[0]+.7152*c[1]+.0722*c[2]>165?'#17262d':'#ffffff';};
- const textPattern=/<text\b[^>]*>\s*OH[\s./_-]*E\s*<\/text>/gi;
- // Only lettering gets a contrasting edge; no white casing is added to lines.
- markup=markup.replace(textPattern,tag=>{const color=tag.match(/\bfill="([^"]+)"/)?.[1]||'#111111';return tag.replace(/\s(?:stroke|stroke-width|paint-order|stroke-linejoin|data-fixed-line-label)="[^"]*"/g,'').replace('<text','<text data-fixed-line-label="true" stroke="'+halo(color)+'" stroke-width="5" paint-order="stroke" stroke-linejoin="round"');});
- const shape=(center,angle,w=width,h=size)=>{
-  const c=Math.cos(angle),s=Math.sin(angle),halfW=w/2+pad,halfH=h*.55+pad;
-  const corners=[[-halfW,-halfH],[halfW,-halfH],[halfW,halfH],[-halfW,halfH]].map(([x,y])=>[center[0]+c*x-s*y,center[1]+s*x+c*y]);
-  return {center,angle,c,s,halfW,halfH,box:bounds(corners)};
- };
- const clear=b=>inside(b)&&!reserved.some(o=>overlaps(b,o))&&!occupied.some(o=>overlaps(b,o));
- const lineFree=(shape,paths)=>!paths.some(pts=>pts.slice(1).some((b,i)=>{
-  const local=p=>[(p[0]-shape.center[0])*shape.c+(p[1]-shape.center[1])*shape.s,-(p[0]-shape.center[0])*shape.s+(p[1]-shape.center[1])*shape.c];
-  return contractorSegmentHitsBox(local(pts[i]),local(b),[-shape.halfW,-shape.halfH,shape.halfW,shape.halfH],3);
- }));
- // Reuse a readable existing OHE/OH-E glyph on the same source line. Read only
- // text/group tags so embedded aerial images never enter the measuring pass.
- if(textPattern.test(markup)){
-  const tags=(markup.match(/<text(?=[\s>])[^>]*>[\s\S]*?<\/text>|<g(?=[\s>])[^>]*>|<\/g>/g)||[]).filter(tag=>!tag.startsWith('<text')||/^<text\b[^>]*>\s*OH[\s./_-]*E\s*<\/text>$/i.test(tag));
-  const doc=new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg">'+tags.join('')+'</svg>','image/svg+xml');
-  const metadata=new Map(targets.map(t=>[String(t.item.alignmentItemId??''),{layer:String(t.item.alignmentItemId??'')}])) ;
-  const records=ttAlignmentCad.svgRecords(doc.documentElement,doc,{model:true,sh:{f:{inverse:p=>p}},k:1,metadata,layers:new Map(),images:[],assets:new Map()});
-  for(const rec of records){
-   if(rec.type!=='TEXT'||!/^OH[\s./_-]*E$/i.test(rec.label)||rec.opacity<=0)continue;
-   const h=rec.textHeight/.72;if(h<40)continue;
-   ctx.font=(/BOLD/.test(rec.textStyle)?'bold ':'')+h+'px Arial';const w=ctx.measureText(rec.label).width*(rec.widthFactor||1),angle=rec.rotation*Math.PI/180;
-   const offset=rec.horizontalAlign===1?0:rec.horizontalAlign===2?-w/2:w/2,c=Math.cos(angle),s=Math.sin(angle);
-   const center=[rec.xyz[0]+c*offset+s*h*.35,rec.xyz[1]+s*offset-c*h*.35],label=shape(center,angle,w,h);
-   if(clear(label.box))existing.push({...label,itemId:rec.layer});
-  }
- }
- const linework=[sh.f.pts.map(sh.f.map),...geometry];
- for(const target of targets){
-  const item=target.item,id=String(item.alignmentItemId??''),screen=target.screen;
-  const found=existing.find(p=>p.itemId===id&&dist(p.center,screen)<=390);
-  if(found){if(!used.has(found)){occupied.push(found.box);used.add(found);}placements.push({...found,targetId:target.crossingId,existing:true});continue;}
-  const raw=item.paths?.[target.pathIndex]||target.utilityEnds;if(!raw?.length)continue;
-  const pts=raw.map(sh.f.map),chain=[0];for(let i=1;i<pts.length;i++)chain.push(chain.at(-1)+dist(pts[i-1],pts[i]));
-  const total=chain.at(-1);if(!(total>1e-6))continue;
-  let crossing=0,nearest=Infinity;
-  for(let i=1;i<pts.length;i++){
-   const a=pts[i-1],b=pts[i],len=chain[i]-chain[i-1];if(!len)continue;
-   const t=clamp(((screen[0]-a[0])*(b[0]-a[0])+(screen[1]-a[1])*(b[1]-a[1]))/(len*len),0,1),p=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],d=dist(p,screen);
-   if(d<nearest){nearest=d;crossing=chain[i-1]+t*len;}
-  }
-  const at=d=>{
-   d=clamp(d,0,total);let i=1;while(i<pts.length-1&&chain[i]<d)i++;while(i<pts.length-1&&chain[i]===chain[i-1])i++;
-   const a=pts[i-1],b=pts[i],len=chain[i]-chain[i-1]||1,t=(d-chain[i-1])/len;
-   let angle=Math.atan2(b[1]-a[1],b[0]-a[0]);if(angle>Math.PI/2)angle-=Math.PI;if(angle<=-Math.PI/2)angle+=Math.PI;
-   return {p:[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],angle};
-  };
-  let selected=null;const tried=new Set();
-  const consider=(sample,normal,along=0,leader=false)=>{
-   const {p,angle}=sample,c=Math.cos(angle),s=Math.sin(angle),center=[p[0]+c*along-s*normal,p[1]+s*along+c*normal],key=center.map(n=>n.toFixed(3)).join(',');
-   if(tried.has(key))return false;tried.add(key);const candidate=shape(center,angle);
-   if(!clear(candidate.box)||!lineFree(candidate,linework))return false;
-   let ends=null;
-   if(leader){
-    const ax=-along,ay=-normal,x=clamp(ax,-candidate.halfW,candidate.halfW),y=clamp(ay,-candidate.halfH,candidate.halfH),end=[center[0]+c*x-s*y,center[1]+s*x+c*y];
-    if(reserved.some(box=>contractorSegmentHitsBox(p,end,box,4)))return false;ends=[p,end];
-   }
-   selected={...candidate,anchor:p,leader:ends};return true;
-  };
-  // Finite choices along the real path; only the label moves between candidates.
-  normalSearch:for(const delta of [145,-145,210,-210,290,-290,95,-95,380,-380,500,-500,650,-650,0]){
-   const sample=at(crossing+delta);for(const normal of [-40,40,-60,60,-80,80])if(consider(sample,normal))break normalSearch;
-  }
-  // Short or crowded fragments may not leave room for a full parallel word.
-  // A small leader ties the same-size label to the source; never extend it.
-  if(!selected)shortSearch:for(const d of [clamp(crossing-145,0,total),clamp(crossing+145,0,total)]){
-   const sample=at(d);for(const along of [0,-100,100,-170,170,-250,250])for(const normal of [-40,40,-80,80,-110,110,-150,150])if(consider(sample,normal,along,true))break shortSearch;
-  }
-  if(!selected)continue;
-  const color=alignmentVisibleColor(mapStroke(item.lineColor||item.lineStyle?.color,item.pipelineColor||'#526a79'),'#526a79');
-  const p=selected,angle=p.angle*180/Math.PI,leader=p.leader?'<path class="tt-ohe-label-leader" d="'+path(p.leader)+'" fill="none" stroke="'+esc(color)+'" stroke-width="1.5"/>':'';
-  html.push('<g class="tt-overhead-line-label" data-fixed-line-label="true" data-alignment-item-id="'+esc(id)+'" data-crossing-id="'+esc(target.crossingId)+'" data-source-anchor="'+p.anchor.join(',')+'">'+leader+'<text x="0" y="0" transform="translate('+p.center.join(' ')+') rotate('+angle+')" text-anchor="middle" dominant-baseline="central" font-family="Arial, Helvetica, sans-serif" font-size="'+size+'" font-weight="600" fill="'+esc(color)+'" stroke="'+halo(color)+'" stroke-width="5" stroke-linejoin="round" paint-order="stroke">OHE</text></g>');
-  occupied.push(p.box);placements.push({...p,targetId:target.crossingId,existing:false});
- }
- return {markup,html:html.join(''),placements};
-}
-
 function alignmentCautionObstacles(markup,occupied,mapWindow=[157,1377,5857,2997]){
  const windowBox=[157,1377,5857,2997],R=alignmentCautionDesign.resolution,W=Math.ceil((windowBox[2]-windowBox[0])/R),H=Math.ceil((windowBox[3]-windowBox[1])/R);
  const doc=new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg">'+markup+'</svg>','image/svg+xml'),svg=doc.documentElement;
@@ -8778,10 +8846,9 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
    'THE FACILITIES.'
   ].map((t,i)=>fitted(1120,85+39*i,t,36,2200,mid)).join('')+'</g>';
   const reserved=noticePos.outside?furniture:[...furniture,noticePos.box];
-  const overhead=alignmentOverheadLabels(r,sh,plan.join(''),occupied,reserved,mapWindow,geometry);
   const watermark=txt(3010,2880,'PRELIMINARY',118,mid+' fill="'+red+'" fill-opacity=".27" font-weight="900" letter-spacing="6"');
   const mapText=ttClearSheetText(watermark+labels.join(''),reserved,{window:mapWindow,occupied,relocate:true});
-  const planContents='<g class="tt-plan-linework">'+ttClearSheetText(ttClearSheetText(overhead.markup+overhead.html,reserved,{fitTo:mapWindow}),reserved)+'</g>'+mapText+(noticePos.outside?'':contractor)+arrow+survey.html+rowDetail;
+  const planContents='<g class="tt-plan-linework">'+ttClearSheetText(ttClearSheetText(plan.join(''),reserved,{fitTo:mapWindow}),reserved)+'</g>'+mapText+(noticePos.outside?'':contractor)+arrow+survey.html+rowDetail;
   const mapClipId='planMap_'+[a,b,sh.batch||1].map(value=>String(value).replace(/[^a-z0-9]/gi,'_')).join('_');
   const mapDefs='<defs><clipPath id="'+mapClipId+'"><rect x="'+mapWindow[0]+'" y="'+mapWindow[1]+'" width="'+mapWidth+'" height="'+mapHeight+'" data-plan-map-window="true"/></clipPath></defs>';
   const mappedContents='<g class="tt-plan-map-content" data-plan-map-window="'+[mapWindow[0],mapWindow[1],mapWidth,mapHeight].join(',')+'" clip-path="url(#'+mapClipId+')">'+planContents+'</g>';
@@ -9303,17 +9370,18 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
   const imageryCredit=sh.aerial?fitted(5880,123,'AERIAL SOURCE: ESRI WORLD IMAGERY',29,920,'fill="#45545b" font-weight="bold"')+fitted(5880,161,'Esri, DigitalGlobe, GeoEye, i-cubed, USDA FSA, USGS,',26,920,'fill="#45545b"')+fitted(5880,197,'AEX, Getmapping, Aerogrid, IGN, IGP, swisstopo,',26,920,'fill="#45545b"')+fitted(5880,233,'and the GIS User Community.',26,920,'fill="#45545b"'):'';
   return logo+bar+afeValue+scale+title+imageryCredit;
  }
- function documentHtml(r,items,spans,k,routeName,sourceNote,pages,row,widths,tractGroups,afe,logos=alignmentLogoSettings()){
+ function documentHtml(r,items,spans,k,routeName,sourceNote,pages,row,widths,tractGroups,afe,logos=alignmentLogoSettings(),previewIndex=null){
   const border=alignmentLogoTemplate(logos);
   const marks=(x,y,size,opacity=1)=>txt(x,y,'PRELIMINARY',size,mid+' fill="'+red+'" fill-opacity="'+opacity+'" font-weight="900" letter-spacing="6"');
-  const body=pages.map((sh,i)=>{
+  function renderSheet(sh,i){
    const titleBlock=drawAlignmentTitleBlock(r,sh,i,pages.length,afe)+drawAlignmentLogos(logos);
    const bill=drawPipeBOM(sh,r);
    const footer=fitted(238,4528,sourceNote+(sh.cautionPlacementReview?' · REVIEW CAUTION LABEL PLACEMENT':Number(sh.cautionScale)<.65?' · CHECK CAUTION LABELS AT PRINT SIZE':''),42,sh.batches>1?4100:5400,'fill="#45545b"')+txt(5680,4528,sh.batches>1?'STATIONING BAND '+sh.batch+' OF '+sh.batches:'',42,'text-anchor="end"');
    const sheet='<section><svg xmlns="http://www.w3.org/2000/svg" viewBox="-190 -100 7200 4800" role="img" data-alignment-build="'+alignmentBuild+'" aria-label="Alignment sheet '+(i+1)+'"><use href="#picktonBorder"/>'+ownershipBand(sh,tractGroups)+drawWorkspaceBand(r,sh,widths)+drawBand(r,sh)+drawPlan(r,sh,items,spans,k,row,widths)+drawPipeMaterialBands(r,sh)+bill+titleBlock+footer+marks(3010,4170,182,.36)+'</svg></section>';
    return ttClearSheetText(sheet,[],{fitTo:[14,14,6806,4586]});
-  }).join('');
-  return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="terratrace-alignment-build" content="'+alignmentBuild+'"><title>'+esc(state.projectName)+' · Preliminary Alignment Sheets</title><style>*{box-sizing:border-box}body{margin:0;background:#d7dce0;font-family:Arial,Helvetica,sans-serif;color:#16252c}header{background:#18252c;color:white;padding:12px 3vw;display:flex;align-items:center;gap:16px;flex-wrap:wrap}button{border:0;background:white;color:#18252c;padding:9px 16px;border-radius:4px;font:inherit;cursor:pointer}section{width:min(100%,1600px);margin:16px auto;background:white;box-shadow:0 2px 10px #0002}section svg{display:block;width:100%;height:auto}.halo{paint-order:stroke;stroke:white;stroke-width:9;stroke-linejoin:round}.ttReducedScale{display:none}.ttTabloid .ttFullScale{display:none}.ttTabloid .ttReducedScale{display:inline}.defs{position:absolute;width:0;height:0;overflow:hidden}@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{background:white}header{display:none}section{margin:0 auto;width:36in;height:24in;box-shadow:none;break-after:page}body.ttTabloid section{width:15.75in;height:10.5in}section:last-child{break-after:auto}}</style><style id="ttPrintPage">@page{size:36in 24in;margin:0}</style></head><body><header><strong>'+esc(state.projectName)+'</strong><span data-alignment-build="'+alignmentBuild+'">'+alignmentBuildNote+'</span><span>'+pages.length+' alignment sheet'+(pages.length===1?'':'s')+' · '+(pages.some(sh=>sh.cautionPlacementReview)?'Caution label placement needs review':'Print-ready alignment sheets')+'</span><button onclick="document.body.classList.remove(&quot;ttTabloid&quot;);document.getElementById(&quot;ttPrintPage&quot;).textContent=&quot;@page{size:36in 24in;margin:0}&quot;;window.print()">Print 24 × 36</button><button onclick="document.body.classList.add(&quot;ttTabloid&quot;);document.getElementById(&quot;ttPrintPage&quot;).textContent=&quot;@page{size:17in 11in;margin:.25in}&quot;;window.print()">Print 11 × 17</button><span>Use Actual size / 100%. Numeric scale assumes the selected print size at 100%; use the graphic scale if resized.</span></header><svg class="defs" xmlns="http://www.w3.org/2000/svg"><defs><g id="picktonBorder">'+border+'</g><clipPath id="planWindow"><rect x="157" y="1377" width="5700" height="1620"/></clipPath><clipPath id="tractWindow"><rect x="445" y="5" width="5240" height="233"/></clipPath><clipPath id="workspaceWindow"><rect x="157" y="245" width="5700" height="490"/></clipPath><clipPath id="pipeBandsWindow"><rect x="435" y="3002" width="5290" height="610"/></clipPath></defs></svg>'+body+'</body></html>';
+  }
+  const body=previewIndex===null?pages.map(renderSheet).join(''):renderSheet(pages[previewIndex],previewIndex);
+  return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="terratrace-alignment-build" content="'+alignmentBuild+'"><title>'+esc(state.projectName)+' · Preliminary Alignment Sheets</title><style>*{box-sizing:border-box}body{margin:0;background:#d7dce0;font-family:Arial,Helvetica,sans-serif;color:#16252c}header{background:#18252c;color:white;padding:12px 3vw;display:flex;align-items:center;gap:16px;flex-wrap:wrap}button{border:0;background:white;color:#18252c;padding:9px 16px;border-radius:4px;font:inherit;cursor:pointer}section{width:min(100%,1600px);margin:16px auto;background:white;box-shadow:0 2px 10px #0002}section svg{display:block;width:100%;height:auto}.halo{paint-order:stroke;stroke:white;stroke-width:9;stroke-linejoin:round}.ttReducedScale{display:none}.ttTabloid .ttFullScale{display:none}.ttTabloid .ttReducedScale{display:inline}.defs{position:absolute;width:0;height:0;overflow:hidden}@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{background:white}header{display:none}section{margin:0 auto;width:36in;height:24in;box-shadow:none;break-after:page}body.ttTabloid section{width:15.75in;height:10.5in}section:last-child{break-after:auto}}</style><style id="ttPrintPage">@page{size:36in 24in;margin:0}</style>'+(previewIndex===null?'':'<style>html,body{margin:0;background:white;overflow:hidden}header{display:none}section{margin:0;width:100%;max-width:none;box-shadow:none}</style>')+'</head><body><header><strong>'+esc(state.projectName)+'</strong><span data-alignment-build="'+alignmentBuild+'">'+alignmentBuildNote+'</span><span>'+pages.length+' alignment sheet'+(pages.length===1?'':'s')+' · '+(pages.some(sh=>sh.cautionPlacementReview)?'Caution label placement needs review':'Print-ready alignment sheets')+'</span><button onclick="document.body.classList.remove(&quot;ttTabloid&quot;);document.getElementById(&quot;ttPrintPage&quot;).textContent=&quot;@page{size:36in 24in;margin:0}&quot;;window.print()">Print 24 × 36</button><button onclick="document.body.classList.add(&quot;ttTabloid&quot;);document.getElementById(&quot;ttPrintPage&quot;).textContent=&quot;@page{size:17in 11in;margin:.25in}&quot;;window.print()">Print 11 × 17</button><span>Use Actual size / 100%. Numeric scale assumes the selected print size at 100%; use the graphic scale if resized.</span></header><svg class="defs" xmlns="http://www.w3.org/2000/svg"><defs><g id="picktonBorder">'+border+'</g><clipPath id="planWindow"><rect x="157" y="1377" width="5700" height="1620"/></clipPath><clipPath id="tractWindow"><rect x="445" y="5" width="5240" height="233"/></clipPath><clipPath id="workspaceWindow"><rect x="157" y="245" width="5700" height="490"/></clipPath><clipPath id="pipeBandsWindow"><rect x="435" y="3002" width="5290" height="610"/></clipPath></defs></svg>'+body+'</body></html>';
  }
  function sourceMatch(a,b){
   return a&&b&&a.type===b.type&&a.index===b.index&&a.referenceIndex===b.referenceIndex&&a.featureIndex===b.featureIndex&&(a.partIndex||0)===(b.partIndex||0)&&!!a.reversed===!!b.reversed&&a.type!=='external';
@@ -9744,28 +9812,27 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
    data.forEach((r,j)=>r.forEach((v,k)=>buf.push(label((xx[k]+xx[k+1])/2,y+(j+.5)*d+size/2,v,size,xx[k+1]-xx[k]-20,0,'middle','font-style="italic"'))));
   }return buf.join('');
  }
- function referenceBar(centerX,captionY,magnification,plotScale){
-  // One paper inch is 500 / magnification sheet units. Use the actual
-  // plotted scale for this bar and the title block, including explicit legal fit.
-  const parts=[label(0,0,'SCALE: 1" = '+scaleText(plotScale)+"'",40,1100)];
-  for(const [x,t] of [[-500,scaleText(plotScale)+"'"],[-250,scaleText(plotScale/2)+"'"],[0,'0'],[500,scaleText(plotScale)+"'"]]){
+ function referenceBar(centerX,captionY,magnification,plotScale,reference){
+  const caption= Math.abs(plotScale-reference)<.005?'SCALE':'REFERENCE SCALE';
+  const parts=[label(0,0,caption+': 1" = '+scaleText(reference)+"'",40,1100)];
+  for(const [x,t] of [[-500,scaleText(reference)+"'"],[-250,scaleText(reference/2)+"'"],[0,'0'],[500,scaleText(reference)+"'"]]){
    parts.push(label(x,67,t,30,205));
   }
   const block=(x,y,w)=>'<polygon points="'+[[x,y],[x+w,y],[x+w,y+25],[x,y+25]].map(p=>p.join(',')).join(' ')+'" fill="#111"/>';
   parts.push(pl([[-500,92],[500,92],[500,142],[-500,142],[-500,92]],2.6),
    block(-500,117,250),block(-250,92,250),block(0,117,500),
    label(-465,215,'SCALE',30,190,0,'start'),label(465,215,'FEET',30,150,0,'end'));
-  return '<g data-plat-scale="'+plotScale+'" transform="translate('+centerX+' '+captionY+') scale('+1/magnification+')">'+parts.join('')+'</g>';
+  return '<g data-plat-reference-scale="'+reference+'" transform="translate('+centerX+' '+captionY+') scale('+1/magnification+')">'+parts.join('')+'</g>';
  }
  function base(g,opt,data,layout,detail){
   const {key,scale,tb}=layout,T=templates[key],f=T.fields,p=[],[x,y,w,h]=f.logo,county=clean(opt.county||g.tracts.find(t=>t.county)?.county);
   const place=[county&&!/county\b/i.test(county)?county+' County':county,opt.state].filter(Boolean).join(', ');
-  const sc='1" = '+scaleText(scale)+"'";
+  const sc='1" = '+Number(scale.toFixed(2))+"'";
   if(!county)g.warnings.add('County is missing.');
   if(!opt.client)g.warnings.add('Client name is blank.');
   const logo=opt.logo||defaultLogo;
   p.push(`<image x="${x}" y="${y-h}" width="${w}" height="${h}" href="${logo}"/>`);
-  p.push(referenceBar(f['1'][0],f.scale[1],layout.mag,scale));
+  p.push(referenceBar(f['1'][0],f.scale[1],layout.mag,scale,opt.scale));
 
   const wide=key==='B';
   if(wide){
@@ -10338,9 +10405,9 @@ Review the description, ties, ROW, extents and label placement against source re
   <div class="prcap">Plat logo</div><div style="display:flex;align-items:center;gap:12px"><img id="prLogoPreview" alt="Current plat logo" style="width:100px;height:50px;object-fit:contain;background:white"><label>Upload company logo<input type="file" accept="image/png,image/jpeg,image/webp" id="prLogo"></label></div><button id="prDefaultLogo" type="button" class="btn">Restore original logo</button> <small id="prLogoNote"></small>
   <label><input id="prBackground" type="checkbox" checked>Show aerial under drawing</label><small id="prImageStatus" aria-live="polite"></small>
   ${scaleManager('prScale')}
-  <label>Plot paper<select id="prPaper"><option value="plotter" selected>Hold selected scale · enlarge paper if needed</option><option value="legal">Fit legal paper · allow scale to change</option></select></label>
+  <label>Plot paper<select id="prPaper"><option value="legal">Legal · fit complete crossing</option><option value="plotter">Hold selected scale · enlarge paper if needed</option></select></label>
   <div class="prcap">Crossed properties</div>
-  <small>The full drawing area shows one tract’s complete centerline crossing, adjoining landowners and mapped survey detail. Auto prefers portrait. The selected scale is held on every plat; larger tracts use larger paper when needed. “Fit legal paper” allows the scale to change, and the title block and scale bar show the actual plotted scale. Choosing a scale restores “Hold selected scale”. Edits apply only to this export.</small>
+  <small>The full drawing area shows one tract’s complete centerline crossing, adjoining landowners and mapped survey detail. Auto prefers portrait. Legal sheets show the full crossing at the scale printed in the title block. Choose “Hold selected scale” to enlarge paper for long crossings. Choosing a scale switches to that mode. Edits apply only to this export.</small>
   <div style="margin:8px 0"><button class="btn" id="prAll">Select all</button> <button class="btn" id="prNone">Clear</button></div>
   <div id="prTracts">${data.tracts.map((t,i)=>`<div data-tract="${i}"><label style="display:flex;align-items:center"><input type="checkbox" checked data-k="enabled" aria-label="Include tract ${i+1}"> <input data-k="name" aria-label="Owner ${i+1}" placeholder="Enter recorded owner" value="${esc(t.name)}"></label><details ${t.name?'':'open'} style="margin:0 0 8px;border:0;padding:0 0 0 23px"><summary>${esc(t.tract||'Property '+(i+1))} · ${feet(t.ranges.reduce((s,[a,b])=>s+b-a,0))} ft</summary><div class="prgrid">${[['tract','Tract / ID'],['acre','Called acreage'],['survey','Survey'],['abstract','Abstract'],['county','County'],['deed','Deed / instrument']].map(([k,v])=>`<label>${v}<input data-k="${k}" value="${esc(t[k])}"></label>`).join('')}</div></details></div>`).join('')}</div>
   <div class="prcap">Current sheet</div><small>Subject and adjoining tracts. </small><small>Drag plan labels in the preview to move them. Leaders follow the feature. </small><button class="btn" id="prReset">Reset positions</button><div class="prgrid"><label>DXF layer colors<select id="prColors"><option value="map">TerraTrace map</option><option value="dwg">Johnson DWG • paper colors</option></select></label><label>DWG layout<select id="prLayout"><option value="auto">Auto · portrait preferred</option>${Object.keys(names).map(k=>'<option value="'+k+'">'+names[k]+'</option>').join('')}</select></label></div>
@@ -10497,6 +10564,174 @@ Review the description, ties, ROW, extents and label placement against source re
    step=0;redrawHighlights();drawPicker();
   }catch(err){alert('Alignment sheets: '+err.message);}
  }
+ function sheetDrawingPreview(host,r,renderPreview,onReady){
+  const viewport=host.querySelector('.tt-preview-window'),message=host.querySelector('[data-preview-status]');
+  const select=host.querySelector('[data-page]'),zoom=host.querySelector('[data-zoom]');
+  let displayed=[],owners=[],index=0,activeRow=0,setKey='',renderKey='',timer=0,version=0,ready=false;
+  function mark(){
+   host.querySelectorAll('.tt-range-row').forEach((row,i)=>{row.dataset.active=String(i===activeRow);});
+  }
+  function showPage(){
+   const page=displayed[index],key=page?setKey+'@'+index:'empty';
+   select.value=String(index);mark();
+   host.querySelector('[data-prev]').disabled=!page||index===0;
+   host.querySelector('[data-next]').disabled=!page||index+1>=displayed.length;
+   if(key===renderKey)return;
+   renderKey=key;const seq=++version;clearTimeout(timer);ready=false;onReady();viewport.replaceChildren();
+   const current=()=>seq===version&&host.isConnected&&host.closest('#modalbg')?.classList.contains('show')&&!host.closest('#alignSheetReview')?.hidden;
+   const say=value=>{if(current())message.textContent=value;};
+   if(!page){say('Enter valid station limits to see the drawing.');return;}
+   say('Drawing sheet '+(index+1)+'…');
+   const selected=index,scope=displayed;
+   function show(html){
+    if(!current())return;
+    const frame=document.createElement('iframe');frame.title='Alignment sheet '+(selected+1)+' preview';
+    frame.setAttribute('sandbox','');frame.style.setProperty('--preview-zoom',String(Number(zoom.value)/100));
+    frame.onload=()=>{if(current()&&frame===viewport.firstElementChild){ready=true;onReady();}};
+    frame.srcdoc=html;viewport.replaceChildren(frame);
+   }
+   timer=setTimeout(async()=>{
+    if(!current())return;
+    try{await renderPreview(scope,selected,current,show,say);}
+    catch(error){say('Preview unavailable. '+error.message);}
+   },180);
+  }
+  function selectPage(next){
+   if(next<0||next>=displayed.length)return;
+   index=next;activeRow=owners[index];showPage();
+   const row=host.querySelectorAll('.tt-range-row')[activeRow],list=host.querySelector('#alignSheetRows');
+   if(row&&list){const top=row.getBoundingClientRect().top-list.getBoundingClientRect().top;if(top<0||top+row.offsetHeight>list.clientHeight)list.scrollTop+=top;}
+  }
+  function selectRow(row){
+   activeRow=row;
+   if(owners[index]!==row){const i=owners.indexOf(row);if(i>=0)index=i;}
+   showPage();
+  }
+  function update(pages,rows){
+   const key=pages.map(sh=>sh.a+'/'+sh.b+'/'+sh.batch).join('|');
+   displayed=pages;owners=rows;
+   if(key!==setKey){
+    setKey=key;select.replaceChildren();
+    pages.forEach((sh,i)=>select.add(new Option('Sheet '+(i+1)+' · '+r.station(sh.a)+' – '+r.station(sh.b),String(i))));
+    if(pages.length){activeRow=Math.min(activeRow,rows.at(-1));if(owners[index]!==activeRow)index=Math.max(0,owners.indexOf(activeRow));}
+   }
+   showPage();
+  }
+  select.onchange=()=>selectPage(Number(select.value));
+  host.querySelector('[data-prev]').onclick=()=>selectPage(index-1);host.querySelector('[data-next]').onclick=()=>selectPage(index+1);
+  zoom.onchange=()=>{const frame=viewport.querySelector('iframe');if(frame)frame.style.setProperty('--preview-zoom',String(Number(zoom.value)/100));};
+  return {update,selectRow,get ready(){return ready;},dispose(){++version;clearTimeout(timer);viewport.replaceChildren();}};
+ }
+ function sheetRangeEditor(host,r,tracts,previous,button,renderPreview=null){
+  const makeLimit=d=>({d,raw:r.station(d),matches:[]});
+  function defaults(){
+   const limits=[makeLimit(0)];
+   for(let d=MILE;d<r.total-EPS;d+=MILE)limits.push(makeLimit(d));
+   limits.push(makeLimit(r.total));return limits;
+  }
+  let limits=previous||defaults(),pages=[],suggested=[],layoutCache=new Map();
+  host.innerHTML='<p class="note">Default sheet length is 5,280 ft. Edit a begin or end station in feet or station format (52+80). Adjacent sheets share a matchline.</p><div id="alignSheetRows"></div><div class="flex"><button type="button" class="btn" data-reset>Reset to 5,280 ft</button><button type="button" class="btn" data-fit hidden>Apply suggested breaks</button></div><p class="note" data-status role="status"></p>';
+  const body=host.querySelector('#alignSheetRows'),statusLine=host.querySelector('[data-status]'),fit=host.querySelector('[data-fit]');
+  let viewer=null;
+  function updateButton(){button.disabled=!pages.length||!!(viewer&&!viewer.ready)||!!host.closest('fieldset')?.disabled;}
+  if(renderPreview){
+   const controls=document.createElement('div');while(host.firstChild)controls.append(host.firstChild);
+   const grid=document.createElement('div');grid.id='alignReviewGrid';grid.append(controls);
+   const aside=document.createElement('aside');aside.setAttribute('aria-label','Drawing preview');
+   aside.innerHTML='<div class="tt-preview-toolbar"><button type="button" class="btn" data-prev aria-label="Previous sheet">‹</button><select data-page aria-label="Preview sheet"></select><button type="button" class="btn" data-next aria-label="Next sheet">›</button><select data-zoom aria-label="Preview zoom"><option value="100">Fit sheet</option><option value="150">150%</option><option value="200">200%</option><option value="300">300%</option></select></div><div class="tt-preview-window"></div><div class="note" data-preview-status role="status"></div>';
+   grid.append(aside);host.append(grid);host.closest('fieldset').dataset.visual='true';
+   viewer=sheetDrawingPreview(host,r,renderPreview,updateButton);
+   body.addEventListener('focusin',e=>{const row=e.target.closest('.tt-range-row');if(row)viewer.selectRow(Number(row.dataset.row));});
+  }
+  function field(i,j,label){
+   return '<label>'+label+' station<input type="text" aria-label="Sheet '+(i+1)+' '+label.toLowerCase()+' station" data-limit="'+j+'" value="'+esc(limits[j].raw)+'"><span data-occurrence="'+j+'"></span></label>';
+  }
+  function draw(){
+   body.innerHTML=limits.slice(1).map((_,i)=>'<section class="tt-range-row" data-row="'+i+'"><button type="button" class="btn" data-view="'+i+'">Sheet '+(i+1)+'</button><span data-length></span>'+field(i,i,'Begin')+field(i,i+1,'End')+'<div class="tt-range-actions"><button type="button" class="btn" data-split="'+i+'">Split sheet</button>'+(i+2<limits.length?'<button type="button" class="btn" data-merge="'+i+'">Merge with next</button>':'')+'</div></section>').join('');
+   for(let j=0;j<limits.length;j++)if(limits[j].matches.length>1)occurrences(j);
+   check();
+  }
+  function occurrences(j){
+   const l=limits[j];
+   for(const node of host.querySelectorAll('[data-occurrence="'+j+'"]')){
+    node.replaceChildren();if(l.matches.length<2)continue;
+    const select=document.createElement('select');select.dataset.choice=j;select.setAttribute('aria-label','Station equation occurrence');
+    select.add(new Option('Choose station occurrence',''));
+    l.matches.forEach(d=>select.add(new Option(d.toLocaleString(undefined,{maximumFractionDigits:2})+' ft along route',String(d))));
+    select.value=l.d==null?'':String(l.d);node.append(select);
+   }
+  }
+  function updateLimit(input){
+   viewer?.selectRow(Number(input.closest('.tt-range-row').dataset.row));
+   const j=Number(input.dataset.limit),l=limits[j],raw=input.value;
+   for(const other of body.querySelectorAll('[data-limit="'+j+'"]'))if(other!==input)other.value=raw;
+   let matches=[],error='';
+   try{matches=r.distancesForStation(parseStation(raw));if(!matches.length)error='Station falls outside the route or in a station-equation gap.';}
+   catch(e){error='Enter a station such as 52+80 or 5280.';}
+   const previous=l.d;
+   l.d=matches.length===1?matches[0]:matches.includes(previous)?previous:null;
+   l.raw=raw;l.matches=matches;l.error=error;
+   occurrences(j);check();
+  }
+  function check(){
+   pages=[];suggested=[];let error='',needsFit=false;const cuts=[limits[0].d];
+   const rows=body.querySelectorAll('.tt-range-row'),counts=[];
+   for(let i=0;i<rows.length;i++){
+    const left=limits[i],right=limits[i+1],a=left.d,b=right.d,info=rows[i].querySelector('[data-length]');
+    info.textContent='';let msg=left.error||right.error||'';
+    if(!msg&&(a==null||b==null))msg='Choose the station occurrence.';
+    if(!msg&&b<=a)msg='End station must follow begin station along the route.';
+    if(msg){error||='Sheet '+(i+1)+' · '+msg;continue;}
+    info.textContent=(b-a).toLocaleString(undefined,{maximumFractionDigits:2})+' ft';
+    try{
+     const key=a+'|'+b;
+     if(!layoutCache.has(key)){
+      if(layoutCache.size>limits.length*4)layoutCache.clear();
+      layoutCache.set(key,sheets(r,tracts,a,b,frame,Infinity));
+     }
+     const group=layoutCache.get(key),ends=[...new Set(group.map(sh=>sh.b))];
+     if(ends.length>1){needsFit=true;info.textContent+=' · '+ends.length+' ranges needed at this scale';}
+     else if(group.length>1)info.textContent+=' · '+group.length+' station-band pages';
+     counts.push(group.length);pages.push(...group);cuts.push(...ends);
+    }catch(e){error||='Sheet '+(i+1)+' · '+e.message;}
+   }
+   let firstPage=1;
+   rows.forEach((row,i)=>{
+    const count=error||needsFit?1:counts[i],title=count===1?'Sheet '+firstPage:'Sheets '+firstPage+'–'+(firstPage+count-1);
+    row.querySelector('[data-view]').textContent=title;
+    const fields=row.querySelectorAll('input');fields[0].setAttribute('aria-label',title+' begin station');fields[1].setAttribute('aria-label',title+' end station');
+    firstPage+=count;
+   });
+   if(needsFit&&!error)suggested=cuts;
+   fit.hidden=!suggested.length;
+   const toPreview=error?[]:pages;
+   if(error||needsFit)pages=[];
+   viewer?.update(toPreview,counts.flatMap((n,i)=>Array(n).fill(i)));updateButton();
+   statusLine.textContent=error||(needsFit?'Some ranges need more room for the plan or tables. Edit their limits, change the scale in Sheet options, or apply the suggested breaks and review them.':
+    pages.length+' sheet'+(pages.length===1?'':'s')+' · '+r.station(limits[0].d)+' to '+r.station(limits.at(-1).d));
+   return pages;
+  }
+  body.oninput=e=>{if(e.target.matches('input[data-limit]'))updateLimit(e.target);};
+  body.onchange=e=>{
+   if(e.target.matches('select[data-choice]')){
+    const j=Number(e.target.dataset.choice),l=limits[j];l.d=e.target.value===''?null:Number(e.target.value);occurrences(j);check();
+   }else if(e.target.matches('input[data-limit]')&&e.target.value!==limits[+e.target.dataset.limit].raw)updateLimit(e.target);
+  };
+  host.onclick=e=>{
+   const action=e.target.closest('button');if(!action)return;
+   if(action.hasAttribute('data-view')){viewer?.selectRow(Number(action.dataset.view));return;}
+   if(action.hasAttribute('data-reset'))limits=defaults();
+   else if(action.hasAttribute('data-fit')&&suggested.length)limits=suggested.map(makeLimit);
+   else if(action.hasAttribute('data-merge'))limits.splice(+action.dataset.merge+1,1);
+   else if(action.hasAttribute('data-split')){
+    const i=Number(action.dataset.split),a=limits[i].d,b=limits[i+1].d;
+    if(a==null||b==null||b-a<.02){statusLine.textContent='Enter a valid range of at least 0.02 ft to split this sheet.';return;}
+    limits.splice(i+1,0,makeLimit((a+b)/2));
+   }else return;
+   draw();
+  };
+  draw();return {pages:check,limits:()=>limits,dispose:()=>viewer?.dispose()};
+ }
  function showOptions(chosen){
   if(!allowed())return;
   try{
@@ -10568,16 +10803,20 @@ Review the description, ties, ROW, extents and label placement against source re
     const k=stationFeetFactor(),r=routeModel(pts.map(p=>xy(p,k)),parseStation($('alignStart').value),$('alignEq')?.checked?eqs:[]);
     r.plotScale=selectedScale('alignScale');return {k,r};
    }
-   let logoEditor=null;
-   openModal('Preliminary alignment sheets','<p><b>'+esc(source.name||'Selected line')+'</b></p><p class="note" data-alignment-build="'+alignmentBuild+'">'+alignmentBuildNote+'</p>'+options+scaleManager('alignScale')+'<details id="alignCrossManager"><summary>Crossings manager · station band</summary><p class="note">Check a layer to include all its crossings in the station band.</p><div id="alignCrossStatus" role="status"></div><div id="alignCrossChoices"></div></details><label for="alignAFE">AFE number (optional)</label><input id="alignAFE" maxlength="30" placeholder="Enter project AFE number">'+alignmentLogoEditor()+pipeMaterialEditor()+'<label for="alignPermWidth">Permanent ROW total width (ft)</label><input type="number" min="0.01" step="any" id="alignPermWidth" value="50"><label for="alignTempWidth">Additional temporary ROW width (one side, ft)</label><input type="number" min="0" step="any" id="alignTempWidth" value="25"><p class="note">One ROW detail per sheet at the midpoint. Dimensions are user-defined only, not measured from the map. Permanent width is total (50 ft = 25 ft each side); temporary width is additional on one side only (50 ft permanent + 25 ft temporary = 75 ft total ROW). The detail is not to scale and does not add or alter map geometry. The workspace band uses the entered widths and follows TEMP station intervals on each rotated plan view, including side changes within a sheet. ATWS boxes stay in the plan view only; short isolated automatic reversals under 100 ft may be omitted to avoid mistaking ATWS fragments for TEMP. If no TEMP boundary is picked, visible parallel design lines near the entered outer ROW offset are checked automatically. Unmatched limits are left unhatched and flagged for review. The single bubble uses the side at the sheet midpoint when verified.</p><label><input type="checkbox" id="alignAerial" checked> Include aerial imagery in plan view</label><p class="note">'+types.map((t,i)=>t.name+': '+groups[i].length).join(' · ')+'</p><p class="note">24 × 36 in template · Larger labels for 11 × 17 reduced prints · Print buttons for both sizes · Up to 5,280 ft per sheet. The plan view includes coordinate and line bearing/distance tables (grid feet and WGS84), plus fixed-size caution labels for visible overhead-power and existing-pipeline crossings. Nearby same-type crossings share a label with an arrow to each crossing. Crowded sheets may be shortened automatically so caution boxes remain clear of linework. Dense vertex or tract sections may be shortened to fit. Tracts are numbered in route order; displayed feet and rods are the crossed length on each sheet. Visible landowner KML/KMZ takes priority for all ownership and property crossings; otherwise use visible parcel polygons. Only if neither is visible, and Search Cloudflare FlatGeobuf GIS is enabled, perform a fresh Data Hub land_parcels search for this route. Never combine KML/KMZ with GIS ownership; hidden cached parcels are excluded. Other linework remains visible-map only. OWNERSHIP FALLBACK · v4. Property-line labels within 2 feet of one another are consolidated. Road crossings between tracts use the two facing tract edges for edge-of-road stations. Point features within 1 ft of the route also appear in the band. Pipeline crossing edges within 10 ft with matching operator and parallel geometry are combined at their midpoint (different pipeline IDs stay separate).</p><div class="note" role="status" id="alignProgress"></div>',async()=>{
+   let logoEditor=null,activeReview=null,previousLimits=null,previousKey='';
+   openModal('Preliminary alignment sheets','<fieldset id="alignSettings"><p><b>'+esc(source.name||'Selected line')+'</b></p><p class="note" data-alignment-build="'+alignmentBuild+'">'+alignmentBuildNote+'</p>'+options+scaleManager('alignScale')+'<details id="alignCrossManager"><summary>Crossings manager · station band</summary><p class="note">Check a layer to include all its crossings in the station band.</p><div id="alignCrossStatus" role="status"></div><div id="alignCrossChoices"></div></details><label for="alignAFE">AFE number (optional)</label><input id="alignAFE" maxlength="30" placeholder="Enter project AFE number">'+alignmentLogoEditor()+pipeMaterialEditor()+'<label for="alignPermWidth">Permanent ROW total width (ft)</label><input type="number" min="0.01" step="any" id="alignPermWidth" value="50"><label for="alignTempWidth">Additional temporary ROW width (one side, ft)</label><input type="number" min="0" step="any" id="alignTempWidth" value="25"><p class="note">One ROW detail per sheet at the midpoint. Dimensions are user-defined only, not measured from the map. Permanent width is total (50 ft = 25 ft each side); temporary width is additional on one side only (50 ft permanent + 25 ft temporary = 75 ft total ROW). The detail is not to scale and does not add or alter map geometry. The workspace band uses the entered widths and follows TEMP station intervals on each rotated plan view, including side changes within a sheet. ATWS boxes stay in the plan view only; short isolated automatic reversals under 100 ft may be omitted to avoid mistaking ATWS fragments for TEMP. If no TEMP boundary is picked, visible parallel design lines near the entered outer ROW offset are checked automatically. Unmatched limits are left unhatched and flagged for review. The single bubble uses the side at the sheet midpoint when verified.</p><label><input type="checkbox" id="alignAerial" checked> Include aerial imagery in plan view</label><p class="note">'+types.map((t,i)=>t.name+': '+groups[i].length).join(' · ')+'</p><p class="note">24 × 36 in template · Larger labels for 11 × 17 reduced prints · Print buttons for both sizes · Sheet ranges default to 5,280 ft and can be edited before export. The plan view includes coordinate and line bearing/distance tables (grid feet and WGS84), plus fixed-size caution labels for visible overhead-power and existing-pipeline crossings. Nearby same-type crossings share a label with an arrow to each crossing. Review suggested breaks where the plan or tables need more space. Tracts are numbered in route order; displayed feet and rods are the crossed length on each sheet. Visible landowner KML/KMZ takes priority for all ownership and property crossings; otherwise use visible parcel polygons. Only if neither is visible, and Search Cloudflare FlatGeobuf GIS is enabled, perform a fresh Data Hub land_parcels search for this route. Never combine KML/KMZ with GIS ownership; hidden cached parcels are excluded. Other linework remains visible-map only. OWNERSHIP FALLBACK · v4. Property-line labels within 2 feet of one another are consolidated. Road crossings between tracts use the two facing tract edges for edge-of-road stations. Point features within 1 ft of the route also appear in the band. Pipeline crossing edges within 10 ft with matching operator and parallel geometry are combined at their midpoint (different pipeline IDs stay separate).</p></fieldset><fieldset id="alignSheetReview" hidden><button type="button" class="btn" id="alignBackSettings">Back to sheet options</button><div id="alignRangeEditor"></div></fieldset><div class="note" role="status" id="alignProgress"></div>',async()=>{
     const btn=$('modalOK'),progress=$('alignProgress');
     if(btn.disabled)return;
     if(reviewPending){progress.textContent='Loading crossings. Choose the crossings to include, then generate.';return;}
     const currentJob=++job;const valid=()=>allowed()&&currentJob===job&&chosen.id===window.ttEnterpriseCurrentProjectId?.()&&project===state.projectName&&crs===state.crs&&identity===state.reference&&progress.isConnected&&$('modalbg').classList.contains('show');
-    let phase='project';
     try{
      if(!valid())return;
-     btn.disabled=true;logoEditor?.lock(true);
+     btn.disabled=true;$('alignSettings').disabled=true;$('alignSheetReview').disabled=true;logoEditor?.lock(true);
+     if(activeReview){
+      const pages=activeReview.editor.pages();btn.disabled=true;
+      if(!pages.length)return;
+      await activeReview.generate(pages,valid);return;
+     }
      const logos=logoEditor?await logoEditor.ready():alignmentLogoSettings();if(!valid())return;
      const aerial=$('alignAerial').checked,output=$('alignOutput')?.value||'html';
      if(output!=='html'&&!TT_DXF_GEOGRAPHY[ttCadCrsInfo().epsg])throw Error('Set a Texas State Plane project coordinate system before creating CAD alignment sheets.');
@@ -10590,7 +10829,6 @@ Review the description, ties, ROW, extents and label placement against source re
      const prepared=await readGeometry(r,k,valid,m=>progress.textContent=m);
      if(!valid())return;
      const {mapSnapshot,row,items,spans,roadStations,partial}=prepared;
-     let {sourceNote}=prepared;
      const tractGroups=groupAlignmentTracts(spans);
      const materialResult=pipeIntervals(r,pipeCandidates(r,source,groups,k,mapSnapshot,pipeSchedule),pipeSchedule,roadStations);
      r.pipeMaterials={...materialResult,schedule:pipeSchedule};
@@ -10600,23 +10838,82 @@ Review the description, ties, ROW, extents and label placement against source re
      const included=new Set(crossingLayers(r.events).filter(g=>enabled(g.name,g.defaultOn)).map(g=>g.key));
      r.events=r.events.filter(event=>{const name=crossingLayer(event);return !name||included.has(layerKey(name));});
      const widths={nominal:{perm,temp},row,items,clColor,clStyle};
-     let pages=sheets(r,tractGroups);
-     if(r.cautionTargets.length){phase='caution labels';pages=await fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGroups,valid,message=>{if(valid())progress.textContent=message;});}
-     if(!valid())return;
-     phase='aerial';if(aerial){const cache=new Map();for(let i=0;i<pages.length;i++){if(!valid())return;const sh=pages[i],key=sh.a+':'+sh.b;const label='Sheet '+(i+1)+' of '+pages.length;progress.textContent=label+' · loading aerial imagery…';if(!cache.has(key)){try{cache.set(key,await aerialFor(sh,k,valid,msg=>{if(valid())progress.textContent=label+msg;}));}catch(e){if(!valid())return;throw Error('Aerial imagery unavailable on sheet '+(i+1)+' after tile retries. '+e.message+' Your selected lines are retained. Click Generate to retry, or uncheck Include aerial imagery to export without it.');}}sh.aerial=cache.get(key);}}
-     if(!valid())return;
+     const key=JSON.stringify([r.total,$('alignStart').value,$('alignEq')?.checked]);
+     $('alignSettings').hidden=true;$('alignSheetReview').hidden=false;
+     $('modalTitle').textContent='Review sheets';btn.textContent='Generate sheets';progress.textContent='';
+     let sourceNote=prepared.sourceNote;
      sourceNote+=(partial?' · PARTIAL GIS COVERAGE':'')+' · Other linework: displayed map only';
      if(!spans.length)sourceNote+=' · No intersecting ownership data';
      if(materialResult.skippedRoad)sourceNote+=' · REVIEW: '+materialResult.skippedRoad+' road-only color run(s) without mapped road crossing; default/other pipe used';
-     const html=documentHtml(r,items,spans,k,source.name||'Selected alignment',sourceNote,pages,row,widths,tractGroups,afe,logos);
-     const cad=output==='html'?null:await ttAlignmentCad.buildPackage({html,pages,r,items,row,widths,k,source,valid,progress:message=>{if(valid())progress.textContent=message;}});
-     if(!valid())return;
-     if(output!=='dxf')download((project.replace(/[^a-z0-9_-]/gi,'_')||'TerraTrace')+'_PRELIMINARY_ALIGNMENT_SHEETS.html',new Blob([html],{type:'text/html;charset=utf-8'}));
-     if(cad)download(cad.filename,cad.blob);
-     closeModal();status((output==='html'?'Alignment sheets downloaded. Open the file to print or save a PDF.':output==='dxf'?'CAD alignment sheets downloaded. Extract the ZIP and open each drawing’s Sheet layout.':'Printable sheets and CAD alignment package downloaded. Extract the ZIP before opening the DXF drawings.')+(pages.some(sh=>sh.cautionPlacementReview)?' REVIEW: The map is too dense for a clear filled caution box on some sheets. Outlined warnings preserve the linework; check their placement.':pages.some(sh=>Number(sh.cautionScale)<.65)?' Caution labels were reduced on crowded sheets; check them at print size.':'')+(partial?' Some GIS datasets were incomplete.':'')+(materialResult.skippedRoad?' REVIEW: '+materialResult.skippedRoad+' road-only material runs lacked a mapped road crossing.':''));
-    }catch(err){progress.textContent='Alignment sheets: '+err.message+'';}
-    finally{btn.disabled=false;logoEditor?.lock(false);}
-   });
+     const rangeHost=$('alignRangeEditor');
+     let drawing=null;
+     function preparedDrawing(requested){
+      const signature=requested.map(sh=>sh.a+'/'+sh.b+'/'+sh.batch).join('|');
+      if(drawing?.signature===signature)return drawing;
+      const model={...r},pages=requested.map(sh=>({...sh})),data={signature,model,pages,images:new Map()};
+      drawing=data;
+      data.current=()=>drawing===data&&rangeHost.isConnected&&activeReview?.editor===editor&&
+       $('modalbg').classList.contains('show')&&!$('alignSheetReview').hidden&&allowed()&&
+       chosen.id===window.ttEnterpriseCurrentProjectId?.()&&project===state.projectName&&crs===state.crs&&identity===state.reference;
+      data.ready=(model.cautionTargets.length?fitAlignmentCautionPages(model,pages,items,spans,k,row,widths,tractGroups,data.current):Promise.resolve(pages))
+       .catch(error=>{if(drawing===data)drawing=null;throw error;});
+      return data;
+     }
+     function sheetImage(data,index,report){
+      const sh=data.pages[index],key=sh.a+':'+sh.b;
+      if(!data.images.has(key)){
+       const image=aerialFor(sh,k,data.current,report).catch(error=>{data.images.delete(key);throw error;});
+       data.images.set(key,image);
+      }
+      return data.images.get(key);
+     }
+     function sheetDocument(data,index=null){
+      return documentHtml(data.model,items,spans,k,source.name||'Selected alignment',sourceNote,data.pages,row,widths,tractGroups,afe,logos,index);
+     }
+     async function preview(pages,index,current,show,say){
+      const data=preparedDrawing(pages);await data.ready;if(!current()||!data.current())return;
+      const sh=data.pages[index];show(sheetDocument(data,index));
+      if(aerial&&!sh.aerial){
+       say('Sheet '+(index+1)+' · loading aerial imagery…');
+       try{sh.aerial=await sheetImage(data,index,msg=>say('Sheet '+(index+1)+msg));}
+       catch(error){if(current()&&data.current())say('Showing linework. Aerial imagery is unavailable for this sheet. '+error.message);return;}
+       if(!current()||!data.current())return;
+       show(sheetDocument(data,index));
+      }
+      say('Sheet '+(index+1)+' of '+pages.length+' · '+r.station(sh.a)+' to '+r.station(sh.b));
+     }
+     const editor=sheetRangeEditor(rangeHost,r,tractGroups,key===previousKey?previousLimits:null,btn,preview);
+     activeReview={editor,generate};
+     $('alignBackSettings').onclick=()=>{
+      previousKey=key;previousLimits=editor.limits();editor.dispose();drawing=null;activeReview=null;
+      $('alignSheetReview').hidden=true;$('alignSettings').hidden=false;
+      $('modalTitle').textContent='Preliminary alignment sheets';btn.textContent='Review sheets';btn.disabled=false;progress.textContent='';
+     };
+     $('alignBackSettings').focus();$('modalbg').querySelector('.modal').scrollTop=0;
+     async function generate(requested,valid){
+      const data=preparedDrawing(requested);await data.ready;if(!valid()||!data.current())return;
+      const {pages,model:r}=data;
+      if(aerial)for(let i=0;i<pages.length;i++){
+       if(!valid())return;const sh=pages[i];if(sh.aerial)continue;
+       const label='Sheet '+(i+1)+' of '+pages.length;progress.textContent=label+' · loading aerial imagery…';
+       try{sh.aerial=await sheetImage(data,i,msg=>{if(valid())progress.textContent=label+msg;});}
+       catch(e){if(!valid())return;throw Error('Aerial imagery unavailable on sheet '+(i+1)+'. '+e.message+' Click Generate sheets to retry, or return to sheet options to turn off aerial imagery.');}
+      }
+      if(!valid())return;
+      const html=sheetDocument(data);
+      const cad=output==='html'?null:await ttAlignmentCad.buildPackage({html,pages,r,items,row,widths,k,source,valid,progress:message=>{if(valid())progress.textContent=message;}});
+      if(!valid())return;
+      btn.disabled=false;logoEditor?.lock(false);
+      if(output!=='dxf')download((project.replace(/[^a-z0-9_-]/gi,'_')||'TerraTrace')+'_PRELIMINARY_ALIGNMENT_SHEETS.html',new Blob([html],{type:'text/html;charset=utf-8'}));
+      if(cad)download(cad.filename,cad.blob);
+      closeModal();status((output==='html'?'Alignment sheets downloaded. Open the file to print or save a PDF.':output==='dxf'?'CAD alignment sheets downloaded. Extract the ZIP and open each drawing’s Sheet layout.':'Printable sheets and CAD alignment package downloaded. Extract the ZIP before opening the DXF drawings.')+(pages.some(sh=>sh.cautionPlacementReview)?' REVIEW: The map is too dense for a clear filled caution box on some sheets. Outlined warnings preserve the linework; check their placement.':pages.some(sh=>Number(sh.cautionScale)<.65)?' Caution labels were reduced on crowded sheets; check them at print size.':'')+(partial?' Some GIS datasets were incomplete.':'')+(materialResult.skippedRoad?' REVIEW: '+materialResult.skippedRoad+' road-only material runs lacked a mapped road crossing.':''));
+     }
+    }catch(err){if(valid())progress.textContent='Alignment sheets: '+err.message;}
+    finally{if(valid()){
+     $('alignSettings').disabled=false;$('alignSheetReview').disabled=false;logoEditor?.lock(false);
+     if(activeReview)activeReview.editor.pages();else btn.disabled=false;
+    }}
+   },'Review sheets');
    bindScaleManager('alignScale');
    const manager=$('alignCrossManager'),choices=$('alignCrossChoices'),message=$('alignCrossStatus');
    let reviewSeq=0,reviewPending=false;

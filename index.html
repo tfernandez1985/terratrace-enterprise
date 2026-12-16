@@ -253,6 +253,13 @@ header{border-bottom:1px solid #23282f!important;box-shadow:0 8px 24px rgba(0,0,
 #modalbg .modal:has(#alignSheetReview:not([hidden]))>.flex:last-child{position:sticky;bottom:0;background:#101419;padding:4px 0}
 #alignSheetReview[data-visual="true"]>#alignBackSettings{width:auto}
 @media(max-width:760px){#alignReviewGrid{grid-template-columns:minmax(0,1fr);gap:8px}#alignReviewGrid aside{grid-row:1}.tt-preview-window{--fit-width:calc(57vh - 4px);max-height:38vh}#alignReviewGrid #alignSheetRows{max-height:23vh}}
+.tt-sheet-aerial{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+#alignReviewGrid .tt-sheet-aerial{margin:0;white-space:nowrap}#alignReviewGrid .tt-sheet-aerial input,#alignSettings .tt-sheet-aerial input{width:auto;margin:0}
+#modalbg:has(.tt-review-expanded){position:fixed;z-index:100000}
+#alignReviewGrid aside.tt-review-expanded,#ttPlatReview .prproof.tt-review-expanded{position:fixed;inset:0;z-index:100001;display:flex;flex-direction:column;background:#111c29;color:#e5f2f8;width:100%;height:100%;min-height:0;padding:8px;box-sizing:border-box;overflow:hidden}
+#alignReviewGrid .tt-review-expanded .tt-preview-window{flex:1;max-height:none;min-height:0;container-type:size;overscroll-behavior:contain}
+#alignReviewGrid .tt-review-expanded iframe{width:calc(min(100cqw,150cqh) * var(--preview-zoom,1))}
+#ttPlatReview .prproof>.tt-layout-tools{padding:4px 14px}
 #alignSheetRows{max-height:48vh;overflow-y:auto;overscroll-behavior:contain;padding-right:4px}
 .tt-range-row{display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;border-top:1px solid #345062;padding:12px 0}
 .tt-range-row>[data-length]{text-align:right;color:#a8c1cf}.tt-range-row label{min-width:0}.tt-range-row input{width:100%}
@@ -7842,6 +7849,41 @@ function rowLeaderShape(spec,offset,bend){
  }
  return {knee,path:points.map((p,i)=>(i?'L':'M')+p.join(' ')).join(' ')};
 }
+// Keep the live drawing mounted so its current sheet, zoom and edits survive
+// entry and exit, including when embedded browsers only allow a full-window view.
+function bindReviewScreen(panel){
+ const button=panel.querySelector('[data-review-fullscreen]'),doc=panel.ownerDocument;
+ let expanded=false,native=false,events=null;
+ function setExpanded(on){
+  expanded=on;panel.classList.toggle('tt-review-expanded',on);
+  button.setAttribute('aria-pressed',String(on));button.textContent=on?'Exit full screen':'Full screen';
+ }
+ function exit(){
+  if(!expanded)return;
+  events?.abort();events=null;setExpanded(false);native=false;
+  if(doc.fullscreenElement===panel)doc.exitFullscreen().catch(()=>{});
+  if(button.isConnected)button.focus({preventScroll:true});
+ }
+ function onKey(e){
+  if(expanded&&e.key==='Escape'){e.preventDefault();e.stopPropagation();exit();}
+ }
+ button.onclick=()=>{
+  if(expanded){exit();return;}
+  setExpanded(true);events=new AbortController();
+  doc.addEventListener('keydown',onKey,{capture:true,signal:events.signal});
+  doc.addEventListener('fullscreenchange',()=>{
+   if(doc.fullscreenElement===panel)native=true;
+   else if(native)exit();
+  },{signal:events.signal});
+  if(doc.fullscreenEnabled&&panel.requestFullscreen){
+   panel.requestFullscreen().then(()=>{
+    if(!expanded&&doc.fullscreenElement===panel)return doc.exitFullscreen();
+   }).catch(()=>{});
+  }
+  button.focus({preventScroll:true});
+ };
+ return {exit,onKey};
+}
 const sheetLayout=(()=>{
  const ns='http://www.w3.org/2000/svg';
  const pair=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite);
@@ -8794,6 +8836,7 @@ function alignmentAutoROW(chosen,snapshot=alignmentMapSnapshot()){
   return items;
  }
  const red='#bb1824';
+ const tractBoundaryInk='#00ffff'; // Integrity Positions BOUNDARY layer, ACI 4
  function fitted(x,y,value,size,width,attrs=''){
   const s=String(value);
   return txt(x,y,s,size,attrs+(s.length*size*.60>width?' textLength="'+width+'" lengthAdjust="spacingAndGlyphs"':''));
@@ -8813,6 +8856,14 @@ function alignmentAutoROW(chosen,snapshot=alignmentMapSnapshot()){
   cuts.sort((a,b)=>a[0]-b[0]);const out=[],at=t=>[a[0]+ux*t,a[1]+uy*t];let pos=0;
   for(const [lo,hi] of cuts){if(lo>pos+.01)out.push([at(pos),at(lo)]);pos=Math.max(pos,hi);}
   if(pos<len-.01)out.push([at(pos),b]);return out;
+ }
+ function alignmentTractOutline(item){
+  if(item.parcel||item.owner)return true;
+  if(item.area||item.pipeline)return false;
+  const descriptor=item.sourceFeature?ttLayerManager.objectDescriptor(item.sourceFeature):item.sourceCADKey?ttLayerManager.cadDescriptor(item.sourceCADKey):null;
+  const name=String(descriptor?.name||item.label||'').trim().replace(/[_-]+/g,' ');
+  if(/^(?:boundary|tracts?|landowners?|parcels?|(?:tract|ownership|parcel|landowner|property) (?:boundar(?:y|ies)|lines?))$/i.test(name))return true;
+  return item.lineStyle?.type==='property_line'&&!/\b(?:county|city|state|jurisdiction|wetland|easement)\b/i.test(name);
  }
  function parcelPlanPath(item,proj){
   if(!item.hiddenEdges?.length)return item.paths.map(p=>path(p.map(proj))+'Z').join('');
@@ -9783,6 +9834,33 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
  return pages;
 }
 
+ // The text baseline follows the dashed tick in paper coordinates. Reversing
+ // its endpoints changes neither the reading direction nor the label angle.
+ function matchlinePlacement(start,end,inside,width,frame,occupied){
+  const dx=end[0]-start[0],dy=end[1]-start[1];
+  let angle=Math.atan2(dy,dx)*180/Math.PI;
+  if(angle>=90)angle-=180;
+  if(angle< -90)angle+=180;
+  // Remove projection noise for a truly vertical tick.
+  if(Math.abs(Math.abs(angle)-90)<1e-7)angle=-90;
+  const rad=angle*Math.PI/180,ux=Math.cos(rad),uy=Math.sin(rad),nx=-uy,ny=ux;
+  const mx=(start[0]+end[0])/2,my=(start[1]+end[1])/2;
+  const outside=(inside[0]-mx)*nx+(inside[1]-my)*ny>0?-1:1;
+  const halfWidth=width/2+10,halfHeight=31;
+  const hx=Math.abs(ux)*halfWidth+Math.abs(nx)*halfHeight,hy=Math.abs(uy)*halfWidth+Math.abs(ny)*halfHeight;
+  const along=Math.max(45,halfWidth-45),up=uy>0?-1:1;
+  let best=null;
+  for(const gap of [48,92,140])for(const side of [outside,-outside])for(const shift of [up*along,-up*along,0]){
+   const preferredX=mx+nx*gap*side+ux*shift,preferredY=my+ny*gap*side+uy*shift;
+   const cx=Math.max(frame[0]+hx+8,Math.min(frame[2]-hx-8,preferredX));
+   const cy=Math.max(frame[1]+hy+8,Math.min(frame[3]-hy-8,preferredY));
+   const box=[cx-hx,cy-hy,cx+hx,cy+hy];
+   const hits=occupied.filter(b=>b[0]<=box[2]&&b[2]>=box[0]&&b[1]<=box[3]&&b[3]>=box[1]).length;
+   const score=hits*10000+Math.hypot(cx-preferredX,cy-preferredY)+gap+(side===outside?0:12)+(shift?0:16);
+   if(!best||score<best.score)best={x:cx+12*nx,y:cy+12*ny,angle,box,score};
+  }
+  return best;
+ }
  function drawPlan(r,sh,items,spans,k,row,widths){
   const {a,b,f}=sh,proj=f.map,plan=[],symbols=[],symbolBoxes=[],labels=[],geometry=[],noticeExtras=[];
   const paperNotes=[];
@@ -9816,22 +9894,23 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
 
     continue;
    }
-   plan.push('<g class="tt-plan-feature" data-alignment-item-id="'+esc(item.alignmentItemId??'')+'">');
+   const tractLine=alignmentTractOutline(item);
+   plan.push('<g class="tt-plan-feature'+(tractLine?' tt-tract-boundary':'')+'" data-alignment-item-id="'+esc(item.alignmentItemId??'')+'">');
    const d=item.paths.map(pts=>path(pts.map(proj))+(item.area?'Z':'')).join('');for(const pts of item.paths){geometry.push(pts.map(proj));if(item.area&&pts.length>2)noticeExtras.push([proj(pts.at(-1)),proj(pts[0])]);}
    const lineStyle=item.lineStyle;
    if(item.parcel||item.owner){
     // Preserve visible property-edge geometry and leave ownership fills out of the plan.
     if(lineStyle?.managed&&(lineStyle.explicitType||lineStyle.explicitSize)){
-     for(const pts of parcelPlanParts(item,proj))plan.push(TTSurveyLineTypes.svg(pts,{type:lineStyle.type,color:mapStroke(lineStyle.overrideColor,'#000000'),weight:5,strokeWidth:alignmentLineWeight(lineStyle,5),scale:4.6,bounds:mapWindow,halo:false}));
+     for(const pts of parcelPlanParts(item,proj))plan.push(TTSurveyLineTypes.svg(pts,{type:lineStyle.type,color:tractBoundaryInk,weight:5,strokeWidth:alignmentLineWeight(lineStyle,5),scale:4.6,bounds:mapWindow,halo:false}));
     }else{
-     plan.push('<path d="'+parcelPlanPath(item,proj)+'" fill="none" stroke="'+esc(mapStroke(lineStyle?.overrideColor,'#000000'))+'" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>');
+     plan.push('<path d="'+parcelPlanPath(item,proj)+'" fill="none" stroke="'+tractBoundaryInk+'" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>');
     }
    }else if(lineStyle?.managed){
-    for(const pts of item.paths){const projected=pts.map(proj);if(item.area&&projected.length>1&&dist(projected[0],projected.at(-1))>.001)projected.push(projected[0]);plan.push(TTSurveyLineTypes.svg(projected,{type:lineStyle.type,color:mapStroke(lineStyle.color,item.lineColor||item.pipelineColor||'#526a79'),weight:item.pipeline?5:3.5,strokeWidth:alignmentLineWeight(lineStyle,item.pipeline?5:3.5),scale:4.6,bounds:mapWindow,halo:false}));}
+    for(const pts of item.paths){const projected=pts.map(proj);if(item.area&&projected.length>1&&dist(projected[0],projected.at(-1))>.001)projected.push(projected[0]);plan.push(TTSurveyLineTypes.svg(projected,{type:lineStyle.type,color:tractLine?tractBoundaryInk:mapStroke(lineStyle.color,item.lineColor||item.pipelineColor||'#526a79'),weight:item.pipeline?5:3.5,strokeWidth:alignmentLineWeight(lineStyle,item.pipeline?5:3.5),scale:4.6,bounds:mapWindow,halo:false}));}
    }else if(item.pipeline){
     plan.push('<path d="'+d+'" fill="none" stroke="'+esc(item.pipelineColor)+'" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>');
    }else{
-    plan.push('<path d="'+d+'" fill="none" fill-rule="evenodd" stroke="'+esc(item.area?'#526a79':mapStroke(item.lineColor,'#526a79'))+'" stroke-width="3" '+(item.area?'':'stroke-dasharray="18 7"')+'/>');
+    plan.push('<path d="'+d+'" fill="none" fill-rule="evenodd" stroke="'+esc(tractLine?tractBoundaryInk:item.area?'#526a79':mapStroke(item.lineColor,'#526a79'))+'" stroke-width="3" '+(item.area?'':'stroke-dasharray="18 7"')+'/>');
    }
    plan.push('</g>');
   }
@@ -9869,11 +9948,25 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
    noticeExtras.push([anchor,tip]);
   }
   function tick(d,label,end){
-   const p=proj(r.at(d)),v=proj(r.at(Math.min(r.total,d+1))),u=proj(r.at(Math.max(0,d-1))),den=dist(u,v)||1;
+   const p=proj(r.at(d)),v=proj(r.at(Math.min(r.total,d+1)));
+   let u=proj(r.at(Math.max(0,d-1)));
+   // At a station where the route doubles back, use the one-sided tangent.
+   if(dist(u,v)<1e-7)u=p;
+   const den=dist(u,v)||1;
    let nx=(v[1]-u[1])/den,ny=(u[0]-v[0])/den;if(ny>0){nx=-nx;ny=-ny;}
    const size=end?90:20;
-   noticeExtras.push([[p[0]-size*nx,p[1]-size*ny],[p[0]+size*nx,p[1]+size*ny]]);
-   plan.push(segment([p[0]-size*nx,p[1]-size*ny],[p[0]+size*nx,p[1]+size*ny],'stroke="'+(end?'#141b21':mapStroke(widths.clColor,red))+'" stroke-width="3"'+(end?' stroke-dasharray="10 6"':'')));
+   const start=[p[0]-size*nx,p[1]-size*ny],finish=[p[0]+size*nx,p[1]+size*ny];
+   const match=end&&label.startsWith('MATCHLINE '),edge=d===a?'start':'end';
+   noticeExtras.push([start,finish]);
+   plan.push(segment(start,finish,'stroke="'+(end?'#141b21':mapStroke(widths.clColor,red))+'" stroke-width="3"'+(end?' stroke-dasharray="10 6"':'')+(match?' data-matchline-tick="'+edge+'"':'')));
+   if(match){
+    const inside=proj(r.at(d===a?Math.min(b,d+1):Math.max(a,d-1)));
+    const ctx=document.createElement('canvas').getContext('2d');ctx.font='bold 42px Arial';
+    const pose=matchlinePlacement(start,finish,inside,ctx.measureText(label).width,mapWindow,occupied);
+    const {x,y,angle}=pose;
+    labels.push(txt(x,y,label,42,mid+' '+halo+' font-weight="bold" data-matchline-label="'+edge+'" transform="rotate('+angle+' '+x+' '+y+')"'));
+    occupied.push(pose.box);return;
+   }
    const x=p[0]+(end?0:28*nx),y=p[1]+(end?-105:32*ny);
    if(end&&label){const preferredX=clamp(x,650,5350),w=label.length*42*.66/2+10,boxAt=(tx,ty)=>[tx-w,ty-48,tx+w,ty+14],[cx,cy]=avoidSymbolLabel(preferredX,y,boxAt);symbolLabelLeader(p,cx,cy,boxAt,preferredX,y);labels.push(txt(cx,cy,label,42,mid+' '+halo+' font-weight="bold"'));occupied.push(boxAt(cx,cy));}
    else if(!end){const rad=-55*Math.PI/180,c=Math.cos(rad),s=Math.sin(rad),w=label.length*40*.68,boxAt=(tx,ty)=>bounds([[-8,-46],[w+8,-46],[-8,12],[w+8,12]].map(([u,v])=>[tx+u*c-v*s,ty+u*s+v*c])),[lx,ly]=avoidSymbolLabel(x,y,boxAt);symbolLabelLeader(p,lx,ly,boxAt,x,y);labels.push(txt(lx,ly,label,40,'transform="rotate(-55 '+lx+' '+ly+')" '+halo));occupied.push(boxAt(lx,ly));}
@@ -9883,7 +9976,7 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
    if(!e.label.startsWith('P.I.'))continue;
    const [x,y]=proj(r.at(e.d));plan.push('<rect x="'+(x-8)+'" y="'+(y-8)+'" width="16" height="16" fill="white" stroke="'+red+'" stroke-width="4"/>');
   }
-  if(dist(proj(r.at(a)),proj(r.at(b)))<300){
+  if(a===0&&b===r.total&&dist(proj(r.at(a)),proj(r.at(b)))<300){
    tick(a,'',true);tick(b,'',true);const p=proj(r.at(a)),q=proj(r.at(b));
    for(const [v,dy,label] of [[p,-106,'BEGIN '+r.station(a)],[q,124,'END '+r.station(b)]]){const preferredX=clamp(v[0],650,5350),preferredY=v[1]+dy,w=label.length*42*.66/2+10,boxAt=(tx,ty)=>[tx-w,ty-48,tx+w,ty+14],[x,y]=avoidSymbolLabel(preferredX,preferredY,boxAt);symbolLabelLeader(v,x,y,boxAt,preferredX,preferredY);labels.push(txt(x,y,label,42,mid+' '+halo));occupied.push(boxAt(x,y));}
   }else{tick(a,(a?'MATCHLINE ':'BEGIN ')+r.station(a),true);tick(b,(b<r.total?'MATCHLINE ':'END ')+r.station(b),true);}
@@ -11532,12 +11625,12 @@ Review the description, ties, ROW, extents and label placement against source re
   <small>The full drawing area shows one tract’s complete centerline crossing, adjoining landowners and mapped survey detail. Auto prefers portrait. Legal sheets show the full crossing at the scale printed in the title block. Choose “Hold selected scale” to enlarge paper for long crossings. Choosing a scale switches to that mode. Edits apply only to this export.</small>
   <div style="margin:8px 0"><button class="btn" id="prAll">Select all</button> <button class="btn" id="prNone">Clear</button></div>
   <div id="prTracts">${data.tracts.map((t,i)=>`<div data-tract="${i}"><label style="display:flex;align-items:center"><input type="checkbox" checked data-k="enabled" aria-label="Include tract ${i+1}"> <input data-k="name" aria-label="Owner ${i+1}" placeholder="Enter recorded owner" value="${esc(t.name)}"></label><details ${t.name?'':'open'} style="margin:0 0 8px;border:0;padding:0 0 0 23px"><summary>${esc(t.tract||'Property '+(i+1))} · ${feet(t.ranges.reduce((s,[a,b])=>s+b-a,0))} ft</summary><div class="prgrid">${[['tract','Tract / ID'],['acre','Called acreage'],['survey','Survey'],['abstract','Abstract'],['county','County'],['deed','Deed / instrument']].map(([k,v])=>`<label>${v}<input data-k="${k}" value="${esc(t[k])}"></label>`).join('')}</div></details></div>`).join('')}</div>
-  <div class="prcap">Current sheet</div>${sheetLayout.controls}<div class="prgrid"><label>DXF layer colors<select id="prColors"><option value="map">TerraTrace map</option><option value="dwg">Johnson DWG • paper colors</option></select></label><label>DWG layout<select id="prLayout"><option value="auto">Auto · portrait preferred</option>${Object.keys(names).map(k=>'<option value="'+k+'">'+names[k]+'</option>').join('')}</select></label></div>
+  <div class="prcap">Current sheet</div><div class="prgrid"><label>DXF layer colors<select id="prColors"><option value="map">TerraTrace map</option><option value="dwg">Johnson DWG • paper colors</option></select></label><label>DWG layout<select id="prLayout"><option value="auto">Auto · portrait preferred</option>${Object.keys(names).map(k=>'<option value="'+k+'">'+names[k]+'</option>').join('')}</select></label></div>
   ${field('File label','prFile','','Tract ID')}
   <details><summary>Monument ties</summary><small>Enter verified eastings and northings in US survey feet. Applies to the first entry and last exit.</small>${['Begin','End'].map(id=>field(id+' monument','pr'+id+'Name','','Monument description')+field(id+' grid point','pr'+id+'Coords','','Easting, northing')).join('')}</details>
   <details><summary>Centerline description</summary><small>Auto-generated from the current geometry. An edited description stays fixed until reset.</small><textarea id="prProse" rows="12"></textarea><button class="btn" id="prAuto">Reset to calculated text</button></details>
   <small>Unsigned preliminary output. Verify names, locations, ties, calls and all labeled features.</small></div>
-  <div class="prproof"><div class="prtop"><button class="btn" id="prPrev" aria-label="Previous sheet">‹</button><select id="prOwner" aria-label="Preview tract"></select><button class="btn" id="prNext" aria-label="Next sheet">›</button><select id="prPart" aria-label="Sheet within owner plat" style="width:auto" hidden></select><span style="flex:1"></span><button class="btn" id="prZoom">Enlarge</button></div>
+  <div class="prproof"><div class="prtop"><button class="btn" id="prPrev" aria-label="Previous sheet">‹</button><select id="prOwner" aria-label="Preview tract"></select><button class="btn" id="prNext" aria-label="Next sheet">›</button><select id="prPart" aria-label="Sheet within owner plat" style="width:auto" hidden></select><span style="flex:1"></span><button class="btn" id="prZoom">Enlarge</button><button type="button" class="btn" data-review-fullscreen aria-pressed="false">Full screen</button></div>${sheetLayout.controls}
   <div id="prStats" class="prnum" style="padding:7px 15px;font-size:12px;text-align:center"></div><div class="prcanvas" id="prCanvas"></div><div id="prWarnings"></div></div></div>
   <div class="prfoot"><span id="prMsg" style="flex:1" role="status">Print at 100%</span><select id="prFormat" aria-label="Output"><option value="both">Printable + CAD ZIP</option><option value="print">Printable HTML / Save PDF</option><option value="cad">Civil 3D DXF ZIP</option></select><button id="prGo" class="btn primary">Generate plats</button></div>`;
   document.body.appendChild(overlay);
@@ -11570,7 +11663,8 @@ Review the description, ties, ROW, extents and label placement against source re
   function showLogo(){ $p('LogoPreview').src=logo||defaultLogo;$p('DefaultLogo').hidden=!logo; }
   showLogo();
   $p('DefaultLogo').onclick=()=>{loading=0;logo='';$p('Logo').value='';try{localStorage.removeItem(logoKey)}catch{}$p('LogoNote').textContent='Original artwork';showLogo();refresh()};
-  const closeUI=()=>{clearTimeout(timer);overlay.remove()};
+  const screen=bindReviewScreen(overlay.querySelector('.prproof'));
+  const closeUI=()=>{clearTimeout(timer);screen.exit();overlay.remove()};
   const say=(message,error=false)=>{$p('Msg').textContent=message;$p('Msg').classList.toggle('prerror',error)};
   function local(){if(!prefs.has(current))prefs.set(current,{Layout:'auto',Colors:'map'});return prefs.get(current)}
   const keys=['Layout','Colors','File','BeginName','BeginCoords','EndName','EndCoords','Prose'];
@@ -11669,6 +11763,7 @@ Review the description, ties, ROW, extents and label placement against source re
   const viewport=host.querySelector('.tt-preview-window'),message=host.querySelector('[data-preview-status]');
   const select=host.querySelector('[data-page]'),zoom=host.querySelector('[data-zoom]');
   let displayed=[],owners=[],index=0,activeRow=0,setKey='',renderKey='',timer=0,version=0,ready=false;
+  const screen=bindReviewScreen(host.querySelector('aside'));
   const layoutEditor=sheetLayout.editor(host,()=>host.isConnected&&!host.closest('fieldset')?.disabled&&!host.closest('#alignSheetReview')?.hidden,()=>{renderKey='';showPage();});
   function mark(){
    host.querySelectorAll('.tt-range-row').forEach((row,i)=>{row.dataset.active=String(i===activeRow);});
@@ -11689,7 +11784,7 @@ Review the description, ties, ROW, extents and label placement against source re
     if(!current())return;
     const frame=document.createElement('iframe');frame.title='Alignment sheet '+(selected+1)+' preview';
     frame.setAttribute('sandbox','allow-same-origin');frame.style.setProperty('--preview-zoom',String(Number(zoom.value)/100));
-    frame.onload=()=>{if(current()&&frame===viewport.firstElementChild){const svg=frame.contentDocument.querySelector('section>svg');if(svg&&sheetKey)layoutEditor.bind(svg,sheetKey);ready=true;onReady();}};
+    frame.onload=()=>{if(current()&&frame===viewport.firstElementChild){frame.contentDocument.addEventListener('keydown',screen.onKey,true);const svg=frame.contentDocument.querySelector('section>svg');if(svg&&sheetKey)layoutEditor.bind(svg,sheetKey);ready=true;onReady();}};
     if(layoutEditor.dragging){layoutEditor.onIdle(()=>{if(current())show(html,sheetKey);});return;}
     frame.srcdoc=html;viewport.replaceChildren(frame);
    }
@@ -11723,7 +11818,7 @@ Review the description, ties, ROW, extents and label placement against source re
   select.onchange=()=>selectPage(Number(select.value));
   host.querySelector('[data-prev]').onclick=()=>selectPage(index-1);host.querySelector('[data-next]').onclick=()=>selectPage(index+1);
   zoom.onchange=()=>{const frame=viewport.querySelector('iframe');if(frame)frame.style.setProperty('--preview-zoom',String(Number(zoom.value)/100));};
-  return {update,selectRow,get ready(){return ready;},dispose(){++version;clearTimeout(timer);viewport.replaceChildren();}};
+  return {update,selectRow,refresh(){renderKey='';showPage();},get ready(){return ready;},dispose(){screen.exit();++version;clearTimeout(timer);viewport.replaceChildren();}};
  }
  function sheetRangeEditor(host,r,tracts,previous,button,renderPreview=null){
   const makeLimit=d=>({d,layoutStart:d,raw:r.station(d),matches:[]});
@@ -11741,7 +11836,7 @@ Review the description, ties, ROW, extents and label placement against source re
    const controls=document.createElement('div');while(host.firstChild)controls.append(host.firstChild);
    const grid=document.createElement('div');grid.id='alignReviewGrid';grid.append(controls);
    const aside=document.createElement('aside');aside.setAttribute('aria-label','Drawing preview');
-   aside.innerHTML='<div class="tt-preview-toolbar"><button type="button" class="btn" data-prev aria-label="Previous sheet">‹</button><select data-page aria-label="Preview sheet"></select><button type="button" class="btn" data-next aria-label="Next sheet">›</button><select data-zoom aria-label="Preview zoom"><option value="100">Fit sheet</option><option value="150">150%</option><option value="200">200%</option><option value="300">300%</option></select></div>'+sheetLayout.controls+'<div class="tt-preview-window"></div><div class="note" data-preview-status role="status"></div>';
+   aside.innerHTML='<div class="tt-preview-toolbar"><button type="button" class="btn" data-prev aria-label="Previous sheet">‹</button><select data-page aria-label="Preview sheet"></select><button type="button" class="btn" data-next aria-label="Next sheet">›</button><select data-zoom aria-label="Preview zoom"><option value="100">Fit sheet</option><option value="150">150%</option><option value="200">200%</option><option value="300">300%</option></select><label class="tt-sheet-aerial"><input type="checkbox" id="alignReviewAerial"> Use aerial imagery</label><button type="button" class="btn" data-review-fullscreen aria-pressed="false">Full screen</button></div>'+sheetLayout.controls+'<div class="tt-preview-window"></div><div class="note" data-preview-status role="status"></div>';
    grid.append(aside);host.append(grid);host.closest('fieldset').dataset.visual='true';
    viewer=sheetDrawingPreview(host,r,renderPreview,updateButton);
    body.addEventListener('focusin',e=>{const row=e.target.closest('.tt-range-row');if(row)viewer.selectRow(Number(row.dataset.row));});
@@ -11833,7 +11928,7 @@ Review the description, ties, ROW, extents and label placement against source re
    }else return;
    draw();
   };
-  draw();return {pages:check,limits:()=>limits,dispose:()=>viewer?.dispose()};
+  draw();return {pages:check,limits:()=>limits,refresh:()=>viewer?.refresh(),dispose:()=>viewer?.dispose()};
  }
  function showOptions(chosen){
   if(!allowed())return;
@@ -11907,7 +12002,7 @@ Review the description, ties, ROW, extents and label placement against source re
     r.plotScale=selectedScale('alignScale');return {k,r};
    }
    let logoEditor=null,activeReview=null,previousLimits=null,previousKey='';
-   openModal('Preliminary alignment sheets','<fieldset id="alignSettings"><p><b>'+esc(source.name||'Selected line')+'</b></p><p class="note" data-alignment-build="'+alignmentBuild+'">'+alignmentBuildNote+'</p>'+options+scaleManager('alignScale')+'<details id="alignCrossManager"><summary>Crossings manager · station band</summary><p class="note">Check a layer to include all its crossings in the station band.</p><div id="alignCrossStatus" role="status"></div><div id="alignCrossChoices"></div></details><label for="alignAFE">AFE number (optional)</label><input id="alignAFE" maxlength="30" placeholder="Enter project AFE number">'+alignmentLogoEditor()+pipeMaterialEditor()+'<label for="alignPermWidth">Permanent ROW total width (ft)</label><input type="number" min="0.01" step="any" id="alignPermWidth" value="50"><label for="alignTempWidth">Additional temporary ROW width (one side, ft)</label><input type="number" min="0" step="any" id="alignTempWidth" value="25"><p class="note">One ROW detail per sheet at the midpoint. Dimensions are user-defined only, not measured from the map. Permanent width is total (50 ft = 25 ft each side); temporary width is additional on one side only (50 ft permanent + 25 ft temporary = 75 ft total ROW). The detail is not to scale and does not add or alter map geometry. The workspace band uses the entered widths and follows TEMP station intervals on each rotated plan view, including side changes within a sheet. ATWS boxes stay in the plan view only; short isolated automatic reversals under 100 ft may be omitted to avoid mistaking ATWS fragments for TEMP. If no TEMP boundary is picked, visible parallel design lines near the entered outer ROW offset are checked automatically. Unmatched limits are left unhatched and flagged for review. The single bubble uses the side at the sheet midpoint when verified.</p><label><input type="checkbox" id="alignAerial" checked> Include aerial imagery in plan view</label><p class="note">'+types.map((t,i)=>t.name+': '+groups[i].length).join(' · ')+'</p><p class="note">24 × 36 in template · Larger labels for 11 × 17 reduced prints · Print buttons for both sizes · Sheet ranges default to 5,280 ft and can be edited before export. The plan view includes coordinate and line bearing/distance tables (grid feet and WGS84), plus fixed-size caution labels for visible overhead-power and existing-pipeline crossings. Nearby same-type crossings share a label with an arrow to each crossing. Review suggested breaks where the plan or tables need more space. Tracts are numbered in route order; displayed feet and rods are the crossed length on each sheet. Visible landowner KML/KMZ takes priority for all ownership and property crossings; otherwise use visible parcel polygons. Only if neither is visible, and Search Cloudflare FlatGeobuf GIS is enabled, perform a fresh Data Hub land_parcels search for this route. Never combine KML/KMZ with GIS ownership; hidden cached parcels are excluded. Other linework remains visible-map only. OWNERSHIP FALLBACK · v4. Property-line labels within 2 feet of one another are consolidated. Road crossings between tracts use the two facing tract edges for edge-of-road stations. Point features within 1 ft of the route also appear in the band. Pipeline crossing edges within 10 ft with matching operator and parallel geometry are combined at their midpoint (different pipeline IDs stay separate).</p></fieldset><fieldset id="alignSheetReview" hidden><button type="button" class="btn" id="alignBackSettings">Back to sheet options</button><div id="alignRangeEditor"></div></fieldset><div class="note" role="status" id="alignProgress"></div>',async()=>{
+   openModal('Preliminary alignment sheets','<fieldset id="alignSettings"><p><b>'+esc(source.name||'Selected line')+'</b></p><p class="note" data-alignment-build="'+alignmentBuild+'">'+alignmentBuildNote+'</p><label class="tt-sheet-aerial"><input type="checkbox" id="alignAerial"> Use aerial imagery on all sheets</label>'+options+scaleManager('alignScale')+'<details id="alignCrossManager"><summary>Crossings manager · station band</summary><p class="note">Check a layer to include all its crossings in the station band.</p><div id="alignCrossStatus" role="status"></div><div id="alignCrossChoices"></div></details><label for="alignAFE">AFE number (optional)</label><input id="alignAFE" maxlength="30" placeholder="Enter project AFE number">'+alignmentLogoEditor()+pipeMaterialEditor()+'<label for="alignPermWidth">Permanent ROW total width (ft)</label><input type="number" min="0.01" step="any" id="alignPermWidth" value="50"><label for="alignTempWidth">Additional temporary ROW width (one side, ft)</label><input type="number" min="0" step="any" id="alignTempWidth" value="25"><p class="note">One ROW detail per sheet at the midpoint. Dimensions are user-defined only, not measured from the map. Permanent width is total (50 ft = 25 ft each side); temporary width is additional on one side only (50 ft permanent + 25 ft temporary = 75 ft total ROW). The detail is not to scale and does not add or alter map geometry. The workspace band uses the entered widths and follows TEMP station intervals on each rotated plan view, including side changes within a sheet. ATWS boxes stay in the plan view only; short isolated automatic reversals under 100 ft may be omitted to avoid mistaking ATWS fragments for TEMP. If no TEMP boundary is picked, visible parallel design lines near the entered outer ROW offset are checked automatically. Unmatched limits are left unhatched and flagged for review. The single bubble uses the side at the sheet midpoint when verified.</p><p class="note">'+types.map((t,i)=>t.name+': '+groups[i].length).join(' · ')+'</p><p class="note">24 × 36 in template · Larger labels for 11 × 17 reduced prints · Print buttons for both sizes · Sheet ranges default to 5,280 ft and can be edited before export. The plan view includes coordinate and line bearing/distance tables (grid feet and WGS84), plus fixed-size caution labels for visible overhead-power and existing-pipeline crossings. Nearby same-type crossings share a label with an arrow to each crossing. Review suggested breaks where the plan or tables need more space. Tracts are numbered in route order; displayed feet and rods are the crossed length on each sheet. Visible landowner KML/KMZ takes priority for all ownership and property crossings; otherwise use visible parcel polygons. Only if neither is visible, and Search Cloudflare FlatGeobuf GIS is enabled, perform a fresh Data Hub land_parcels search for this route. Never combine KML/KMZ with GIS ownership; hidden cached parcels are excluded. Other linework remains visible-map only. OWNERSHIP FALLBACK · v4. Property-line labels within 2 feet of one another are consolidated. Road crossings between tracts use the two facing tract edges for edge-of-road stations. Point features within 1 ft of the route also appear in the band. Pipeline crossing edges within 10 ft with matching operator and parallel geometry are combined at their midpoint (different pipeline IDs stay separate).</p></fieldset><fieldset id="alignSheetReview" hidden><button type="button" class="btn" id="alignBackSettings">Back to sheet options</button><div id="alignRangeEditor"></div></fieldset><div class="note" role="status" id="alignProgress"></div>',async()=>{
     const btn=$('modalOK'),progress=$('alignProgress');
     if(btn.disabled)return;
     if(reviewPending){progress.textContent='Loading crossings. Choose the crossings to include, then generate.';return;}
@@ -11921,7 +12016,7 @@ Review the description, ties, ROW, extents and label placement against source re
       await activeReview.generate(pages,valid);return;
      }
      const logos=logoEditor?await logoEditor.ready():alignmentLogoSettings();if(!valid())return;
-     const aerial=$('alignAerial').checked,output=$('alignOutput')?.value||'html';
+     const output=$('alignOutput')?.value||'html';
      if(output!=='html'&&!TT_DXF_GEOGRAPHY[ttCadCrsInfo().epsg])throw Error('Set a Texas State Plane project coordinate system before creating CAD alignment sheets.');
      const afe=$('alignAFE').value.trim();
      const pipeSchedule=readPipeMaterials();
@@ -11976,10 +12071,10 @@ Review the description, ties, ROW, extents and label placement against source re
      async function preview(pages,index,current,show,say){
       const data=preparedDrawing(pages);await data.ready;if(!current()||!data.current())return;
       const sh=data.pages[index];show(sheetDocument(data,index),sh.sheetKey);
-      if(aerial&&!sh.aerial){
+      if(aerialControl.checked&&!sh.aerial){
        say('Sheet '+(index+1)+' · loading aerial imagery…');
        try{sh.aerial=await sheetImage(data,index,msg=>say('Sheet '+(index+1)+msg));}
-       catch(error){if(current()&&data.current())say('Showing linework. Aerial imagery is unavailable for this sheet. '+error.message);return;}
+       catch(error){if(current()&&data.current())say('Showing linework. Clear “Use aerial imagery” to generate without an aerial. '+error.message);return;}
        if(!current()||!data.current())return;
        show(sheetDocument(data,index),sh.sheetKey);
       }
@@ -11987,6 +12082,13 @@ Review the description, ties, ROW, extents and label placement against source re
      }
      const editor=sheetRangeEditor(rangeHost,r,tractGroups,key===previousKey?previousLimits:null,btn,preview);
      activeReview={editor,generate};
+     const reviewAerial=$('alignReviewAerial');
+     reviewAerial.checked=aerialControl.checked;
+     reviewAerial.onchange=()=>{
+      if(!rangeHost.isConnected||activeReview?.editor!==editor)return;
+      aerialControl.checked=reviewAerial.checked;aerialControl.onchange();
+      drawing=null;editor.refresh();
+     };
      $('alignBackSettings').onclick=()=>{
       previousKey=key;previousLimits=editor.limits();editor.dispose();drawing=null;activeReview=null;
       $('alignSheetReview').hidden=true;$('alignSettings').hidden=false;
@@ -11996,11 +12098,11 @@ Review the description, ties, ROW, extents and label placement against source re
      async function generate(requested,valid){
       const data=preparedDrawing(requested);await data.ready;if(!valid()||!data.current())return;
       const {pages,model:r}=data;
-      if(aerial)for(let i=0;i<pages.length;i++){
+      if(aerialControl.checked)for(let i=0;i<pages.length;i++){
        if(!valid())return;const sh=pages[i];if(sh.aerial)continue;
        const label='Sheet '+(i+1)+' of '+pages.length;progress.textContent=label+' · loading aerial imagery…';
        try{sh.aerial=await sheetImage(data,i,msg=>{if(valid())progress.textContent=label+msg;});}
-       catch(e){if(!valid())return;throw Error('Aerial imagery unavailable on sheet '+(i+1)+'. '+e.message+' Click Generate sheets to retry, or return to sheet options to turn off aerial imagery.');}
+       catch(e){if(!valid())return;throw Error('Aerial imagery unavailable on sheet '+(i+1)+'. '+e.message+' Click Generate sheets to retry, or clear “Use aerial imagery” in review.');}
       }
       if(!valid())return;
       const html=sheetDocument(data);
@@ -12017,6 +12119,9 @@ Review the description, ties, ROW, extents and label placement against source re
      if(activeReview)activeReview.editor.pages();else btn.disabled=false;
     }}
    },'Review sheets');
+   const aerialControl=$('alignAerial');
+   aerialControl.checked=state.ownershipSettings?.alignmentAerial!==false;
+   aerialControl.onchange=()=>{(state.ownershipSettings||={}).alignmentAerial=aerialControl.checked;persist();};
    bindScaleManager('alignScale');
    const manager=$('alignCrossManager'),choices=$('alignCrossChoices'),message=$('alignCrossStatus');
    let reviewSeq=0,reviewPending=false;

@@ -7770,6 +7770,7 @@ function ttClearSheetText(markup,reserved,{window:frame,occupied=[],relocate=fal
    // annotation receives one correction, expressed in each row's local axes.
    const groups=new Map(),corrections=new Map(),[left,top,right,bottom]=fitTo;
    nodes.forEach((node,i)=>{
+    if(node.hasAttribute('data-plan-station'))return;
     const group=node.closest('[data-cad-text],[data-move]')||node;
     if(!groups.has(group))groups.set(group,[]);groups.get(group).push(i);
    });
@@ -7804,6 +7805,7 @@ function ttClearSheetText(markup,reserved,{window:frame,occupied=[],relocate=fal
   }
   const edits=new Map(),taken=[...occupied,...boxes.filter(b=>!reserved.some(r=>overlaps(b,r)))];
   for(let i=0;i<nodes.length;i++){
+   if(nodes[i].hasAttribute('data-plan-station'))continue;
    const b=boxes[i];if(!reserved.some(r=>overlaps(b,r)))continue;
    if(relocate&&frame&&nodes[i].parentElement===probe){
     let best=null,bestDist=Infinity;
@@ -9932,22 +9934,33 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
   plan.push(drawAlignmentCenterline(r,sh,widths));
   plan.push(drawPipeChangePlan(r,sh,widths));
   plan.push(...symbols);
-  // Existing label positions stay identical unless a placed symbol blocks them.
-  function avoidSymbolLabel(x,y,boxAt){
-   const protectedSymbols=[...symbolBoxes,...cautionTipBoxes];
-   if(!protectedSymbols.length||!protectedSymbols.some(box=>overlaps(boxAt(x,y),box)))return [x,y];
-   const clear=(px,py)=>{const box=boxAt(px,py);return box[0]>=mapWindow[0]+8&&box[1]>=mapWindow[1]+13&&box[2]<=mapWindow[2]-12&&box[3]<=mapWindow[3]-17&&!occupied.some(ob=>overlaps(box,ob));};
-   for(const step of [80,160,240,320,400,480])for(const [dx,dy] of [[0,-step],[0,step],[-step,0],[step,0],[-step,-step],[step,-step],[-step,step],[step,step]])if(clear(x+dx,y+dy))return [x+dx,y+dy];
-   for(let py=1450;py<=2880;py+=80)for(let px=Math.max(300,mapWindow[0]+150);px<=5600;px+=100)if(clear(px,py))return [px,py];
-   throw Error('A station label cannot fit around the CAD symbols. Reduce symbol size or move nearby symbols.');
+  // All station text attaches to its own tick. At a frame edge or symbol,
+  // only the tip and text justification can change, never the route distance.
+  const stationPen=document.createElement('canvas').getContext('2d');
+  function placeTickLabel(p,nx,ny,size,label,end,station,preferredSide){
+   const font=end?42:40,angle=end?0:-55,rad=angle*Math.PI/180,c=Math.cos(rad),s=Math.sin(rad);
+   stationPen.font=(end?'bold ':'')+font+'px Arial';
+   const width=stationPen.measureText(label).width;
+   let best=null;
+   for(const side of [preferredSide,-preferredSide]){
+    const x=p[0]+side*(size+8)*nx,y=p[1]+side*(size+8)*ny;
+    const first=side>0?'start':'end',last=side>0?'end':'start';
+    const anchors=end?['middle',first,last]:[first,last];
+    for(const [i,anchor] of anchors.entries()){
+     const left=anchor==='middle'?-width/2:anchor==='end'?-width:0;
+     const corners=[left-7,left+width+7].flatMap(u=>[-font-4,font*.25+4].map(v=>[x+u*c-v*s,y+u*s+v*c]));
+     const box=bounds(corners);
+     const overflow=Math.max(0,mapWindow[0]-box[0],mapWindow[1]-box[1],box[2]-mapWindow[2],box[3]-mapWindow[3]);
+     const hits=occupied.filter(ob=>overlaps(ob,box)).length;
+     const score=overflow*10000+hits*20+i*2+(side===preferredSide?0:1);
+     if(!best||score<best.score)best={x,y,anchor,box,score};
+    }
+   }
+   const {x,y,anchor,box}=best;
+   const attrs='data-plan-station="'+station+'" text-anchor="'+anchor+'" '+halo+(end?' font-weight="bold"':' transform="rotate('+angle+' '+x+' '+y+')"');
+   labels.push(txt(x,y,label,font,attrs));occupied.push(box);
   }
-  function symbolLabelLeader(anchor,x,y,boxAt,originalX,originalY){
-   if(x===originalX&&y===originalY)return;
-   const box=boxAt(x,y),tip=[clamp(anchor[0],box[0],box[2]),clamp(anchor[1],box[1],box[3])];
-   labels.push(segment(anchor,tip,'data-symbol-station-leader="true" stroke="#50616b" stroke-width="1.6" stroke-linecap="round"'));
-   noticeExtras.push([anchor,tip]);
-  }
-  function tick(d,label,end){
+  function tick(d,label,end,preferredSide=1){
    const p=proj(r.at(d)),v=proj(r.at(Math.min(r.total,d+1)));
    let u=proj(r.at(Math.max(0,d-1)));
    // At a station where the route doubles back, use the one-sided tangent.
@@ -9958,28 +9971,25 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
    const start=[p[0]-size*nx,p[1]-size*ny],finish=[p[0]+size*nx,p[1]+size*ny];
    const match=end&&label.startsWith('MATCHLINE '),edge=d===a?'start':'end';
    noticeExtras.push([start,finish]);
-   plan.push(segment(start,finish,'stroke="'+(end?'#141b21':mapStroke(widths.clColor,red))+'" stroke-width="3"'+(end?' stroke-dasharray="10 6"':'')+(match?' data-matchline-tick="'+edge+'"':'')));
+   plan.push(segment(start,finish,'data-plan-station-tick="'+d+'" stroke="'+(end?'#141b21':mapStroke(widths.clColor,red))+'" stroke-width="3"'+(end?' stroke-dasharray="10 6"':'')+(match?' data-matchline-tick="'+edge+'"':'')));
    if(match){
     const inside=proj(r.at(d===a?Math.min(b,d+1):Math.max(a,d-1)));
-    const ctx=document.createElement('canvas').getContext('2d');ctx.font='bold 42px Arial';
-    const pose=matchlinePlacement(start,finish,inside,ctx.measureText(label).width,mapWindow,occupied);
+    stationPen.font='bold 42px Arial';
+    const pose=matchlinePlacement(start,finish,inside,stationPen.measureText(label).width,mapWindow,occupied);
     const {x,y,angle}=pose;
-    labels.push(txt(x,y,label,42,mid+' '+halo+' font-weight="bold" data-matchline-label="'+edge+'" transform="rotate('+angle+' '+x+' '+y+')"'));
+    labels.push(txt(x,y,label,42,mid+' '+halo+' font-weight="bold" data-plan-station="'+d+'" data-matchline-label="'+edge+'" transform="rotate('+angle+' '+x+' '+y+')"'));
     occupied.push(pose.box);return;
    }
-   const x=p[0]+(end?0:28*nx),y=p[1]+(end?-105:32*ny);
-   if(end&&label){const preferredX=clamp(x,650,5350),w=label.length*42*.66/2+10,boxAt=(tx,ty)=>[tx-w,ty-48,tx+w,ty+14],[cx,cy]=avoidSymbolLabel(preferredX,y,boxAt);symbolLabelLeader(p,cx,cy,boxAt,preferredX,y);labels.push(txt(cx,cy,label,42,mid+' '+halo+' font-weight="bold"'));occupied.push(boxAt(cx,cy));}
-   else if(!end){const rad=-55*Math.PI/180,c=Math.cos(rad),s=Math.sin(rad),w=label.length*40*.68,boxAt=(tx,ty)=>bounds([[-8,-46],[w+8,-46],[-8,12],[w+8,12]].map(([u,v])=>[tx+u*c-v*s,ty+u*s+v*c])),[lx,ly]=avoidSymbolLabel(x,y,boxAt);symbolLabelLeader(p,lx,ly,boxAt,x,y);labels.push(txt(lx,ly,label,40,'transform="rotate(-55 '+lx+' '+ly+')" '+halo));occupied.push(boxAt(lx,ly));}
+   placeTickLabel(p,nx,ny,size,label,end,d,preferredSide);
   }
   for(const e of r.ticks)if(e.d>a+45&&e.d<b-45)tick(e.d,e.label,false);
   for(const e of sh.entries){
    if(!e.label.startsWith('P.I.'))continue;
    const [x,y]=proj(r.at(e.d));plan.push('<rect x="'+(x-8)+'" y="'+(y-8)+'" width="16" height="16" fill="white" stroke="'+red+'" stroke-width="4"/>');
   }
-  if(a===0&&b===r.total&&dist(proj(r.at(a)),proj(r.at(b)))<300){
-   tick(a,'',true);tick(b,'',true);const p=proj(r.at(a)),q=proj(r.at(b));
-   for(const [v,dy,label] of [[p,-106,'BEGIN '+r.station(a)],[q,124,'END '+r.station(b)]]){const preferredX=clamp(v[0],650,5350),preferredY=v[1]+dy,w=label.length*42*.66/2+10,boxAt=(tx,ty)=>[tx-w,ty-48,tx+w,ty+14],[x,y]=avoidSymbolLabel(preferredX,preferredY,boxAt);symbolLabelLeader(v,x,y,boxAt,preferredX,preferredY);labels.push(txt(x,y,label,42,mid+' '+halo));occupied.push(boxAt(x,y));}
-  }else{tick(a,(a?'MATCHLINE ':'BEGIN ')+r.station(a),true);tick(b,(b<r.total?'MATCHLINE ':'END ')+r.station(b),true);}
+  const shortRoute=a===0&&b===r.total&&dist(proj(r.at(a)),proj(r.at(b)))<300;
+  tick(a,(a?'MATCHLINE ':'BEGIN ')+r.station(a),true);
+  tick(b,(b<r.total?'MATCHLINE ':'END ')+r.station(b),true,shortRoute?-1:1);
   const beforeTables=occupied.slice();
   let survey=surveyTables(r,sh,k,occupied,null,[northArrowBox,...symbolBoxes,...cautionTipBoxes]),rowDetail=rowWidthBubble(r,sh,widths,occupied,geometry);
   if(!rowDetail){

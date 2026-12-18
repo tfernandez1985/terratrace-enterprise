@@ -281,6 +281,7 @@ header{border-bottom:1px solid #23282f!important;box-shadow:0 8px 24px rgba(0,0,
 #ttKmzExportPanel .tt-export-mini .btn{padding:6px 9px;font-size:11px;width:auto}
 @media(max-width:520px){#ttKmzExportPanel{padding:12px;max-height:90vh}#ttKmzExportPanel .tt-export-actions{bottom:-12px}}
 </style><style id="tt-dxf-all-layers-modal-style">#ttDxfExportBackdrop{position:fixed;inset:0;z-index:9940;display:none;align-items:center;justify-content:center;padding:15px;background:#000b}#ttDxfExportBackdrop.open{display:flex}#ttDxfExportPanel{width:min(510px,96vw);max-height:86vh;overflow:auto;padding:20px;background:#0b1118;border:1px solid #4a6272;border-radius:12px;box-shadow:0 20px 65px #000b}#ttDxfExportPanel h3{font-size:16px;color:#e3f6fb;margin:0 0 12px}#ttDxfExportPanel label{display:block;margin:10px 0 6px;color:#77d5ea;font-weight:700}#ttDxfExportPanel select{width:100%;background:#131d27;border:1px solid #426171;padding:12px;border-radius:7px;color:#fff}#ttDxfExportPanel .tt-dxf-hint{font-size:12px;line-height:1.6;color:#b6cbd5}#ttDxfExportPanel .tt-dxf-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}#ttDxfExportPanel .tt-dxf-actions .btn{min-width:110px}
+#alignSettings:has(#alignOutput option[value="html"]:checked) .tt-dxf-weight-control,#ttPlatReview:has(#prFormat option[value="print"]:checked) .tt-dxf-weight-control{display:none}
 .tt-dxf-layers{min-width:0;margin:12px 0;border:1px solid #426171;border-radius:7px;padding:8px 10px;color:#e3f6fb}.tt-dxf-layers legend{padding:0 4px;font-weight:700}.tt-dxf-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.tt-dxf-controls span{flex:1;font-size:12px;color:#bdd3dd}.tt-dxf-controls button{min-height:32px}#ttDxfLayerList{max-height:min(24vh,210px);overflow:auto;margin-top:6px;overscroll-behavior:contain}#ttDxfLayerList label{display:flex;align-items:center;gap:9px;padding:6px 2px;min-height:32px;margin:0;font-size:13px;font-weight:500;color:#edf6f8;overflow-wrap:anywhere;cursor:pointer}#ttDxfLayerList input{width:17px;height:17px;flex:none;margin:0}</style><style id="tt-native-location-style">
 #gps[hidden]{display:none!important}
 /* Keep My Location on the visible map beside the Commands drawer. */
@@ -625,6 +626,7 @@ body:has(#drawer.open) .leaflet-bottom.leaflet-left .tt-location-control{margin-
 <select id="ttDxfTargetCRS"><option value="">Choose a Texas State Plane zone</option><option value="2275">TX83-NF · Texas North · EPSG:2275</option><option value="2276">TX83-NCF · Texas North Central · EPSG:2276</option><option value="2277">TX83-CF · Texas Central · EPSG:2277</option><option value="2278">TX83-SCF · Texas South Central · EPSG:2278</option><option value="2279">TX83-SF · Texas South · EPSG:2279</option></select>
 <p id="ttDxfExportInfo" class="tt-dxf-hint" aria-live="polite"></p><p id="ttDxfCoordinatePreview" class="tt-dxf-hint" aria-live="polite" style="font-family:ui-monospace,Consolas,monospace;overflow-wrap:anywhere"></p>
 <p class="tt-dxf-hint">In Civil 3D, check Drawing Settings → Units and Zone for the selected code.</p>
+<label for="ttDxfWeights">DXF lineweights</label><select id="ttDxfWeights"><option value="light">Light · 0.25 mm maximum</option><option value="original">Original weights and polyline widths</option></select>
 <fieldset class="tt-dxf-layers"><legend>Project layers</legend><div class="tt-dxf-controls"><span id="ttDxfSelectionCount" aria-live="polite"></span><button type="button" class="btn" id="ttDxfAll">Select all</button><button type="button" class="btn" id="ttDxfNone">Clear all</button></div><div id="ttDxfLayerList"></div></fieldset>
 <label><input type="checkbox" id="ttDxfFeatureBlocks" style="width:auto"> Group each feature and its attributes into a CAD block</label>
 <p class="tt-dxf-hint">Imported blocks stay together, including parts drawn on other layers. With grouping off, edit standalone geometry directly with grips. Use QSELECT to select attribute blocks on <b>TT_FEATURE_DATA</b> (numbered if that layer name is already in use). With grouping on, select the feature block and open <b>Edit Attributes</b>. Full source data, notes and linked document details also stay attached to each feature. Long values use numbered attribute parts. <a id="ttDxfAttributeReader" href="#" style="color:#7ed6ef">Download TTGISINFO.lsp to read the complete source record</a>.</p>
@@ -6117,7 +6119,7 @@ async function openDxfExportDialog(){
   $('ttDxfExportCancel').onclick=()=>backdrop.classList.remove('open');
   $('ttDxfExportConfirm').onclick=()=>{
    if(reference!==state.reference||project!==state.projectName){backdrop.classList.remove('open');openDxfExportDialog();return;}
-   const ok=exportDXF(target.value,{directGeometry:!$('ttDxfFeatureBlocks').checked,selectedLayers:selected});
+   const ok=exportDXF(target.value,{directGeometry:!$('ttDxfFeatureBlocks').checked,selectedLayers:selected,originalWeights:$('ttDxfWeights').value==='original'});
    if(ok)backdrop.classList.remove('open');
   };
   backdrop.onmousedown=e=>{if(e.target===backdrop)backdrop.classList.remove('open')};
@@ -6344,13 +6346,15 @@ function ttDxfLayerTable(styles,records,reserved=[]){
  for(const raw of rawNames){const name=assign(raw);if(!table.has(name))table.set(name,styles.get(raw)??7);}
  return {table,name:raw=>names.get((raw||'0').toUpperCase())};
 }
-// A CSS pixel is 1/96 inch. DXF pen weights are hundredths of a millimeter.
-// Only screen-defined patterns depend on zoom. Imported CAD patterns retain their ground units.
-const ttDxfPenWeight=pixels=>pixels*2540/96;
+// DXF pen weights use hundredths of a millimeter. Keep map strokes legible
+// on paper independently of zoom. Original mode retains the 96 dpi conversion.
+const TT_DXF_LIGHT_MAX=25;
+const ttDxfPenWeight=(pixels,originalWeights)=>originalWeights?pixels*2540/96:Math.min(TT_DXF_LIGHT_MAX,Math.max(5,pixels*4));
+const ttDxfCadWeight=(weight,originalWeights)=>originalWeights?weight:Math.min(TT_DXF_LIGHT_MAX,weight);
 const ttDxfMapFeetPerPixel=()=>40075016.68557849*Math.cos(map.getCenter().lat*Math.PI/180)/map.options.crs.scale(map.getZoom())*(3937/1200);
-function ttDxfStroke(options,feetPerPixel,sourcePattern){
+function ttDxfStroke(options,feetPerPixel,sourcePattern,originalWeights){
  const def=TTSurveyLineTypes.get(options.ttLineType),step=feetPerPixel*(options.ttLineScale||1);
- const pen={trueColor:options.color,lineWeight:ttDxfPenWeight(options.weight),opacity:options.opacity??1,explicitLinetype:true};
+ const pen={trueColor:options.color,lineWeight:ttDxfPenWeight(options.weight,originalWeights),opacity:options.opacity??1,explicitLinetype:true};
  if(sourcePattern){
   const unit=sourcePattern.metersPerUnit?sourcePattern.metersPerUnit*(3937/1200):feetPerPixel;
   pen.lineTypeName=sourcePattern.name;
@@ -6368,33 +6372,33 @@ function ttDxfStroke(options,feetPerPixel,sourcePattern){
   const bar=()=>glyph('|',def.tickSize*2,0,-def.tickSize);
   pen.lineTypeElements=def.kind==='tick'?[dash(def.center),bar(),dash(def.period-def.center)]:[dash(def.gapStart),bar(),dash(def.gapStart-def.gapEnd),bar()];
  }else if(def.kind==='heavywall'){
-  pen.heavyWall={period:def.period*step,start:(def.center-def.blockLength/2)*step,length:def.blockLength*step,weight:pen.lineWeight*def.blockFactor};
+  pen.heavyWall={period:def.period*step,start:(def.center-def.blockLength/2)*step,length:def.blockLength*step,weight:ttDxfPenWeight(options.weight*def.blockFactor,originalWeights)};
  }else if(runs.length)pen.lineTypePattern=runs.map(v=>v*feetPerPixel);
  return pen;
 }
-function ttDxfMapStroke(item,feetPerPixel){
+function ttDxfMapStroke(item,feetPerPixel,originalWeights){
  const key=item?.sourceCADKey,f=item?.sourceFeature,p=f?.properties||{};
  if(key){
   const d=ttLayerManager.cadDescriptor(key),options=ttLayerManager.mapCAD(key,{color:d.baseColor,weight:d.defaultSize,...(key==='original'?{dashArray:'9 7'}:{})});
-  return ttDxfStroke(options,feetPerPixel,ttLayerManager.resolveCAD(key).pattern);
+  return ttDxfStroke(options,feetPerPixel,ttLayerManager.resolveCAD(key).pattern,originalWeights);
  }
  if(!f)return null;
  const d=ttLayerManager.objectDescriptor(f),g=d.collection,style=ttLayerManager.resolveFeature(f);
  if(g?._dxf&&p._dxfSource){
   const options=ttDxfImport.style(f,g),assigned=p._ttAppearance?.layer;
   const pattern=style.pattern||(!assigned&&!style.explicitType?ttDxfImport.sourcePattern(f,g):null);
-  const pen=ttDxfStroke(options,feetPerPixel,pattern);
+  const pen=ttDxfStroke(options,feetPerPixel,pattern,originalWeights);
   if(!assigned&&!style.explicitSize){
-   if(Number.isFinite(p.LINEWEIGHT)&&p.LINEWEIGHT>=0)pen.lineWeight=p.LINEWEIGHT;
-   if(p._dxfWidth>0)pen.constantWidth=p._dxfWidth*g._dxf.metersPerUnit*(3937/1200);
+   if(Number.isFinite(p.LINEWEIGHT)&&p.LINEWEIGHT>=0)pen.lineWeight=ttDxfCadWeight(p.LINEWEIGHT,originalWeights);
+   if(originalWeights&&p._dxfWidth>0)pen.constantWidth=p._dxfWidth*g._dxf.metersPerUnit*(3937/1200);
   }
   return pen;
  }
  const polygon=/Polygon$/.test(f.geometry?.type||'');
  const base={color:p._color||'#d2a9ff',weight:polygon?Math.max(1,Number(p._width)||2):Math.max(4,Number(p._width)||3),opacity:p._outlineEnabled===false?0:(p._strokeOpacity??1)};
- return ttDxfStroke(importedPolygonStyle(f,g,ttLayerManager.mapFeature(f,g,base)),feetPerPixel,style.pattern);
+ return ttDxfStroke(importedPolygonStyle(f,g,ttLayerManager.mapFeature(f,g,base)),feetPerPixel,style.pattern,originalWeights);
 }
-function ttDxfLayerStroke(d,feetPerPixel){
+function ttDxfLayerStroke(d,feetPerPixel,originalWeights){
  const style=ttLayerManager.layerStyle(d),g=d.collection,def=state.cadStyle?.layers?.find(l=>d.key.startsWith('integrity:')&&l.name===d.name);
  const native=!d.assignedBaseColor&&g?._dxf?.layers?.find(l=>l.name===d.name);
  const color=style.layerOverrideColor||d.assignedBaseColor||native?.color||d.baseColor;
@@ -6402,8 +6406,8 @@ function ttDxfLayerStroke(d,feetPerPixel){
  if(native&&!style.explicitType){
   pattern=ttDxfImport.sourcePattern({properties:{LINETYPE:native.lineType,_dxfLtScale:g._dxf.linetypeScale||1}},g);
  }else if(d.key==='cad:original'&&!style.managed)options.dashArray='9 7';
- const pen=ttDxfStroke(options,feetPerPixel,pattern);
- if(!style.explicitSize&&(native||def))pen.lineWeight=native?.weight??def?.lineweight??-3;
+ const pen=ttDxfStroke(options,feetPerPixel,pattern,originalWeights);
+ if(!style.explicitSize&&(native||def))pen.lineWeight=ttDxfCadWeight(native?.weight??def?.lineweight??-3,originalWeights);
  return {...pen,color:native?.aci||def?.aci||7};
 }
 
@@ -6662,10 +6666,10 @@ function exportDXF(targetEPSG='',options={}){
   for(const b of included)b.gis.attachedBlocks=content.attached.get(b);
   const base=[['CAD_VERTICES',6],['CAD_POINTS',5],['PHOTO_PINS',1],['DIMENSIONS',7],['ANNOTATIONS',2],['STATION_LABELS',7]];
   for(const [name,color] of base)if(content.names.has(name)&&wanted(name))layers.set(name,color);
-  const feetPerPixel=ttDxfMapFeetPerPixel();
+  const feetPerPixel=ttDxfMapFeetPerPixel(),originalWeights=options.originalWeights===true;
   function exportLayer(descriptor){
    const name=descriptor.name||'0';
-   if(!layers.has(name)||typeof layers.get(name)!=='object')layers.set(name,ttDxfLayerStroke(descriptor,feetPerPixel));
+   if(!layers.has(name)||typeof layers.get(name)!=='object')layers.set(name,ttDxfLayerStroke(descriptor,feetPerPixel,originalWeights));
    return name;
   }
   let entities=0,vertexCount=0,polygonCount=0,lineCount=0,pointCount=0,importedFeatures=0;
@@ -6722,7 +6726,7 @@ function exportDXF(targetEPSG='',options={}){
   const lineFields=(line,name)=>({NAME:name,...(ttObjectStyles.lineAppearance(line).layer?{CAD_LAYER:ttObjectStyles.lineAppearance(line).layer.name}:{}),...Object.fromEntries(Object.entries(line).filter(([key])=>!/^\d+$/.test(key))),VERTICES:line});
   for(const {line,key,id,kind,label,descriptor} of content.lines){
    if(!wanted(descriptor.name))continue;
-   currentStyle=ttDxfMapStroke({sourceCADKey:key},feetPerPixel);
+   currentStyle=ttDxfMapStroke({sourceCADKey:key},feetPerPixel,originalWeights);
    const tract=nativeTractLine(line),related={};
    if(tract)ttDxfAttachOwnership(related,tract,descriptor.name);
    poly(line.map(cadPoint),exportLayer(descriptor),false,nativeData(id,kind,{...tract?.properties,...lineFields(line,label)},related));
@@ -6744,7 +6748,7 @@ function exportDXF(targetEPSG='',options={}){
     };
     const east=axis(meta.size,0),down=axis(0,meta.size);
     const inverse=([x,y])=>[0,1].map(j=>origin[j]+((east[j]-origin[j])*x+(down[j]-origin[j])*y)/64);
-    const ink=ttAlignmentCad.svgRecords(svg,doc,{model:true,sh:{f:{inverse}},k:1,metadata,layers,images:[],assets:new Map()});
+    const ink=ttAlignmentCad.svgRecords(svg,doc,{model:true,sh:{f:{inverse}},k:1,metadata,layers,images:[],assets:new Map(),originalWeights});
     for(const rec of ink){
      for(const v of rec.points||rec.loops?.flat()||[rec.xyz].filter(Boolean)){v[2]=origin[2];updateExtent(v);vertexCount++;}
      rec.sourceBlock=symbol;records.push(rec);entities++;
@@ -6757,10 +6761,10 @@ function exportDXF(targetEPSG='',options={}){
    currentStyle={};point(cadPoint(p),'PHOTO_PINS',p.name,true,nativeData(p.id??('photo_'+(i+1)),'Photo Pin',p));
   }
   currentStyle={};
-  if(wanted('DIMENSIONS'))for(const [i,d] of (state.dimensions||[]).entries()){const g=dimGeometry(d);if(!g)continue;const gis=nativeData(d.id??('dimension_'+(i+1)),'Dimension',d);currentStyle={trueColor:'#36d9f3',lineWeight:ttDxfPenWeight(2)};poly([cadPoint(g.c),cadPoint(g.e)],'DIMENSIONS',false,gis);currentStyle={...currentStyle,lineWeight:ttDxfPenWeight(1.5)};for(const seg of g.extensions)poly(seg.map(cadPoint),'DIMENSIONS',false,gis);point(cadPoint(g.mid),'DIMENSIONS',dimensionLabel(d),true,gis);}
+  if(wanted('DIMENSIONS'))for(const [i,d] of (state.dimensions||[]).entries()){const g=dimGeometry(d);if(!g)continue;const gis=nativeData(d.id??('dimension_'+(i+1)),'Dimension',d);currentStyle={trueColor:'#36d9f3',lineWeight:ttDxfPenWeight(2,originalWeights)};poly([cadPoint(g.c),cadPoint(g.e)],'DIMENSIONS',false,gis);currentStyle={...currentStyle,lineWeight:ttDxfPenWeight(1.5,originalWeights)};for(const seg of g.extensions)poly(seg.map(cadPoint),'DIMENSIONS',false,gis);point(cadPoint(g.mid),'DIMENSIONS',dimensionLabel(d),true,gis);}
   if(wanted('ANNOTATIONS'))for(const [i,a] of (state.annotations||[]).entries()){
    if(!a.tip||!a.label)continue;const g=annotationGeometry(a.tip,a.label);
-   const gis=nativeData(a.id??('annotation_'+(i+1)),'Annotation',a);currentStyle={trueColor:'#f8df65',lineWeight:ttDxfPenWeight(3)};
+   const gis=nativeData(a.id??('annotation_'+(i+1)),'Annotation',a);currentStyle={trueColor:'#f8df65',lineWeight:ttDxfPenWeight(3,originalWeights)};
    poly(g.shaft.map(cadPoint),'ANNOTATIONS',false,gis);for(const seg of g.head)poly(seg.map(cadPoint),'ANNOTATIONS',false,gis);
    point(cadPoint(a.label),'ANNOTATIONS',a.text||'Annotation',true,gis);
   }
@@ -6798,7 +6802,7 @@ function exportDXF(targetEPSG='',options={}){
     const p=feature.properties||{};
     if(p.DXF_TYPE&&p._dxfSource){
      const name=exportLayer(descriptor);
-     currentStyle=ttDxfMapStroke({sourceFeature:feature},feetPerPixel);
+     currentStyle=ttDxfMapStroke({sourceFeature:feature},feetPerPixel,originalWeights);
      if(block){
       currentStyle.sourceBlock=block;
       if(!block.anchor&&p._dxfInsertOrigin){block.anchor=geoPoint(p._dxfInsertOrigin);block.anchor[2]=Number(p._dxfInsertOrigin[2])||0;}
@@ -6835,7 +6839,7 @@ function exportDXF(targetEPSG='',options={}){
      else geoGeometry(feature.geometry,name,gis);
      importedFeatures++;continue;
     }
-    currentStyle=ttDxfMapStroke({sourceFeature:feature},feetPerPixel);
+    currentStyle=ttDxfMapStroke({sourceFeature:feature},feetPerPixel,originalWeights);
     const layer=exportLayer(descriptor);
     geoGeometry(feature.geometry,layer,gis);importedFeatures++;
    }catch(e){throw Error('GIS source '+source+': '+e.message)}
@@ -6844,8 +6848,8 @@ function exportDXF(targetEPSG='',options={}){
    const g=b.collection,layer=g._dxf?.layers?.find(l=>l.name.toUpperCase()===b.parent.toUpperCase());
    if(layer){
     const pattern=ttDxfImport.sourcePattern({properties:{LINETYPE:layer.lineType,_dxfLtScale:g._dxf.linetypeScale||1}},g);
-    const pen=ttDxfStroke({color:layer.color,weight:1},feetPerPixel,pattern);
-    layers.set(b.parent,{...pen,color:layer.aci||7,lineWeight:layer.weight??-3});
+    const pen=ttDxfStroke({color:layer.color,weight:1},feetPerPixel,pattern,originalWeights);
+    layers.set(b.parent,{...pen,color:layer.aci||7,lineWeight:ttDxfCadWeight(layer.weight??-3,originalWeights)});
    }else layers.set(b.parent,7);
   }
   if(!entities)throw Error(selected?'Choose at least one layer containing geometry.':'No project geometry available for DXF. Import GIS layers or draw a line first.');
@@ -8197,7 +8201,7 @@ const ttAlignmentCad = (() => {
  function clipLine(a,b,box){let lo=0,hi=1;for(let k=0;k<2;k++){const d=b[k]-a[k];if(Math.abs(d)<1e-12){if(a[k]<box[k]||a[k]>box[k+2])return null;}else{let u=(box[k]-a[k])/d,v=(box[k+2]-a[k])/d;if(u>v)[u,v]=[v,u];lo=Math.max(lo,u);hi=Math.min(hi,v);if(lo>hi)return null;}}return [[a[0]+lo*(b[0]-a[0]),a[1]+lo*(b[1]-a[1])],[a[0]+hi*(b[0]-a[0]),a[1]+hi*(b[1]-a[1])]];}
  function clipPolygon(points,box){let out=points;for(const [axis,edge,sign] of [[0,box[0],1],[0,box[2],-1],[1,box[1],1],[1,box[3],-1]]){const input=out;out=[];if(!input.length)break;let a=input.at(-1),ina=sign*(a[axis]-edge)>=0;for(const b of input){const inb=sign*(b[axis]-edge)>=0;if(ina!==inb){const t=(edge-a[axis])/(b[axis]-a[axis]);out.push([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])]);}if(inb)out.push(b);a=b;ina=inb;}}return out;}
  function imageSize(uri){const bytes=Uint8Array.from(atob(uri.split(',')[1]||''),x=>x.charCodeAt(0));if(bytes[0]===137&&bytes[1]===80){const d=new DataView(bytes.buffer);return [d.getUint32(16),d.getUint32(20)];}if(bytes[0]===255&&bytes[1]===216){let i=2;while(i+8<bytes.length){if(bytes[i++]!==255)continue;const m=bytes[i++];if(m===216||m===217)continue;const n=bytes[i]*256+bytes[i+1];if([192,193,194,195,197,198,199,201,202,203,205,206,207].includes(m))return [bytes[i+5]*256+bytes[i+6],bytes[i+3]*256+bytes[i+4]];if(n<2)break;i+=n;}}throw Error('The CAD sheet includes an unsupported image format.');}
- function svgRecords(svg,doc,{model,sh,k,metadata,layers,images,assets,platScale=0}){
+ function svgRecords(svg,doc,{model,sh,k,metadata,layers,images,assets,platScale=0,originalWeights=true}){
   const records=[],css=[];for(const style of doc.querySelectorAll('style'))for(const m of style.textContent.matchAll(/([^{}]+)\{([^{}]*)\}/g))for(const sel of m[1].split(','))if(/^\.[\w-]+$/.test(sel.trim()))css.push([sel.trim(),declarations(m[2])]);
   const paper=p=>[(p[0]+190)*S,(4700-p[1])*S,0],world=p=>{const q=sh.f.inverse(p);return [q[0]/k,q[1]/k,0];},convert=model?world:paper;
   const push=record=>{if(records.length>500000)throw Error('This sheet has too many CAD entities. Shorten the alignment sheet.');records.push(record);if(!layers.has(record.layer))layers.set(record.layer,7);};
@@ -8281,7 +8285,7 @@ const ttAlignmentCad = (() => {
    if(fill&&Number(style['fill-opacity']??1)>0){const loops=shaped.filter(p=>p.points.length>2).map(p=>clip?clipPolygon(p.points,clip):p.points).filter(p=>p.length>2).map(p=>p.map(convert));if(loops.length)push({...common,type:'HATCH',loops,trueColor:fill,opacity:style.__alpha*Number(style['fill-opacity']??1)*fillSpec.alpha});}
    if(stroke&&Number(style['stroke-opacity']??1)>0){let dash=num(style['stroke-dasharray']).map(v=>v*scale*(model?(platScale||(sh.f.feetPerUnit||1)/k):S));if(dash.length%2)dash=dash.concat(dash);const lineWeight=Math.max(5,Math.min(211,Math.round(strokeWidth*(platScale ? .002 : S)*25.4*100))),signed=dash.map((v,i)=>i%2?-v:v),period=dash.reduce((a,b)=>a+b,0);let phase=period?((Number.parseFloat(style['stroke-dashoffset']||0)*scale*(model?(platScale||(sh.f.feetPerUnit||1)/k):S))%period+period)%period:0;
     if(phase>1e-8){let j=0;while(j<dash.length-1&&phase>=dash[j]){phase-=dash[j];j++;}const sign=j%2?-1:1;dash=[sign*(dash[j]-phase),...signed.slice(j+1),...signed.slice(0,j),sign*phase].filter(v=>Math.abs(v)>1e-8);}else dash=signed;
-    const pen={...common,trueColor:stroke,opacity:style.__alpha*Number(style['stroke-opacity']??1)*strokeSpec.alpha,lineWeight,lineTypePatternSigned:dash.length?dash:undefined};
+    const pen={...common,trueColor:stroke,opacity:style.__alpha*Number(style['stroke-opacity']??1)*strokeSpec.alpha,lineWeight:model&&ctx.gis?ttDxfCadWeight(lineWeight,originalWeights):lineWeight,lineTypePatternSigned:dash.length?dash:undefined};
     if(model&&ctx.stroke){
      delete pen.lineTypePatternSigned;
      Object.assign(pen,ctx.stroke);
@@ -8382,7 +8386,7 @@ const ttAlignmentCad = (() => {
   const header=records[findSection('HEADER')],plim=header.findIndex(p=>p[0]===9&&p[1]==='$PLIMMAX');if(plim>=0&&header[plim+2]?.[0]===20)header[plim+2][1]=String(ph);
   return records.map(serialize).join('').replace(/\n/g,'\r\n');
  }
- async function buildPackage({html,pages,r,items,row,widths,k,source,valid,progress}){
+ async function buildPackage({html,pages,r,items,row,widths,k,source,valid,progress,originalWeights=false}){
   if(typeof JSZip!=='function')throw Error('ZIP export is unavailable. Reload TerraTrace and retry.');const crs=ttCadCrsInfo();if(!TT_DXF_GEOGRAPHY[crs.epsg])throw Error('Set a Texas State Plane project coordinate system before creating CAD alignment sheets.');
   const doc=new DOMParser().parseFromString(html,'text/html'),svgs=[...doc.querySelectorAll('section>svg')],zip=new JSZip(),assets=new Map(),manifest=[];
   const filename=(state.projectName||'TerraTrace').replace(/[^a-z0-9_-]/gi,'_'),allMetadata=new Map();
@@ -8401,7 +8405,7 @@ const ttAlignmentCad = (() => {
    const gis=ttDxfFeatureData(feature,item.sourceName||'TerraTrace',extra);
    const realLine=item.sourceCADKey||/LineString|Polygon/.test(f?.geometry?.type||'');
    const pixel=(r.plotScale||200)/96,d=realLine&&ttDxfLineDescriptor(item);
-   return {layer,gis,stroke:d?ttDxfMapStroke(item,pixel):null,layerPen:d?ttDxfLayerStroke(d,pixel):null};
+   return {layer,gis,stroke:d?ttDxfMapStroke(item,pixel,originalWeights):null,layerPen:d?ttDxfLayerStroke(d,pixel,originalWeights):null};
   }
   for(const item of items)allMetadata.set(String(item.alignmentItemId),info(item,item.alignmentItemId,item.parcel?'Landowners':item.label||'Map features'));
   allMetadata.set('centerline',info(ttDxfMapSource(source),'selected_cl','Centerline'));
@@ -8412,7 +8416,7 @@ const ttAlignmentCad = (() => {
    const snap=paths=>new Map(paths.flat().map(p=>{const q=sh.f.map(p);return [q.map(v=>v.toFixed(2)).join(','),q];}));
    for(const item of items){const d=metadata.get(String(item.alignmentItemId));if(d)d.snap=snap(item.paths||[item.point?[item.point]:[]]);}metadata.get('centerline').snap=snap([r.part(sh.a,sh.b)]);
    const plan=svg.querySelector('.tt-plan-linework');if(!plan)throw Error('CAD sheet geometry is missing; regenerate the alignment sheets.');
-   const records=svgRecords(plan,doc,{model:true,sh,k,metadata,layers,images,assets});records.push(...svgRecords(svg,doc,{model:false,sh,k,metadata,layers,images,assets}));
+   const records=svgRecords(plan,doc,{model:true,sh,k,metadata,layers,images,assets,originalWeights});records.push(...svgRecords(svg,doc,{model:false,sh,k,metadata,layers,images,assets}));
    const xyz=records.filter(x=>!x.paperSpace).flatMap(x=>x.points||x.loops?.flat()||[x.xyz]).filter(Boolean);if(!xyz.length)for(const corner of [PLAN.slice(0,2),PLAN.slice(2)])xyz.push(sh.f.inverse(corner).map(v=>v/k));
    const bounds=xyz.reduce((b,p)=>({minE:Math.min(b.minE,p[0]),maxE:Math.max(b.maxE,p[0]),minN:Math.min(b.minN,p[1]),maxN:Math.max(b.maxN,p[1]),minZ:0,maxZ:0}),{minE:Infinity,maxE:-Infinity,minN:Infinity,maxN:-Infinity,minZ:0,maxZ:0});
    const name='Sheet_'+String(i+1).padStart(3,'0'),dxf=addLayout(ttCreateGeolocatedDxf(records,layers,bounds,crs,true),{name,sh,k,images}),file=filename+'_ALIGNMENT_'+String(i+1).padStart(3,'0')+'.dxf';zip.file(file,dxf);
@@ -12543,7 +12547,7 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
  }
  const nativeTool=";; TerraTrace | Populate the reusable frame from an original Pickton DWG.\n;; APPLOAD in an exported PLAT DXF on Windows. Run TTPLAT.\n;; The original is opened through ObjectDBX, copied from and never saved.\n(vl-load-com)\n(defun tt-plat-import (from target spec previous / obj container result source targetpt ratio n array copied ent)\n  (vla-Open from sourceFile)\n  (setq source (vlax-3d-point (nth 2 spec)) targetpt (vlax-3d-point (nth 3 spec)) ratio (nth 4 spec))\n  (setq container (vlax-make-safearray vlax-vbObject (cons 0 (1- (length (nth 5 spec))))))\n  (setq n 0)\n  (foreach h (nth 5 spec)\n    (setq obj (vla-HandleToObject from h))\n    (if (or (/= (vla-get-OwnerID obj) (vla-get-ObjectID (vla-get-ModelSpace from)))\n            (not (member (vla-get-ObjectName obj) '(\"AcDbPolyline\" \"AcDbLine\" \"AcDbText\" \"AcDbBlockReference\" \"AcDbCircle\" \"AcDbHatch\" \"AcDbSolid\" \"AcDbTrace\" \"AcDbArc\"))))\n      (error \"Template entities do not match.\"))\n    (if (and (= \"AcDbBlockReference\" (vla-get-ObjectName obj))\n             (not (member (strcase (vla-get-Name obj)) '(\"PP\" \"IRF\" \"IP-N ARROW B\" \"FC\"))))\n      (error \"Unexpected template block.\"))\n    (vlax-safearray-put-element container n obj)\n    (setq n (1+ n)))\n  (setq array (vla-CopyObjects from (vlax-make-variant container) (vla-get-ModelSpace target)))\n  (setq copied (vlax-safearray->list (vlax-variant-value array)))\n  (if (/= (length copied) n) (error \"Incomplete frame.\"))\n  (foreach ent copied\n    (if (not (equal ratio 1.0 0.0000000001)) (vla-ScaleEntity ent source ratio))\n    (vla-Move ent source targetpt))\n  (setq n 0)\n  (repeat (sslength previous)\n    (entdel (ssname previous n))\n    (setq n (1+ n)))\n  (vla-Regen target 1)\n  (princ \"\\nNative frame copied. Check fonts, layer linetypes, project text and plot scale before SAVEAS.\"))\n(defun c:TTPLAT (/ app doc dbx prior spec sourceFile result detailSet)\n  (setq app (vlax-get-acad-object) doc (vla-get-ActiveDocument app)\n        spec (assoc (strcase (getvar \"DWGNAME\")) '__SPECS__))\n  (cond\n    ((not spec) (princ \"\\nOpen a generated DXF from this same ZIP with its original name.\"))\n    ((nth 6 spec) (princ \"\\nThis drawing already contains the edited sheet frame. TTPLAT kept your reviewed placement and deletions.\"))\n    ((not (setq prior (ssget \"_X\" '((8 . \"TT_PLAT_FRAME\") (410 . \"Model\"))))) (princ \"\\nNo preview frame found.\"))\n    ((not (setq sourceFile (getfiled (strcat \"Select original \" (cadr spec)) \"\" \"dwg\" 0))) (princ \"\\nCancelled.\"))\n    ((/= (strcase (strcat (vl-filename-base sourceFile) (vl-filename-extension sourceFile))) (strcase (cadr spec)))\n       (princ \"\\nSelect the matching original DWG without renaming it.\"))\n    (T\n      (setq dbx (vl-catch-all-apply 'vla-GetInterfaceObject (list app (strcat \"ObjectDBX.AxDbDocument.\" (substr (getvar \"ACADVER\") 1 2)))))\n      (if (vl-catch-all-error-p dbx)\n        (princ \"\\nObjectDBX is unavailable. The generated DXF remains usable.\")\n        (progn\n          (vla-StartUndoMark doc)\n          (setq result (vl-catch-all-apply 'tt-plat-import (list dbx doc spec prior)))\n          (if (and (not (vl-catch-all-error-p result)) (setq detailSet (ssget \"_X\" '((8 . \"TT_PLAT_DETAIL_A\") (410 . \"Model\"))))) (command \"_.DRAWORDER\" detailSet \"\" \"_Front\"))\n          (vla-EndUndoMark doc)\n          (vlax-release-object dbx)\n          (if (vl-catch-all-error-p result)\n            (princ (strcat \"\\nCopy failed. Reopen the generated DXF without saving. \" (vl-catch-all-error-message result))))))))\n  (princ))\n(princ \"\\nTTPLAT restores the native frame from your original DWG.\")\n(princ)\n";
  function cadPage(page,data,assets){
-  const {f,cadSvg:svg,sources}=page,crs=data.crs;
+  const {f,cadSvg:svg,sources}=page,crs=data.crs,originalWeights=page.opt.originalWeights===true;
   if(!TT_DXF_GEOGRAPHY[crs.epsg]||!crs.usFoot)throw Error('For CAD, choose a Texas State Plane NAD83 US survey foot project. Printable output is available separately.');
   const doc=new DOMParser().parseFromString(svg,'image/svg+xml');
   if(doc.querySelector('parsererror'))throw Error('A drawing symbol is invalid. Review your CAD symbols.');
@@ -12564,10 +12568,10 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
     gis=attributes.get(ref);
    }
    const d=ttDxfLineDescriptor(s.sourceStroke),pixel=f.scale/96;
-   metadata.set(id,{layer:n,gis,stroke:d?ttDxfMapStroke(s.sourceStroke,pixel):null,layerPen:d?ttDxfLayerStroke(d,pixel):null,preserveInk:page.opt.colors==='dwg'});
+   metadata.set(id,{layer:n,gis,stroke:d?ttDxfMapStroke(s.sourceStroke,pixel,originalWeights):null,layerPen:d?ttDxfLayerStroke(d,pixel,originalWeights):null,preserveInk:page.opt.colors==='dwg'});
   }
   const seal=doc.querySelector('[data-tt-seal]');if(seal){seal.remove();layers.set('TT_SURVEY_SEAL',7);}
-  const records=ttAlignmentCad.svgRecords(doc.documentElement,doc,{model:true,sh:{f},k:1,metadata,layers,images,assets,platScale:f.units/500});
+  const records=ttAlignmentCad.svgRecords(doc.documentElement,doc,{model:true,sh:{f},k:1,metadata,layers,images,assets,platScale:f.units/500,originalWeights});
   for(const rec of records){
    if(['TT_PLAT_FRAME','TT_PLAT_BORDER','TT_PLAT_TEXT'].includes(rec.layer)&&/^#(000000|111111|161b22|222222|333333)$/i.test(rec.trueColor))delete rec.trueColor;
    if(rec.type==='TEXT'&&rec.label.includes('℄'))rec.label=rec.label.replace('℄','CL');
@@ -12656,6 +12660,7 @@ Review the description, ties, ROW, extents and label placement against source re
   <label><input id="prBackground" type="checkbox" checked>Show aerial under drawing</label><small id="prImageStatus" aria-live="polite"></small>
   ${scaleManager('prScale')}
   <label>Plot paper<select id="prPaper"><option value="legal">Legal · fit complete crossing</option><option value="plotter">Hold selected scale · enlarge paper if needed</option></select></label>
+  <label class="tt-dxf-weight-control">DXF lineweights<select id="prDxfWeights"><option value="light">Light · 0.25 mm maximum</option><option value="original">Original weights and polyline widths</option></select></label>
   <div class="prcap">Crossed properties</div>
   <small>The full drawing area shows one tract’s complete centerline crossing, adjoining landowners and mapped survey detail. Legal sheets show the full crossing at the scale printed in the title block. Choose “Hold selected scale” to enlarge paper for long crossings. Choosing a scale switches to that mode. Edits apply only to this export.</small>
   <div style="margin:8px 0"><button class="btn" id="prAll">Select all</button> <button class="btn" id="prNone">Clear</button></div>
@@ -12708,7 +12713,7 @@ Review the description, ties, ROW, extents and label placement against source re
    if(!v('Perm')||!v('Temp')||!(perm>0&&perm<10000&&temp>=0&&temp<10000))throw Error('Enter a positive permanent width and a nonnegative temporary width.');
    if(Object.values(p.descriptions||{}).some(Boolean))g.warnings.add('Description edited manually. Check it against the current courses.');
    const point=id=>{const name=clean(p[id+'Name']),coords=clean(p[id+'Coords']);if(!!name!==!!coords)throw Error('Complete both fields for the '+id.toLowerCase()+' tie.');return {name,coords}};
-   return {aerial:$p('Background').checked,paper:v('Paper'),placements:p.placements||{},client:v('Client'),job:v('Job'),date:v('Date'),county:v('County'),state:v('State'),perm,temp,logo,scale:selectedScale('prScale'),orientation:p.Layout||'portrait',colors:p.Colors||'map',file:clean(p.File)||g.tract,customProse:p.descriptions||{},prose:'',begin:point('Begin'),end:point('End')};
+   return {aerial:$p('Background').checked,paper:v('Paper'),originalWeights:v('DxfWeights')==='original',placements:p.placements||{},client:v('Client'),job:v('Job'),date:v('Date'),county:v('County'),state:v('State'),perm,temp,logo,scale:selectedScale('prScale'),orientation:p.Layout||'portrait',colors:p.Colors||'map',file:clean(p.File)||g.tract,customProse:p.descriptions||{},prose:'',begin:point('Begin'),end:point('End')};
   }
   function refresh(){
    const sequence=++previewSeq;$p('ImageStatus').textContent='';
@@ -12739,7 +12744,7 @@ Review the description, ties, ROW, extents and label placement against source re
   }
   overlay.addEventListener('input',e=>{
    if(busy)return;const el=e.target,idx=el.closest('[data-tract]')?.dataset.tract,k=el.dataset.k,id=el.id.slice(2);
-   if(['Logo','Owner','Part','Format'].includes(id))return;
+   if(['Logo','Owner','Part','Format','DxfWeights'].includes(id))return;
    if(id==='Scale'||id==='ScaleFeet')$p('Paper').value='plotter';
    if(id==='Background'){refresh();return;}
    if(k)data.tracts[Number(idx)][k]=k==='enabled'?el.checked:clean(el.value);
@@ -13531,7 +13536,7 @@ Review the description, ties, ROW, extents and label placement against source re
    const {source,pts,groups}=chosen;
    const overlay=state.stationingOverlay,same=sourceMatch(source,overlay?.source);
    const project=state.projectName,crs=state.crs,identity=state.reference,eqs=structuredClone(state.stationEquations||[]);
-   const options='<label for="alignOutput">Output</label><select id="alignOutput"><option value="html">Printable alignment sheets</option><option value="dxf">DXF — one drawing per sheet (ZIP)</option><option value="both">Printable sheets + DXF package</option></select><p class="note">Each CAD drawing includes one sheet layout, the template, bands, tables, and geolocated plan geometry with layers and feature attributes. Extract the entire ZIP to keep imagery and logos with the drawings.</p><label for="alignStart">Beginning station</label><input id="alignStart" value="'+formatStation(same?overlay.start:0,2)+'">'+(eqs.length?'<label><input id="alignEq" type="checkbox" style="width:auto" '+(same?'checked':'')+'> Apply project station equations ('+eqs.length+')</label>':'');
+   const options='<label for="alignOutput">Output</label><select id="alignOutput"><option value="html">Printable alignment sheets</option><option value="dxf">DXF — one drawing per sheet (ZIP)</option><option value="both">Printable sheets + DXF package</option></select><label class="tt-dxf-weight-control">DXF lineweights<select id="alignDxfWeights"><option value="light">Light · 0.25 mm maximum</option><option value="original">Original weights and polyline widths</option></select></label><p class="note">Each CAD drawing includes one sheet layout, the template, bands, tables, and geolocated plan geometry with layers and feature attributes. Extract the entire ZIP to keep imagery and logos with the drawings.</p><label for="alignStart">Beginning station</label><input id="alignStart" value="'+formatStation(same?overlay.start:0,2)+'">'+(eqs.length?'<label><input id="alignEq" type="checkbox" style="width:auto" '+(same?'checked':'')+'> Apply project station equations ('+eqs.length+')</label>':'');
    async function readGeometry(r,k,valid,report){
      const mapSnapshot=alignmentMapSnapshot();
      if(!pickedVisible(source,source.feature,mapSnapshot))throw Error('The selected CL is no longer visible on the map. Turn it back on or repick a visible centerline.');
@@ -13598,7 +13603,7 @@ Review the description, ties, ROW, extents and label placement against source re
       await activeReview.generate(pages,valid);return;
      }
      const logos=logoEditor?await logoEditor.ready():alignmentLogoSettings();if(!valid())return;
-     const output=$('alignOutput')?.value||'html';
+     const output=$('alignOutput')?.value||'html',originalWeights=$('alignDxfWeights').value==='original';
      if(output!=='html'&&!TT_DXF_GEOGRAPHY[ttCadCrsInfo().epsg])throw Error('Set a Texas State Plane project coordinate system before creating CAD alignment sheets.');
      const afe=$('alignAFE').value.trim();
      const pipeSchedule=readPipeMaterials();
@@ -13688,7 +13693,7 @@ Review the description, ties, ROW, extents and label placement against source re
       }
       if(!valid())return;
       const html=sheetDocument(data);
-      const cad=output==='html'?null:await ttAlignmentCad.buildPackage({html,pages,r,items,row,widths,k,source,valid,progress:message=>{if(valid())progress.textContent=message;}});
+      const cad=output==='html'?null:await ttAlignmentCad.buildPackage({html,pages,r,items,row,widths,k,source,valid,originalWeights,progress:message=>{if(valid())progress.textContent=message;}});
       if(!valid())return;
       btn.disabled=false;logoEditor?.lock(false);
       if(output!=='dxf')download((project.replace(/[^a-z0-9_-]/gi,'_')||'TerraTrace')+'_PRELIMINARY_ALIGNMENT_SHEETS.html',new Blob([html],{type:'text/html;charset=utf-8'}));

@@ -625,7 +625,7 @@ body:has(#drawer.open) .leaflet-bottom.leaflet-left .tt-location-control{margin-
 <p id="ttDxfExportInfo" class="tt-dxf-hint" aria-live="polite"></p><p id="ttDxfCoordinatePreview" class="tt-dxf-hint" aria-live="polite" style="font-family:ui-monospace,Consolas,monospace;overflow-wrap:anywhere"></p>
 <p class="tt-dxf-hint">In Civil 3D, check Drawing Settings → Units and Zone for the selected code.</p>
 <label><input type="checkbox" id="ttDxfFeatureBlocks" style="width:auto"> Group each feature and its attributes into a CAD block</label>
-<p class="tt-dxf-hint">With grouping off, edit geometry directly with grips. Select attribute blocks on <b>TT_FEATURE_DATA</b> with QSELECT. With grouping on, select the feature block and open <b>Edit Attributes</b>. Full source data, notes and linked document details also stay attached to each feature. Long values use numbered attribute parts. <a id="ttDxfAttributeReader" href="#" style="color:#7ed6ef">Download TTGISINFO.lsp to read the complete source record</a>.</p>
+<p class="tt-dxf-hint">With grouping off, edit geometry directly with grips. Use QSELECT to select attribute blocks on <b>TT_FEATURE_DATA</b> (numbered if that layer name is already in use). With grouping on, select the feature block and open <b>Edit Attributes</b>. Full source data, notes and linked document details also stay attached to each feature. Long values use numbered attribute parts. <a id="ttDxfAttributeReader" href="#" style="color:#7ed6ef">Download TTGISINFO.lsp to read the complete source record</a>.</p>
 <div class="tt-dxf-actions"><button type="button" class="btn" id="ttDxfExportCancel">Cancel</button><button type="button" class="btn primary" id="ttDxfExportConfirm">Export All Layers DXF</button></div>
 </div></div><input type="file" id="fileGISLibrary" multiple accept=".kml,.kmz,.geojson,.json,.zip" multiple hidden><input type="file" id="fileCL" accept=".csv,text/csv" hidden><input type="file" id="fileGIS" accept=".geojson,.json,.kml,.kmz,application/vnd.google-earth.kmz" hidden><input type="file" id="fileProject" accept=".json" hidden><input type="file" id="fileBackup" accept=".zip" hidden><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script id="ttBundledSpatialEngine" data-library="turf" data-version="6.5.0">
 /*
@@ -3111,7 +3111,7 @@ function readTerraDXF(bytes,includeInsertOrigins=false){
    if(t==='INSERT'||t==='DIMENSION'){
     const name=first(e,2),b=blocks.get(norm(name)),at=t==='DIMENSION'?[0,0,0]:point(e,10);
     const attrs=[];if(t==='INSERT')while(list[i+1]?.type==='ATTRIB')attrs.push(list[++i]);if(list[i+1]?.type==='SEQEND')i++;
-    if(st.layer==='TT_FEATURE_DATA'&&/^TT_FEATURE_\d+$/i.test(name)&&insertFields.has(norm(h))&&b?.list.every(child=>child.type==='ATTDEF'))continue;
+    if(/^TT_FEATURE_DATA(?:_\d+)?$/i.test(st.layer)&&/^TT_FEATURE_\d+$/i.test(name)&&insertFields.has(norm(h))&&b?.list.every(child=>child.type==='ATTDEF'))continue;
     if(!b||trail.includes(norm(name))||trail.length>32){miss(t+' '+name);continue;}
     const context={...st,objectData:data,featureCarrier:!!ctx.featureCarrier||insertFields.has(norm(h)),block:name,handle:h,invisible:props._dxfInvisible,attributes:attrs.length?Object.fromEntries(attrs.map(a=>[clean(first(a,2)),clean(first(a,1))])):ctx.attributes};
     const parents=Array.from(new Set([...ancestors,st.layer]));
@@ -6013,7 +6013,7 @@ function openDxfExportDialog(){
    const source=info.code;
    const groups=ttDxfExportGroups();
    const imported=groups.reduce((n,g)=>n+g.count,0);
-   $('ttDxfExportInfo').textContent=`Project: ${source}. DXF: ${code} · US survey feet. ${source===code?'The export uses the project grid.':'Project coordinates will be converted to '+code+'.'} Includes ${imported.toLocaleString()} imported GIS/KML/KMZ features in ${groups.length} groups, plus project CAD geometry.`;
+   $('ttDxfExportInfo').textContent=`Project: ${source}. DXF: ${code} · US survey feet. ${source===code?'The export uses the project grid.':'Project coordinates will be converted to '+code+'.'} Includes ${imported.toLocaleString()} imported GIS/KML/KMZ features and project CAD geometry. Lines keep their current TerraTrace layers.`;
    // Coordinate preview uses an actual project centerline/CAD point, not a guessed location.
    const label=$('ttDxfCoordinatePreview');
    if(label){
@@ -6116,7 +6116,38 @@ function ttDxfExportGroups(){
  return ttKmzExportGroups(references);
 }
 
-function ttCreateGeolocatedDxf(records,layers,bounds,crs,directGeometry=false){
+function ttDxfMapSource(source,feature){
+ const key=source?.type==='cad'?'cad:'+source.index:['cl','original'].includes(source?.type)?source.type:null;
+ const group=source?.type==='reference'?state.reference[source.referenceIndex]:null;
+ return {sourceFeature:feature||source?.feature||group?.features?.[source.featureIndex]||(group?.type==='Feature'?group:null),
+  sourceCADKey:key,sourceLine:key?(key==='cl'?state.cl:key==='original'?state.original:state.lines[source.index]):null,sourceName:source?.name};
+}
+function ttDxfMapLayer(item){
+ if(item?.sourceFeature)return ttLayerManager.objectDescriptor(item.sourceFeature).name;
+ if(item?.sourceCADKey)return ttLayerManager.cadDescriptor(item.sourceCADKey).name;
+ if(item?.sourceLine)return ttObjectStyles.lineAppearance(item.sourceLine).layer?.name;
+ if(item?.sourcePoint)return ttObjectStyles.pointDescriptor(item.sourcePoint).name;
+}
+// AutoCAD has one case-insensitive namespace for layer names. Reserve valid
+// source names first so cleaning a different name cannot take its spelling.
+function ttDxfLayerTable(styles,records){
+ const names=new Map([['0','0'],['DEFPOINTS','Defpoints']]),used=new Set(names.keys()),table=new Map();
+ const clean=raw=>raw.replace(/[<>/\\":;?*|`=\x00-\x1f]/g,'_').slice(0,255)||'0';
+ const rawNames=new Set(styles.keys());
+ for(const r of records)rawNames.add(r.layer||'0');
+ function assign(raw){
+  const key=raw.toUpperCase();
+  if(names.has(key))return names.get(key);
+  const base=clean(raw);
+  let name=base,n=2;
+  while(used.has(name.toUpperCase())){const suffix='_'+n++;name=base.slice(0,255-suffix.length)+suffix;}
+  names.set(key,name);used.add(name.toUpperCase());return name;
+ }
+ for(const raw of rawNames)if(clean(raw)===raw)assign(raw);
+ for(const raw of rawNames){const name=assign(raw);if(!table.has(name))table.set(name,styles.get(raw)??7);}
+ return {table,name:raw=>names.get((raw||'0').toUpperCase())};
+}
+function ttCreateGeolocatedDxf(records,layers,bounds,crs,directGeometry=false,report=null){
  const geography=TT_DXF_GEOGRAPHY[crs.epsg];
  if(!geography)throw Error('Select a Texas State Plane zone for this drawing.');
  let serial=0x100000;
@@ -6145,12 +6176,24 @@ function ttCreateGeolocatedDxf(records,layers,bounds,crs,directGeometry=false){
   pattern.forEach(v=>lineTypes.push(group(49,v,74,0)));
   return name;
  }
- if(directGeometry&&records.some(r=>r.gis&&!r.paperSpace))layers.set('TT_FEATURE_DATA',{color:7});
- for(const [name,value] of layers){
+ const drawing=ttDxfLayerTable(layers,records);
+ let attributeLayer=null;
+ if(directGeometry&&records.some(r=>r.gis&&!r.paperSpace)){
+  attributeLayer='TT_FEATURE_DATA';
+  const used=new Set([...drawing.table.keys()].map(n=>n.toUpperCase()));
+  for(let i=2;used.has(attributeLayer);i++)attributeLayer='TT_FEATURE_DATA_'+i;
+  drawing.table.set(attributeLayer,{color:7});
+ }
+ if(report){
+  report.layerCount=new Set(['0','Defpoints',...drawing.table.keys()]).size;
+  report.attributeLayer=attributeLayer;
+ }
+ for(const [name,value] of drawing.table){
   if(name==='0'||name==='Defpoints')continue;
   const style=value&&typeof value==='object'?value:{color:value},aci=Number.isInteger(style.color)?style.color:7,rgb=colorValue(style.trueColor);
-  layerList.push(group(0,'LAYER',5,getHandle(),330,'1',100,'AcDbSymbolTableRecord',100,'AcDbLayerTableRecord',2,name,70,0,62,aci,6,linetype(style),370,Number.isFinite(style.lineWeight)?lineWeight(style.lineWeight):-3,390,'13',347,'21')+(rgb===null?'':group(420,rgb))+(name==='TT_FEATURE_DATA'?group(290,0):''));
+  layerList.push(group(0,'LAYER',5,getHandle(),330,'1',100,'AcDbSymbolTableRecord',100,'AcDbLayerTableRecord',2,name,70,0,62,aci,6,linetype(style),370,Number.isFinite(style.lineWeight)?lineWeight(style.lineWeight):-3,390,'13',347,'21')+(rgb===null?'':group(420,rgb))+(directGeometry&&name===attributeLayer?group(290,0):''));
  }
+ records=records.map(r=>{const layer=drawing.name(r.layer);return r.layer===layer?r:{...r,layer};});
  const attributeInserts=new Map();
  const app='TERRATRACE_GIS',hasGis=records.some(record=>record.gis);
  const appId=hasGis?group(0,'APPID',5,getHandle(),330,'3',100,'AcDbSymbolTableRecord',100,'AcDbRegAppTableRecord',2,app,70,0):'';
@@ -6246,7 +6289,7 @@ function ttCreateGeolocatedDxf(records,layers,bounds,crs,directGeometry=false){
   for(const a of attrs)blocks.push(group(0,'ATTDEF',5,getHandle(),330,block,100,'AcDbEntity',8,first.layer||'0',100,'AcDbText',10,0,20,0,30,0,40,2.5,1,a.value,7,'Standard',100,'AcDbAttributeDefinition',280,0,3,a.tag,2,a.tag,70,1,280,1));
   blocks.push(group(0,'ENDBLK',5,getHandle(),330,block,100,'AcDbEntity',8,'0',100,'AcDbBlockEnd'));
   const handle=attributeInserts.get(gis),data=entityData(handle,gis);
-  out.push(headerFor('INSERT',handle,'17',{...first,layer:directGeometry?'TT_FEATURE_DATA':first.layer,opacity:undefined},data),group(100,'AcDbBlockReference',66,attrs.length?1:0,2,name,10,anchor[0],20,anchor[1],30,anchorZ,41,1,42,1,43,1,50,0),data.xdata);
+  out.push(headerFor('INSERT',handle,'17',{...first,layer:directGeometry?attributeLayer:first.layer,opacity:undefined},data),group(100,'AcDbBlockReference',66,attrs.length?1:0,2,name,10,anchor[0],20,anchor[1],30,anchorZ,41,1,42,1,43,1,50,0),data.xdata);
   for(const a of attrs)out.push(group(0,'ATTRIB',5,getHandle(),330,handle,100,'AcDbEntity',8,first.layer||'0',100,'AcDbText',10,anchor[0],20,anchor[1],30,anchorZ,40,2.5,1,a.value,7,'Standard',100,'AcDbAttribute',280,0,2,a.tag,70,1,280,1));
   if(attrs.length)out.push(group(0,'SEQEND',5,getHandle(),330,handle,100,'AcDbEntity',8,first.layer||'0'));
  }
@@ -6278,37 +6321,18 @@ function exportDXF(targetEPSG='',options={}){
   if(!TT_DXF_GEOGRAPHY[crs.epsg])throw Error('Select a Texas State Plane zone for this drawing.');
   const layers=new Map(),records=[];
   ttLayerManager.prepare();
-  const base=[['IFC_CL',4],['EDITED_CL',2],['CAD_LINES',3],['CAD_VERTICES',6],['CAD_POINTS',5],['PHOTO_PINS',1],['DIMENSIONS',7],['ANNOTATIONS',2],['STATION_LABELS',7]];
+  const base=[['CAD_VERTICES',6],['CAD_POINTS',5],['PHOTO_PINS',1],['DIMENSIONS',7],['ANNOTATIONS',2],['STATION_LABELS',7]];
   for(const [name,color] of base)layers.set(name,color);
-  const names=new Map();
-  const presetLayer=(descriptor,fallback)=>{
-   if(!descriptor.key.startsWith('integrity:'))return fallback();
-   const def=state.cadStyle?.layers.find(l=>l.name===descriptor.name);
-   if(!def)return fallback();
-   const line=state.cadStyle.linetypes.find(t=>t.name.toUpperCase()===def.linetype.toUpperCase());
-   layers.set(def.name,{color:def.aci,trueColor:state.layerStyles[descriptor.key]?.color||descriptor.assignedBaseColor||descriptor.baseColor,
-    lineWeight:def.lineweight??-3,lineTypePatternSigned:line?.dxf.filter(([code])=>code===49).map(([,v])=>v*state.cadStyle.linetypeScale)});
-   return def.name;
-  };
-  const layerFor=(category,origin)=>{
-   const key=category+'\u0000'+origin;
-   if(names.has(key))return names.get(key);
-   const prefix=({'Land Parcels':'PARCEL','Pipelines':'PIPELINE','Electric / Powerlines':'POWER','Roads / Highways':'ROAD','Railroads':'RAIL','Water / Hydrology':'WATER','Other Utilities':'UTILITY','Easements / ROW':'ROW','Imported KML / KMZ':'KMZ','Other GIS':'GIS','Other Imported Layers':'IMPORT'})[category]||'GIS';
-   const slug=(prefix+'_'+origin).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9_$-]+/g,'_').replace(/^_+|_+$/g,'');
-   let name=slug.slice(0,31)||'GIS_LAYER',n=2;
-   while(layers.has(name)){
-    const suffix='_'+n++;
-    name=slug.slice(0,31-suffix.length)+suffix;
-   }
-   if(layers.size>=2500)throw Error('Too many distinct GIS layers for a single DXF. Export a smaller project.');
-   const color=({'Land Parcels':3,'Pipelines':1,'Electric / Powerlines':2,'Roads / Highways':7,'Railroads':6,'Water / Hydrology':5,'Other Utilities':4,'Easements / ROW':30,'Imported KML / KMZ':2,'Other GIS':8,'Other Imported Layers':7})[category]||7;
-   layers.set(name,color);names.set(key,name);return name;
-  };
-  // Prepare feature groups before writing TABLES, so each GIS dataset has a
-  // real CAD layer instead of being lumped into CAD_LINES.
-  const imported=[];
-  for(const group of ttDxfExportGroups())for(const source of group.sources){
-   imported.push({name:layerFor(group.name,source.source),category:group.name,source:source.source,features:source.features});
+  const imported=ttDxfExportGroups().flatMap(group=>group.sources);
+  function exportLayer(descriptor,style){
+   const name=descriptor.name||'0';
+   const def=descriptor.key.startsWith('integrity:')&&state.cadStyle?.layers.find(l=>l.name===name);
+   if(def){
+    const line=state.cadStyle.linetypes.find(t=>t.name.toUpperCase()===def.linetype.toUpperCase());
+    layers.set(name,{color:def.aci,trueColor:state.layerStyles?.[descriptor.key]?.color||descriptor.assignedBaseColor||descriptor.baseColor,
+     lineWeight:def.lineweight??-3,lineTypePatternSigned:line?.dxf.filter(([code])=>code===49).map(([,v])=>v*state.cadStyle.linetypeScale)});
+   }else if(!layers.has(name))layers.set(name,style||{color:7,trueColor:state.layerStyles?.[descriptor.key]?.color||descriptor.assignedBaseColor||descriptor.baseColor});
+   return name;
   }
   let entities=0,vertexCount=0,polygonCount=0,lineCount=0,pointCount=0,importedFeatures=0;
   let minE=Infinity,minN=Infinity,minZ=Infinity,maxE=-Infinity,maxN=-Infinity,maxZ=-Infinity;
@@ -6363,33 +6387,19 @@ function exportDXF(targetEPSG='',options={}){
   const displayStyle=style=>({trueColor:style?.color||null,lineTypePattern:window.TTSurveyLineTypes.get(style?.type).dash,lineTypePatternSigned:style?.pattern?.elements.map(e=>e.n)||state.cadStyle?.linetypes.find(t=>ttIntegrityType(t.name)===style?.type)?.dxf.filter(([code])=>code===49).map(([,v])=>v*state.cadStyle.linetypeScale),lineType:style?.type||'solid',lineWeight:Math.max(9,Math.min(70,Math.round((style?.size||1.5)*10)))});
   const nativeData=(id,type,details={})=>ttDxfFeatureData({id,properties:details},'TerraTrace CAD',{featureType:type,project:state.projectName,sourceCRS:crs.sourceCRS,exportCRS:crs.code});
   const lineFields=(line,name)=>({NAME:name,...(ttObjectStyles.lineAppearance(line).layer?{CAD_LAYER:ttObjectStyles.lineAppearance(line).layer.name}:{}),...Object.fromEntries(Object.entries(line).filter(([key])=>!/^\d+$/.test(key))),VERTICES:line});
-  const linkedKeys=new Set();
-  const link=a=>{if(a?.layer)linkedKeys.add(a.layer.key);};
-  for(const line of [state.cl,state.original,...state.lines])link(ttObjectStyles.lineAppearance(line));
-  for(const point of state.points)link(point._ttAppearance);
-  for(const group of imported)for(const f of group.features)link(f.properties?._ttAppearance);
-  const exportLayer=(d,fallback)=>{
-   if(!linkedKeys.has(d.key))return fallback;
-   return presetLayer(d,()=>{
-    const nativeNames={'cad:original':'IFC_CL','cad:cl':'EDITED_CL','cad:cad':'CAD_LINES','point:cad':'CAD_POINTS'};
-    const name=nativeNames[d.key]||d.name.replace(/[<>/\\":;?*|=`\x00-\x1f]/g,'_').slice(0,255)||'0';
-    if(!layers.has(name))layers.set(name,{color:7,trueColor:d.assignedBaseColor||d.baseColor});
-    return name;
-   });
-  };
-  const nativeLayer=(key,fallback)=>exportLayer(ttLayerManager.cadDescriptor(key),fallback);
-  if(state.original?.length>=2){currentStyle=displayStyle(ttLayerManager.resolveCAD('original'));if(!ttLayerManager.resolveCAD('original').managed)currentStyle.lineTypePattern=[8,7];poly(state.original.map(cadPoint),nativeLayer('original','IFC_CL'),false,nativeData('original_cl','Original Centerline',lineFields(state.original,'Original Centerline')));}
-  if(state.cl?.length>=2){currentStyle=displayStyle(ttLayerManager.resolveCAD('cl'));poly(state.cl.map(cadPoint),nativeLayer('cl','EDITED_CL'),false,nativeData('edited_cl','Edited Centerline',lineFields(state.cl,'Edited Centerline')));}
+  const nativeLayer=key=>exportLayer(ttLayerManager.cadDescriptor(key));
+  if(state.original?.length>=2){currentStyle=displayStyle(ttLayerManager.resolveCAD('original'));if(!ttLayerManager.resolveCAD('original').managed)currentStyle.lineTypePattern=[8,7];poly(state.original.map(cadPoint),nativeLayer('original'),false,nativeData('original_cl','Original Centerline',lineFields(state.original,'Original Centerline')));}
+  if(state.cl?.length>=2){currentStyle=displayStyle(ttLayerManager.resolveCAD('cl'));poly(state.cl.map(cadPoint),nativeLayer('cl'),false,nativeData('edited_cl','Edited Centerline',lineFields(state.cl,'Edited Centerline')));}
   for(let i=0;i<(state.lines||[]).length;i++){
    const line=state.lines[i];
-   if(line?.length>=2){currentStyle=displayStyle(ttLayerManager.resolveCAD('cad:'+i));poly(line.map(cadPoint),nativeLayer('cad:'+i,'CAD_LINES'),false,nativeData('cad_line_'+(i+1),'User Drawn Line',lineFields(line,'CAD Line '+(i+1))));}
+   if(line?.length>=2){currentStyle=displayStyle(ttLayerManager.resolveCAD('cad:'+i));poly(line.map(cadPoint),nativeLayer('cad:'+i),false,nativeData('cad_line_'+(i+1),'User Drawn Line',lineFields(line,'CAD Line '+(i+1))));}
   }
   currentStyle={};
   for(let i=0;i<(state.cl||[]).length;i++)point(cadPoint(state.cl[i]),'CAD_VERTICES','CL '+(i+1),true,nativeData('cl_vertex_'+(i+1),'Centerline Vertex',state.cl[i]));
   for(let i=0;i<(state.lines||[]).length;i++)for(let j=0;j<(state.lines[i]||[]).length;j++)point(cadPoint(state.lines[i][j]),'CAD_VERTICES','CAD '+(i+1)+' V'+(j+1),false,nativeData('cad_'+(i+1)+'_vertex_'+(j+1),'CAD Line Vertex',state.lines[i][j]));
   for(let i=0;i<(state.points||[]).length;i++){
    const p=state.points[i];
-   const descriptor=ttObjectStyles.pointDescriptor(p),layer=exportLayer(descriptor,p._ttPointImport?layerFor('Survey Points',descriptor.name):'CAD_POINTS');
+   const descriptor=ttObjectStyles.pointDescriptor(p),layer=p._ttAppearance?.layer||p._ttPointImport?exportLayer(descriptor):'CAD_POINTS';
    currentStyle={trueColor:ttObjectStyles.resolvePoint(p,p._ttPointImport?'#ff0000':'#23d7f3')};
    point(cadPoint(p),layer,p.name,true,nativeData(p.id??('point_'+(i+1)),p._ttSymbol?'CAD Symbol':p._ttPointImport?'Imported Survey Point':'CAD Point',p));
   }
@@ -6409,8 +6419,7 @@ function exportDXF(targetEPSG='',options={}){
    if(!Number.isFinite(label.lon)||!Number.isFinite(label.lat))continue;
    point(geoPoint([label.lon,label.lat]),'STATION_LABELS',label.text||'Station',true,nativeData(label.id??('station_'+(i+1)),'Station Label',label));
   }
-  // Every imported KML/KMZ, GIS Data Hub and ownership feature is written to
-  // its own source/category CAD layer; polygons include their interior rings.
+  // Apply the current TerraTrace layer to every part, including polygon holes.
   const geoGeometry=(g,layer,gis)=>{
    if(!g)return;
    const drawPoint=p=>point(geoPoint(p),layer,'',false,gis);
@@ -6441,8 +6450,7 @@ function exportDXF(targetEPSG='',options={}){
     const gis=ttDxfFeatureData(feature,group.source,related);
     const p=feature.properties||{};
     if(p.DXF_TYPE&&p._dxfSource){
-     const name=exportLayer(descriptor,p.CAD_LAYER||'0');
-     if(!layers.has(name))layers.set(name,{color:7,trueColor:p._dxfLayerColor||p._color,lineWeight:p.LINEWEIGHT});
+     const name=exportLayer(descriptor,p._ttAppearance?.layer?null:{color:7,trueColor:p._dxfLayerColor||p._color,lineWeight:p.LINEWEIGHT});
      currentStyle=p._ttAppearance?.layer?displayStyle(lineStyle):{trueColor:lineStyle.overrideColor||p._color,lineWeight:p.LINEWEIGHT,lineTypePatternSigned:p._dxfDash};
      const xyz=q=>{const v=geoPoint(q);v[2]=Number(q[2])||0;return v};
      if(p._dxfText){
@@ -6473,18 +6481,18 @@ function exportDXF(targetEPSG='',options={}){
      importedFeatures++;continue;
     }
     currentStyle=displayStyle(lineStyle);
-    const layer=exportLayer(descriptor,group.name);
+    const layer=exportLayer(descriptor);
     geoGeometry(feature.geometry,layer,gis);importedFeatures++;
-   }catch(e){throw Error('GIS source '+group.name+': '+e.message)}
+   }catch(e){throw Error('GIS source '+group.source+': '+e.message)}
   }
   if(!entities)throw Error('No project geometry available for DXF. Import GIS layers or draw a line first.');
   const meta={...crs,entityCount:entities,vertices:vertexCount,importedFeatures,layerCount:layers.size,bounds:{minE,minN,minZ,maxE,maxN,maxZ}};
   meta.attributeFeatures=new Set(records.filter(r=>r.gis).map(r=>r.gis)).size;
   if(options.collectOnly)return {records,layers,bounds:meta.bounds,crs,meta};
-  const data=ttCreateGeolocatedDxf(records,layers,meta.bounds,crs,options.directGeometry!==false);
+  const data=ttCreateGeolocatedDxf(records,layers,meta.bounds,crs,options.directGeometry!==false,meta);
   const filename=`${(state.projectName||'TerraTrace').replace(/[^a-z0-9_-]/gi,'_')}_${crs.code.replace(/[^a-z0-9_-]/gi,'_')}_ALL_LAYERS.dxf`;
   download(filename,new Blob([data],{type:'application/dxf'}));
-  status(`DXF exported: ${meta.attributeFeatures.toLocaleString()} features with editable attributes, ${entities.toLocaleString()} geometry entities, ${layers.size} layers, ${crs.code}. ${options.directGeometry===false?'Select a feature block to edit its attributes.':'Edit geometry with grips. Attribute blocks are on TT_FEATURE_DATA.'}`);
+  status(`DXF exported: ${meta.attributeFeatures.toLocaleString()} features with editable attributes, ${entities.toLocaleString()} geometry entities, ${meta.layerCount} layers, ${crs.code}. ${options.directGeometry===false?'Select a feature block to edit its attributes.':'Edit geometry with grips. Attribute blocks are on '+meta.attributeLayer+'.'}`);
   window.ttLastDxfExportAudit=meta;
   return true;
  }catch(e){if(options.collectOnly)throw e;alert('DXF export failed: '+e.message);return false}
@@ -7999,15 +8007,14 @@ const ttAlignmentCad = (() => {
   const header=records[findSection('HEADER')],plim=header.findIndex(p=>p[0]===9&&p[1]==='$PLIMMAX');if(plim>=0&&header[plim+2]?.[0]===20)header[plim+2][1]=String(ph);
   return records.map(serialize).join('').replace(/\n/g,'\r\n');
  }
- function safeLayer(value){return String(value||'TT_PLAN').normalize('NFKC').replace(/[<>\/\\":;?*|=\x00-\x1f]/g,'_').trim().slice(0,200)||'TT_PLAN';}
  async function buildPackage({html,pages,r,items,row,widths,k,source,valid,progress}){
   if(typeof JSZip!=='function')throw Error('ZIP export is unavailable. Reload TerraTrace and retry.');const crs=ttCadCrsInfo();if(!TT_DXF_GEOGRAPHY[crs.epsg])throw Error('Set a Texas State Plane project coordinate system before creating CAD alignment sheets.');
   const doc=new DOMParser().parseFromString(html,'text/html'),svgs=[...doc.querySelectorAll('section>svg')],zip=new JSZip(),assets=new Map(),manifest=[];
   const filename=(state.projectName||'TerraTrace').replace(/[^a-z0-9_-]/gi,'_'),allMetadata=new Map();
   const nativeFeature=(object,id,name)=>({type:'Feature',id,properties:{NAME:name,...(Array.isArray(object)?{vertices:object}:object||{})}});
   function info(item,id,defaultName){
-   const f=item.sourceFeature,p=item.sourcePoint,line=item.sourceLine,appearance=f?.properties?._ttAppearance||p?._ttAppearance||(line?ttObjectStyles.lineAppearance(line):null),desc=f?ttLayerManager.objectDescriptor(f):p?ttObjectStyles.pointDescriptor(p):null;
-   const layer=safeLayer(appearance?.layer?.name||desc?.name||f?.properties?.CAD_LAYER||f?.properties?._kmzLayer||f?.properties?._layer||item.sourceName||defaultName);
+   const f=item.sourceFeature,p=item.sourcePoint,line=item.sourceLine;
+   const layer=ttDxfMapLayer(item)||item.sourceName||defaultName;
    const feature=f||nativeFeature(p||line,id,item.label||defaultName),extra={project:state.projectName,exportCRS:crs.code,style:item.lineStyle||null};
    if(f){
     const key=String(f.properties?._ownershipKey||ownershipKey(f));extra.ownershipKey=key;
@@ -8019,9 +8026,8 @@ const ttAlignmentCad = (() => {
    const gis=ttDxfFeatureData(feature,item.sourceName||'TerraTrace',extra);return {layer,gis};
   }
   for(const item of items)allMetadata.set(String(item.alignmentItemId),info(item,item.alignmentItemId,item.parcel?'Landowners':item.label||'Map features'));
-  const clFeature=source.feature||(source.type==='reference'?state.reference[source.referenceIndex]?.features?.[source.featureIndex]:null),clLine=source.type==='cl'?state.cl:source.type==='original'?state.original:source.type==='cad'?state.lines[source.index]:null;
-  allMetadata.set('centerline',info({sourceFeature:clFeature,sourceLine:clLine,sourceName:source.name},'selected_cl','Centerline'));
-  row.forEach((o,i)=>allMetadata.set('row:'+i,info({sourceFeature:o.sourceFeature||o.feature,sourceName:o.name,sourceLine:o.source?.type==='cad'?state.lines[o.source.index]:null},'row_'+i,o.name||'ROW')));
+  allMetadata.set('centerline',info(ttDxfMapSource(source),'selected_cl','Centerline'));
+  row.forEach((o,i)=>allMetadata.set('row:'+i,info(ttDxfMapSource(o.source,o.sourceFeature||o.feature),'row_'+i,o.name||'ROW')));
   for(let i=0;i<pages.length;i++){
    if(!valid())throw Error('Alignment export cancelled because the project changed.');progress('Creating CAD sheet '+(i+1)+' of '+pages.length+'…');await new Promise(resolve=>setTimeout(resolve,0));
    const sh=pages[i],svg=svgs[i],layers=new Map([['TT_VIEWPORT',7],['TT_SHEET_TEMPLATE',7],['TT_SHEET_TEXT',7],['TT_PLAN',7]]),images=[],metadata=new Map([...allMetadata].map(([id,d])=>[id,{...d}]));
@@ -11280,8 +11286,9 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
   const region=pad(qbox,.012);
   const limits=[...snap.ownership.features].map(f=>gisFeatureBounds(f)).filter(b=>overlaps(b,region));
   if(limits.length)snap.platGeoBox=pad(bounds(limits.flatMap(b=>[[b[0],b[1]],[b[2],b[3]]])),.0001);
+  const rowSources=new Map(),clSource=ttDxfMapSource(source);
   const row=groups.flatMap((group,type)=>group.filter(o=>pickedVisible(o.source,o.feature,snap)).map(o=>{
-   const paths=o.paths.map(p=>p.map(q=>xy(q,k)));return {type,paths,sourceFeature:o.feature,name:o.name,plotColor:o.feature?snap.visible.get(o.feature)||o.color:o.color,box:bounds(paths.flat())};
+   const paths=o.paths.map(p=>p.map(q=>xy(q,k)));rowSources.set(paths,ttDxfMapSource(o.source,o.feature));return {type,paths,sourceFeature:o.feature,name:o.name,plotColor:o.feature?snap.visible.get(o.feature)||o.color:o.color,box:bounds(paths.flat())};
   }));
   const items=collect(r,source,sets,k,row,snap);
   const clColor=alignmentCenterlineStyle(source,snap).color;
@@ -11295,7 +11302,7 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
   const records=parcelsFor(r,items),tracts=records.filter(t=>t.ranges.length).sort((a,b)=>a.ranges[0][0]-b.ranges[0][0]);
   if(!tracts.length)throw Error(chosen.useGIS?'No GIS Data Hub parcel crosses the selected centerline.':'No imported tract crosses the centerline. Turn on your KML/KMZ polygons or DXF tract boundary lines and pick again.');
   const parcelContext=records.flatMap(t=>t.members.map(m=>Object.assign(Object.create(t),m)));
-  return {crs,k,r,items,row,tracts,parcelContext,clColor,mode:snap.ownership.mode,project:state.projectName,route:source.name||'Selected CL'};
+  return {crs,k,r,items,row,rowSources,clSource,tracts,parcelContext,clColor,mode:snap.ownership.mode,project:state.projectName,route:source.name||'Selected CL'};
  }
  function featureData(g,data,window){
   let feats=[],work=[],atws=0;
@@ -11739,9 +11746,9 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
   const bubble=opt.layoutPositions?.['Detail A']||[0,0];
   if(!opt.layoutPositions?.deletedItems?.flat().includes('Detail A'))avoid.push([cx+bubble[0]-radius-10,cy+bubble[1]-radius-10,cx+bubble[0]+radius+10,cy+bubble[1]+radius+10]);
   const palette=new Map();
-  const layer=(s,body,item)=>{const n=platName(s).replace(/[<>\/\\":;?*|=\x00-\x1f]/g,'_').slice(0,125)||'FEATURES';
+  const layer=(s,body,item,mapItem)=>{const n=platName(s).replace(/[<>\/\\":;?*|=\x00-\x1f]/g,'_').slice(0,125)||'FEATURES';
    const color=platColor(n,item,opt,data);palette.set(n.toUpperCase(),color);
-   body=recolorInk(body,color);const id='p'+sources.size;sources.set(id,{layer:n,item,color});return `<g data-alignment-item-id="${id}" data-sheet-feature="${esc(sheetLayout.featureKey(item,n)||'layer/'+n)}" data-plat-layer="${esc(n)}" fill="${color}">${body}</g>`};
+   body=recolorInk(body,color);const id='p'+sources.size;sources.set(id,{layer:ttDxfMapLayer(mapItem)||n,item:mapItem||item,color});return `<g data-alignment-item-id="${id}" data-sheet-feature="${esc(sheetLayout.featureKey(item,n)||'layer/'+n)}" data-plat-layer="${esc(n)}" fill="${color}">${body}</g>`};
   function mark(points){
    for(let i=1;i<points.length;i++)obstacles.push([points[i-1],points[i]]);
    return points;
@@ -11801,7 +11808,7 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
    const t=parcel.tract;
    for(const path of t.poly.paths)for(const frag of f.window.clip(path)){
     const lines=uniqueEdges(frag,drawn).map(edge=>pl(mark(edge.map(proj)),parcel.primary?4.8:3.6)).join('');
-    if(lines)geometry.push(layer('BOUNDARY',lines,t.item));
+    if(lines)geometry.push(layer('BOUNDARY',lines,t.item,t.item));
    }
   }
   // Draw the selected alignment beyond the subject parcel where it enters adjoining tracts.
@@ -11812,7 +11819,7 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
     const length=part.slice(1).reduce((sum,pt,i)=>sum+dist(part[i],pt),0);let cursor=0;
     const path=routeModel(part,0,[]);
     for(const section of [...visible,{a:length,b:length}]){
-     if(section.a-cursor>.01){const seg=path.part(cursor,section.a),id=JSON.stringify(seg);if(!extensions.has(id)){extensions.add(id);geometry.push(layer('ADJOINING_CL',pl(mark(seg.map(proj)),4,'26 13'),{plotColor:data.clColor}))}}
+     if(section.a-cursor>.01){const seg=path.part(cursor,section.a),id=JSON.stringify(seg);if(!extensions.has(id)){extensions.add(id);geometry.push(layer('ADJOINING_CL',pl(mark(seg.map(proj)),4,'26 13'),{plotColor:data.clColor},data.clSource))}}
      cursor=Math.max(cursor,section.b);
     }
    }
@@ -11821,7 +11828,7 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
    const name=['EASE_NEW PERM','EASE_NEW TEMP','EASEMENTS-ATWS-ANSI 37'][o.type];
    const labeled=new Set();
    for(const {rings:poly,original,squareFeet} of o.patches){
-    if(o.type!==0)geometry.push(layer(name,striped(poly),o));
+    if(o.type!==0)geometry.push(layer(name,striped(poly),o,data.rowSources.get(o.paths)));
     if(o.type===2&&!labeled.has(original)) {
      labeled.add(original);
      const v=squareFeet,widths=original[0].slice(1).map((p,i)=>dist(p,original[0][i])).sort((a,b)=>a-b);
@@ -11830,7 +11837,7 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
      later.push(()=>note(target,['A.T.W.S.',rect?+widths[0].toFixed(2)+"' × "+(+widths[3].toFixed(2))+"'":'',acres(v)+' AC.',sq(v)+' SQ. FT.'],30,480,'arrow',null,'SECTION NAME',o));
     }
    }
-   for(const part of o.parts)geometry.push(layer(name,pl(mark(part.map(proj)),o.type===0?4.2:3.5,o.type===2?'':'32 15'),o));
+   for(const part of o.parts)geometry.push(layer(name,pl(mark(part.map(proj)),o.type===0?4.2:3.5,o.type===2?'':'32 15'),o,data.rowSources.get(o.paths)));
   }
   for(const item of detail.feats){
    const p=item.sourceFeature?.properties||{},labelText=prop(p,'TEXT','TEXTSTRING','MTEXT','LABEL','LABELTEXT','ANNOTATION','ROADNAME','NAME','FULLNAME','OPERNM','OPERATOR','DESCRIPTION','DESC','FEATURE')||clean(item.sourcePoint?.desc||item.sourcePoint?.code||item.label);
@@ -11881,7 +11888,7 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
    for(const part of item.parts){
     const pts=mark(part.map(proj));
     const s=TTSurveyLineTypes.svg(pts,{type:type||'solid',color:'#111111',strokeWidth:3.4,weight:3.4,scale:3.05,halo:false,opacity:1});
-    geometry.push(layer(cadName,s,item));
+    geometry.push(layer(cadName,s,item,item));
    }
    const path=item.parts.reduce((a,b)=>!a||dist(b[0],b.at(-1))>dist(a[0],a.at(-1))?b:a,null);
    const v=item.dim?item.label:prop(p,'TEXT','TEXTSTRING','MTEXT','LABEL','ROADNAME','STREETNAME','FULLNAME','NAME','OPERNM','OPERATOR','DESCRIPTION','FEATURE')||(/POND/.test(kind)?'POND':item.sourceLine?.name||'');
@@ -11889,7 +11896,7 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
   }
   const calloutEnds=run=>[run.a<=EPS?data.r.pts[0]:run.entry,data.r.total-run.b<=EPS?data.r.pts.at(-1):run.exit];
   for(const run of g.runs){
-   const path=mark(run.pts.map(proj));geometry.push(layer('PIPELINE_PROPOSED',pl(path,8),{plotColor:data.clColor}));
+   const path=mark(run.pts.map(proj));geometry.push(layer('PIPELINE_PROPOSED',pl(path,8),{plotColor:data.clColor},data.clSource));
    const [first,last]=calloutEnds(run);
    for(const [pt,t] of [[first,run.startTie],[last,run.endTie]]){
     if(!pt)continue;

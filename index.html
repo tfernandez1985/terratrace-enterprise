@@ -246,6 +246,7 @@ header{border-bottom:1px solid #23282f!important;box-shadow:0 8px 24px rgba(0,0,
 #alignReviewGrid aside{min-width:0}#alignReviewGrid .tt-preview-toolbar{display:flex;gap:6px;align-items:center;margin-bottom:7px;flex-wrap:wrap}
 .tt-preview-toolbar .btn,.tt-preview-toolbar select{margin:0;width:auto}.tt-preview-toolbar [data-page]{flex:1;min-width:100px}
 .tt-layout-tools{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;padding:5px 0;font-size:12px}.tt-layout-tools .btn{width:auto;min-height:32px;margin:0;padding:4px 8px}.tt-layout-tools [aria-pressed=true]{background:#16576a;border-color:#63d2ea}.tt-layout-tools span{flex:1 1 160px}
+.tt-ground-tools{display:flex;align-items:center;gap:5px 10px;flex-wrap:wrap}.tt-ground-tools .btn,.tt-ground-tools label{width:auto;margin:0}.tt-ground-tools label{display:inline-flex;align-items:center;gap:5px}.tt-ground-tools input[type=number]{width:66px;margin:0}.tt-ground-tools [data-ground-status]{flex:1 1 160px;overflow-wrap:anywhere}
 .tt-preview-window{--fit-width:calc(93vh - 4px);overflow:auto;background:#26343e;border:1px solid #496171;max-height:62vh;min-height:110px}
 .tt-preview-window iframe{display:block;border:0;margin:0 auto;width:calc(min(100%,var(--fit-width)) * var(--preview-zoom,1));aspect-ratio:3/2;height:auto;max-width:none;background:white}
 .tt-range-row[data-active="true"]{border-left:3px solid #36cadd;padding-left:7px;background:#152a37}
@@ -8262,7 +8263,7 @@ const ttAlignmentCad = (() => {
    if(el.classList.contains('tt-pipe-change-line')||el.classList.contains('tt-pipe-change-edge')||el.classList.contains('tt-pipe-change-halo'))ctx={...(metadata.get('centerline')||ctx),stroke:null};
    if(model&&ctx.stroke&&el.classList.contains('tt-tract-boundary'))ctx={...ctx,preserveInk:true};
    const rowId=el.getAttribute('data-alignment-row-index');if(rowId!==null)ctx=metadata.get('row:'+rowId)||ctx;
-   if(!model){const label=el.getAttribute('aria-label')||'';if(el.hasAttribute('data-row-leader')||el.hasAttribute('data-row-station'))ctx={layer:'TT_ROW_DETAIL_LEADER'};else if(/Bill of materials/i.test(label))ctx={layer:'TT_BILL_OF_MATERIALS'};else if(/Notice to Contractor/i.test(label))ctx={layer:'TT_CONTRACTOR_NOTICE'};else if(el.classList.contains('tt-caution-callout'))ctx={layer:'TT_CAUTION_CALLOUTS'};else if(el.classList.contains('tt-alignment-logo'))ctx={layer:el.getAttribute('data-logo-role')==='client'?'TT_CLIENT_LOGO':'TT_COMPANY_LOGO'};}
+   if(!model){const label=el.getAttribute('aria-label')||'';if(el.hasAttribute('data-row-leader')||el.hasAttribute('data-row-station'))ctx={layer:'TT_ROW_DETAIL_LEADER'};else if(el.classList.contains('tt-ground-trace'))ctx={layer:'TT_CL_NG_PROFILE'};else if(el.classList.contains('tt-ground-profile'))ctx={layer:'TT_PROFILE_GRID'};else if(/Bill of materials/i.test(label))ctx={layer:'TT_BILL_OF_MATERIALS'};else if(/Notice to Contractor/i.test(label))ctx={layer:'TT_CONTRACTOR_NOTICE'};else if(el.classList.contains('tt-caution-callout'))ctx={layer:'TT_CAUTION_CALLOUTS'};else if(el.classList.contains('tt-alignment-logo'))ctx={layer:el.getAttribute('data-logo-role')==='client'?'TT_CLIENT_LOGO':'TT_COMPANY_LOGO'};}
    const clipRef=el.getAttribute('clip-path')?.match(/#([^)]*)/);if(clipRef&&!model){const rect=doc.getElementById(clipRef[1])?.querySelector('rect');if(rect){const x=+rect.getAttribute('x')||0,y=+rect.getAttribute('y')||0,w=+rect.getAttribute('width'),h=+rect.getAttribute('height');clip=[x,y,x+w,y+h];}}
    if(tag==='use'){const target=doc.getElementById((el.getAttribute('href')||el.getAttribute('xlink:href')||'').replace(/^#/,''));if(target)walk(target,m,style,ctx,clip,depth+1);return;}
    if(el.hasAttribute('data-cad-paragraph')){
@@ -8330,7 +8331,7 @@ const ttAlignmentCad = (() => {
    if(fill&&Number(style['fill-opacity']??1)>0){const loops=shaped.filter(p=>p.points.length>2).map(p=>clip?clipPolygon(p.points,clip):p.points).filter(p=>p.length>2).map(p=>p.map(convert));if(loops.length)push({...common,type:'HATCH',loops,trueColor:fill,opacity:style.__alpha*Number(style['fill-opacity']??1)*fillSpec.alpha});}
    if(stroke&&Number(style['stroke-opacity']??1)>0){let dash=num(style['stroke-dasharray']).map(v=>v*scale*(model?(platScale||(sh.f.feetPerUnit||1)/k):S));if(dash.length%2)dash=dash.concat(dash);const lineWeight=Math.max(5,Math.min(211,Math.round(strokeWidth*(platScale ? .002 : S)*25.4*100))),signed=dash.map((v,i)=>i%2?-v:v),period=dash.reduce((a,b)=>a+b,0);let phase=period?((Number.parseFloat(style['stroke-dashoffset']||0)*scale*(model?(platScale||(sh.f.feetPerUnit||1)/k):S))%period+period)%period:0;
     if(phase>1e-8){let j=0;while(j<dash.length-1&&phase>=dash[j]){phase-=dash[j];j++;}const sign=j%2?-1:1;dash=[sign*(dash[j]-phase),...signed.slice(j+1),...signed.slice(0,j),sign*phase].filter(v=>Math.abs(v)>1e-8);}else dash=signed;
-    const pen={...common,trueColor:stroke,opacity:style.__alpha*Number(style['stroke-opacity']??1)*strokeSpec.alpha,lineWeight:model&&ctx.gis?ttDxfCadWeight(lineWeight,originalWeights):lineWeight,lineTypePatternSigned:dash.length?dash:undefined};
+    const pen={...common,trueColor:stroke,opacity:style.__alpha*Number(style['stroke-opacity']??1)*strokeSpec.alpha,lineWeight:(model&&ctx.gis||el.classList.contains('tt-ground-trace'))?ttDxfCadWeight(lineWeight,originalWeights):lineWeight,lineTypePatternSigned:dash.length?dash:undefined};
     if(model&&ctx.stroke){
      delete pen.lineTypePatternSigned;
      Object.assign(pen,ctx.stroke);
@@ -8461,7 +8462,7 @@ const ttAlignmentCad = (() => {
    const snap=paths=>new Map(paths.flat().map(p=>{const q=sh.f.map(p);return [q.map(v=>v.toFixed(2)).join(','),q];}));
    for(const item of items){const d=metadata.get(String(item.alignmentItemId));if(d)d.snap=snap(item.paths||[item.point?[item.point]:[]]);}metadata.get('centerline').snap=snap([r.part(sh.a,sh.b)]);
    const plan=svg.querySelector('.tt-plan-linework');if(!plan)throw Error('CAD sheet geometry is missing; regenerate the alignment sheets.');
-   const records=svgRecords(plan,doc,{model:true,sh,k,metadata,layers,images,assets,originalWeights});records.push(...svgRecords(svg,doc,{model:false,sh,k,metadata,layers,images,assets}));
+   const records=svgRecords(plan,doc,{model:true,sh,k,metadata,layers,images,assets,originalWeights});records.push(...svgRecords(svg,doc,{model:false,sh,k,metadata,layers,images,assets,originalWeights}));
    const xyz=records.filter(x=>!x.paperSpace).flatMap(x=>x.points||x.loops?.flat()||[x.xyz]).filter(Boolean);if(!xyz.length)for(const corner of [PLAN.slice(0,2),PLAN.slice(2)])xyz.push(sh.f.inverse(corner).map(v=>v/k));
    const bounds=xyz.reduce((b,p)=>({minE:Math.min(b.minE,p[0]),maxE:Math.max(b.maxE,p[0]),minN:Math.min(b.minN,p[1]),maxN:Math.max(b.maxN,p[1]),minZ:0,maxZ:0}),{minE:Infinity,maxE:-Infinity,minN:Infinity,maxN:-Infinity,minZ:0,maxZ:0});
    const name='Sheet_'+String(i+1).padStart(3,'0'),dxf=addLayout(ttCreateGeolocatedDxf(records,layers,bounds,crs,true),{name,sh,k,images}),file=filename+'_ALIGNMENT_'+String(i+1).padStart(3,'0')+'.dxf';zip.file(file,dxf);
@@ -10151,8 +10152,7 @@ function alignmentAutoROW(chosen,snapshot=alignmentMapSnapshot()){
    if(edges.some(([a,b])=>contractorSegmentHitsBox(a,b,box,clearance)))continue;
    return {x,y,box,outside:false};
   }
-  // The current preliminary template has an unused profile band. Preserve the
-  // entire notice and its fixed size there rather than covering any linework.
+  // The profile header reserves this space for the notice when the plan is crowded.
   return {x:190,y:3660,outside:true};
  }
  // Keep chosen map strokes readable on reduced sheets without enlarging glyphs.
@@ -11537,14 +11537,137 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
   const imageryCredit=sh.aerial?fitted(5900,412,'AERIAL SOURCE: ESRI WORLD IMAGERY',29,920,'fill="#45545b" font-weight="bold"')+fitted(5900,446,'Esri, DigitalGlobe, GeoEye, i-cubed, USDA FSA, USGS,',26,920,'fill="#45545b"')+fitted(5900,479,'AEX, Getmapping, Aerogrid, IGN, IGP, swisstopo,',26,920,'fill="#45545b"')+fitted(5900,512,'and the GIS User Community.',26,920,'fill="#45545b"'):'';
   return logo+bar+afeValue+scale+title+sheetLayout.block('Sheet notes',$('ttSheetNotesInk').textContent+imageryCredit);
  }
+ // Points are measured along the selected, oriented route in survey feet.
+ const profileKey=sh=>JSON.stringify([sh.layoutRow,sh.layoutPart]);
+ const groundCode=value=>/\bCL[\s_-]*NG\b/i.test(String(value||'').replace(/_/g,' '));
+ async function readGroundPoints(file,r){
+  if(file.size>50*1024*1024)throw Error('Choose a points file smaller than 50 MB.');
+  const parser=window.TTCADPointImport,k=stationFeetFactor(),feetPerMeter=3937/1200;
+  let tables;
+  if(/\.xlsx$/i.test(file.name)){
+   const workbook=await parser.parseXLSX(await file.arrayBuffer(),{JSZip,DOMParser});
+   tables=workbook.sheets.filter(t=>!t.hidden);
+   const named=tables.filter(t=>groundCode(t.name));if(named.length)tables=named;
+  }else{
+   const table=parser.parseCSV(await file.text());
+   if(table.rows.every(row=>row.length<=1)){
+    table.rows=table.rows.map(row=>String(row[0]||'').trim().split(/\s+/));
+    if(!parser.detectColumns(table.rows).hasHeader)
+     table.rows=table.rows.map(row=>row.length>5?[...row.slice(0,4),row.slice(4).join(' ')]:row);
+   }
+   tables=[table];
+  }
+  const observations=[];let skipped=0,hasTagged=false;
+  for(const table of tables){
+   const det=parser.detectColumns(table.rows),mapping={...det.mapping};
+   if(!det.hasHeader&&det.columns.length===3)Object.assign(mapping,{name:-1,northing:0,easting:1,elevation:2});
+   if(mapping.elevation<0)continue;
+   const fieldName=field=>String(det.columns[mapping[field]]?.label||'').toLowerCase().replace(/[^a-z]/g,'');
+   const factor=(field,fallback)=>{const name=fieldName(field);return /(?:northing|easting|elevation)m$/.test(name)?feetPerMeter:/(?:ft|feet)$/.test(name)?1:fallback;};
+   const ez=factor('elevation',1),ex=factor('easting',k),ny=factor('northing',k);
+   // A code in a row with bad coordinates still identifies a mixed survey file.
+   const coded=row=>groundCode(row[mapping.description])||groundCode(row[mapping.name]);
+   const anyTagged=table.rows.slice(det.dataStart).some(coded);hasTagged||=anyTagged;
+   const parsed=parser.parseRows(table,{...det,mapping});
+   skipped+=parsed.invalidCount;
+   for(const p of parsed.points){
+    if(!Number.isFinite(p.elevation)){skipped++;continue;}
+    const q=det.coordinateType==='geographic'?xy(toXY({lat:p.latitude,lng:p.longitude}),k):[p.easting*ex,p.northing*ny];
+    if(!q.every(Number.isFinite)){skipped++;continue;}
+    observations.push({q,z:p.elevation*ez,tagged:groundCode(p.description)||groundCode(p.name)});
+   }
+  }
+  if(!observations.length)throw Error('No usable coordinates and elevations. Use Northing, Easting and Elevation headers or headerless P,N,E,Z,D rows.');
+  // Bounding boxes of consecutive centerline segments let a long survey file
+  // use the same ground-distance calculation without scanning every segment.
+  function branch(lo,hi){
+   if(hi-lo<=12)return {lo,hi,box:bounds(r.pts.slice(lo,hi+1))};
+   const m=Math.floor((lo+hi)/2),left=branch(lo,m),right=branch(m,hi);
+   return {left,right,box:[Math.min(left.box[0],right.box[0]),Math.min(left.box[1],right.box[1]),Math.max(left.box[2],right.box[2]),Math.max(left.box[3],right.box[3])]};
+  }
+  const tree=branch(0,r.pts.length-1);
+  function locate([x,y]){
+   let best=Infinity,d=Infinity;
+   const gap=({box:b})=>Math.max(0,b[0]-x,x-b[2])**2+Math.max(0,b[1]-y,y-b[3])**2;
+   function visit(node){
+    if(gap(node)>best)return;
+    if(node.left){
+     const first=gap(node.left)<=gap(node.right);visit(first?node.left:node.right);visit(first?node.right:node.left);return;
+    }
+    for(let i=node.lo;i<node.hi;i++){
+     const a=r.pts[i],b=r.pts[i+1],dx=b[0]-a[0],dy=b[1]-a[1],len=r.chain[i+1]-r.chain[i];
+     const t=clamp(((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy),0,1);
+     const sq=(x-a[0]-t*dx)**2+(y-a[1]-t*dy)**2,along=r.chain[i]+t*len;
+     if(sq<best||sq===best&&along<d){best=sq;d=along;}
+    }
+   }
+   visit(tree);return {d,offset:Math.sqrt(best)};
+  }
+  const samples=[];
+  for(let i=0;i<observations.length;i++){
+   const p=observations[i];if(!hasTagged||p.tagged)samples.push({...locate(p.q),z:p.z});
+   if(i&&i%5000===0)await new Promise(resolve=>setTimeout(resolve,0));
+  }
+  if(samples.length<2)throw Error('At least two CL-NG points with valid elevations are needed.');
+  samples.sort((a,b)=>a.d-b.d||a.offset-b.offset);
+  return {name:file.name,samples,skipped,tagged:hasTagged};
+ }
+ function groundProfile(file,limit){
+  const points=[];
+  for(const p of file.samples){
+   if(p.offset>limit)continue;
+   const last=points.at(-1);
+   if(last&&Math.abs(last.d-p.d)<.001){if(p.offset<last.offset)points[points.length-1]=p;}
+   else points.push(p);
+  }
+  return {file,limit,points};
+ }
+ function groundSection(profile,a,b){
+  const pts=profile?.points;if(!pts||pts.length<2)return [];
+  const lo=Math.max(a,pts[0].d),hi=Math.min(b,pts.at(-1).d);
+  if(hi-lo<.001)return [];
+  function after(d){
+   let l=0,h=pts.length;while(l<h){const m=(l+h)>>>1;if(pts[m].d<=d)l=m+1;else h=m;}return l;
+  }
+  function at(d,next){
+   const p=pts[next-1];if(p.d===d||next===pts.length)return {d,z:p.z};
+   const q=pts[next];return {d,z:p.z+(q.z-p.z)*(d-p.d)/(q.d-p.d)};
+  }
+  const i=after(lo),j=after(hi),out=[at(lo,i)];
+  for(let n=i;n<j&&pts[n].d<hi;n++)out.push(pts[n]);
+  out.push(at(hi,j));return out;
+ }
+ function drawGroundProfile(r,sh,profile){
+  if(!profile)return '';
+  const pts=groundSection(profile,sh.a,sh.b);
+  if(!pts.length)return txt(3010,4120,'NO CL-NG COVERAGE IN THIS STATION RANGE',45,mid);
+  const left=pipeBandLeft,right=pipeBandRight,top=3920,bottom=4360,ink='#175e45';
+  let low=pts[0].z,high=low;for(const p of pts){low=Math.min(low,p.z);high=Math.max(high,p.z);}
+  const range=Math.max(1,high-low),rough=range/4,power=10**Math.floor(Math.log10(rough));
+  const step=([1,2,2.5,5,10].find(v=>v*power>=rough)||10)*power;
+  const min=Math.floor((low-range*.04)/step)*step,max=Math.ceil((high+range*.04)/step)*step;
+  const x=d=>left+(d-sh.a)/(sh.b-sh.a)*(right-left),y=z=>bottom-(z-min)/(max-min)*(bottom-top);
+  const grid='stroke="#b1bdbb" stroke-width="2"',parts=[];
+  for(let i=0;i<=Math.round((max-min)/step);i++){
+   const z=min+i*step,yy=y(z);parts.push(segment([left,yy],[right,yy],grid),txt(left-15,yy+11,Number(z.toFixed(3)),33,'text-anchor="end"'));
+  }
+  let lastX=left;const ticks=[sh.a];
+  for(const t of r.ticks){const xx=x(t.d);if(xx-lastX>=540&&xx<=right-395){ticks.push(t.d);lastX=xx;}}
+  ticks.push(sh.b);
+  for(const d of ticks){const xx=x(d);parts.push(segment([xx,top],[xx,bottom],grid),txt(xx,bottom+53,r.station(d).replace(/\.00$/,''),35,mid));}
+  parts.push(txt(right,3830,'CL-NG NATURAL GROUND  ·  ELEVATION (FT)',44,'text-anchor="end" font-weight="bold" fill="'+ink+'"'));
+  parts.push('<polyline class="tt-ground-trace" points="'+pts.map(p=>x(p.d).toFixed(3)+','+y(p.z).toFixed(3)).join(' ')+'" fill="none" stroke="'+ink+'" stroke-width="6" stroke-linejoin="round"/>');
+  return '<g class="tt-ground-profile" aria-label="CL-NG elevation profile">'+parts.join('')+'</g>';
+ }
  function documentHtml(r,items,spans,k,routeName,sourceNote,pages,row,widths,tractGroups,afe,logos=alignmentLogoSettings(),previewIndex=null){
   const template=alignmentLogoTemplate(),border=template.frame;
   const marks=(x,y,size,opacity=1)=>txt(x,y,'PRELIMINARY',size,mid+' fill="'+red+'" fill-opacity="'+opacity+'" font-weight="900" letter-spacing="6"');
   function renderSheet(sh,i){
+   const profile=r.profileFiles?.get(profileKey(sh));
    const titleBlock=drawAlignmentTitleBlock(r,sh,i,pages.length,afe)+drawAlignmentLogos(logos,template.company);
    const bill=drawPipeBOM(sh,r);
    const footer=fitted(238,4528,sourceNote+(sh.cautionPlacementReview?' · REVIEW CAUTION LABEL PLACEMENT':Number(sh.cautionScale)<.65?' · CHECK CAUTION LABELS AT PRINT SIZE':''),42,sh.batches>1?4100:5400,'fill="#45545b"')+txt(5680,4528,sh.batches>1?'STATIONING BAND '+sh.batch+' OF '+sh.batches:'',42,'text-anchor="end"');
-   const sheet='<section><svg xmlns="http://www.w3.org/2000/svg" viewBox="-190 -100 7200 4800" role="img" data-alignment-build="'+alignmentBuild+'" aria-label="Alignment sheet '+(i+1)+'"><use href="#picktonBorder"/>'+ownershipBand(sh,tractGroups)+drawWorkspaceBand(r,sh,widths)+drawBand(r,sh)+drawPlan(r,sh,items,spans,k,row,widths)+drawPipeMaterialBands(r,sh)+bill+titleBlock+footer+marks(3010,4170,182,.36)+'</svg></section>';
+   const sheet='<section><svg xmlns="http://www.w3.org/2000/svg" viewBox="-190 -100 7200 4800" role="img" data-alignment-build="'+alignmentBuild+'" aria-label="Alignment sheet '+(i+1)+'"><use href="#picktonBorder"/>'+ownershipBand(sh,tractGroups)+drawWorkspaceBand(r,sh,widths)+drawBand(r,sh)+drawPlan(r,sh,items,spans,k,row,widths)+drawPipeMaterialBands(r,sh)+bill+titleBlock+footer+(profile?marks(3000,3800,80,.36)+drawGroundProfile(r,sh,profile):marks(3010,4170,182,.36))+'</svg></section>';
    return sheetLayout.apply(ttClearSheetText(sheet,[],{fitTo:[14,14,6806,4586]}),sh.sheetKey);
   }
   const body=previewIndex===null?pages.map(renderSheet).join(''):renderSheet(pages[previewIndex],previewIndex);
@@ -13410,6 +13533,47 @@ Review the description, ties, ROW, extents and label placement against source re
   let displayed=[],owners=[],index=0,activeRow=0,setKey='',renderKey='',timer=0,version=0,ready=false;
   const screen=bindReviewScreen(host.querySelector('aside'));
   const layoutEditor=sheetLayout.editor(host,()=>host.isConnected&&!host.closest('fieldset')?.disabled&&!host.closest('#alignSheetReview')?.hidden,()=>{renderKey='';showPage();});
+  const files=r.profileFiles||(r.profileFiles=new Map()),input=host.querySelector('[data-ground-file]'),browse=host.querySelector('[data-ground-browse]'),remove=host.querySelector('[data-ground-remove]'),limit=host.querySelector('[data-ground-offset]'),info=host.querySelector('[data-ground-status]');
+  let loadId=0,reading=false,controlKey=null;
+  function syncGround(page){
+   const key=page?profileKey(page):null,profile=files.get(key);
+   if(controlKey!==key){loadId++;reading=false;controlKey=key;limit.value=String(profile?.limit??50);}
+   browse.disabled=!page;limit.disabled=!page;remove.hidden=!profile;
+   if(reading)return;
+   if(!profile){info.textContent='Use project-grid coordinates and elevations in feet.';return;}
+   const pts=groundSection(profile,page.a,page.b);
+   info.textContent=profile.file.name+' · '+(pts.length?'Profile '+r.station(pts[0].d)+' to '+r.station(pts.at(-1).d):'No elevation coverage on this sheet')+
+    (profile.file.tagged?' · CL-NG codes':' · all elevated points')+(profile.file.skipped?' · '+profile.file.skipped+' invalid or missing elevations/coordinates':'');
+  }
+  function maxOffset(){
+   const value=limit.valueAsNumber;
+   if(!Number.isFinite(value)||value<0)throw Error('Enter a maximum offset of zero or more feet.');
+   return value;
+  }
+  function refreshGround(){renderKey='';showPage();}
+  browse.onclick=()=>input.click();
+  input.onchange=async()=>{
+   const file=input.files[0],page=displayed[index],id=++loadId;input.value='';
+   if(!file||!page)return;
+   const key=profileKey(page);
+   const current=()=>id===loadId&&host.isConnected&&host.closest('#modalbg')?.classList.contains('show')&&!host.closest('#alignSheetReview')?.hidden;
+   reading=true;onReady();info.textContent='Reading '+file.name+'…';
+   try{
+    const source=await readGroundPoints(file,r);if(!current())return;
+    const profile=groundProfile(source,maxOffset()),now=displayed[index];
+    if(!now||profileKey(now)!==key)return;
+    if(!groundSection(profile,now.a,now.b).length)throw Error('No elevation line covers this sheet. Check the station range, project grid and maximum offset.');
+    files.set(key,profile);reading=false;refreshGround();
+   }catch(error){if(current())info.textContent=error.message+(files.has(key)?' Current profile retained.':'');}
+   finally{if(id===loadId){reading=false;onReady();}}
+  };
+  remove.onclick=()=>{loadId++;reading=false;files.delete(controlKey);refreshGround();};
+  limit.onchange=()=>{
+   const profile=files.get(controlKey);
+   try{
+    const offset=maxOffset();if(profile){files.set(controlKey,groundProfile(profile.file,offset));refreshGround();}
+   }catch(error){limit.value=String(profile?.limit??50);info.textContent=error.message;}
+  };
   function mark(){
    host.querySelectorAll('.tt-range-row').forEach((row,i)=>{row.dataset.active=String(i===activeRow);});
   }
@@ -13419,7 +13583,7 @@ Review the description, ties, ROW, extents and label placement against source re
    host.querySelector('[data-prev]').disabled=!page||index===0;
    host.querySelector('[data-next]').disabled=!page||index+1>=displayed.length;
    if(key===renderKey)return;
-   renderKey=key;const seq=++version;clearTimeout(timer);ready=false;onReady();viewport.replaceChildren();
+   syncGround(page);renderKey=key;const seq=++version;clearTimeout(timer);ready=false;onReady();viewport.replaceChildren();
    const current=()=>seq===version&&host.isConnected&&host.closest('#modalbg')?.classList.contains('show')&&!host.closest('#alignSheetReview')?.hidden;
    const say=value=>{if(current())message.textContent=value;};
    if(!page){say('Enter valid station limits to see the drawing.');return;}
@@ -13463,7 +13627,7 @@ Review the description, ties, ROW, extents and label placement against source re
   select.onchange=()=>selectPage(Number(select.value));
   host.querySelector('[data-prev]').onclick=()=>selectPage(index-1);host.querySelector('[data-next]').onclick=()=>selectPage(index+1);
   zoom.onchange=()=>{const frame=viewport.querySelector('iframe');if(frame)frame.style.setProperty('--preview-zoom',String(Number(zoom.value)/100));};
-  return {update,selectRow,refresh(){renderKey='';showPage();},get ready(){return ready;},dispose(){layoutEditor.dispose();screen.exit();++version;clearTimeout(timer);viewport.replaceChildren();}};
+  return {update,selectRow,refresh(){renderKey='';showPage();},get ready(){return ready&&!reading;},dispose(){loadId++;reading=false;layoutEditor.dispose();screen.exit();++version;clearTimeout(timer);viewport.replaceChildren();}};
  }
  function sheetRangeEditor(host,r,tracts,previous,button,renderPreview=null){
   const makeLimit=d=>({d,layoutStart:d,raw:r.station(d),matches:[]});
@@ -13481,7 +13645,7 @@ Review the description, ties, ROW, extents and label placement against source re
    const controls=document.createElement('div');while(host.firstChild)controls.append(host.firstChild);
    const grid=document.createElement('div');grid.id='alignReviewGrid';grid.append(controls);
    const aside=document.createElement('aside');aside.setAttribute('aria-label','Drawing preview');
-   aside.innerHTML='<div class="tt-preview-toolbar"><button type="button" class="btn" data-prev aria-label="Previous sheet">‹</button><select data-page aria-label="Preview sheet"></select><button type="button" class="btn" data-next aria-label="Next sheet">›</button><select data-zoom aria-label="Preview zoom"><option value="100">Fit sheet</option><option value="150">150%</option><option value="200">200%</option><option value="300">300%</option></select><label class="tt-sheet-aerial"><input type="checkbox" id="alignReviewAerial"> Use aerial imagery</label><button type="button" class="btn" data-review-fullscreen aria-pressed="false">Full screen</button></div>'+sheetLayout.controls+'<div class="tt-preview-window"></div><div class="note" data-preview-status role="status"></div>';
+   aside.innerHTML='<div class="tt-preview-toolbar"><button type="button" class="btn" data-prev aria-label="Previous sheet">‹</button><select data-page aria-label="Preview sheet"></select><button type="button" class="btn" data-next aria-label="Next sheet">›</button><select data-zoom aria-label="Preview zoom"><option value="100">Fit sheet</option><option value="150">150%</option><option value="200">200%</option><option value="300">300%</option></select><label class="tt-sheet-aerial"><input type="checkbox" id="alignReviewAerial"> Use aerial imagery</label><button type="button" class="btn" data-review-fullscreen aria-pressed="false">Full screen</button></div><div class="tt-ground-tools"><button type="button" class="btn" data-ground-browse>Browse for CL-NG points…</button><input type="file" data-ground-file accept=".csv,.txt,.tsv,.pts,.pnt,.asc,.xlsx" hidden><label>Max offset (ft) <input type="number" data-ground-offset min="0" step="any" value="50"></label><button type="button" class="btn" data-ground-remove hidden>Remove profile</button><span class="note" data-ground-status role="status"></span></div>'+sheetLayout.controls+'<div class="tt-preview-window"></div><div class="note" data-preview-status role="status"></div>';
    grid.append(aside);host.append(grid);host.closest('fieldset').dataset.visual='true';
    viewer=sheetDrawingPreview(host,r,renderPreview,updateButton);
    body.addEventListener('focusin',e=>{const row=e.target.closest('.tt-range-row');if(row)viewer.selectRow(Number(row.dataset.row));});
@@ -13633,6 +13797,7 @@ Review the description, ties, ROW, extents and label placement against source re
     const k=stationFeetFactor(),r=routeModel(pts.map(p=>xy(p,k)),parseStation($('alignStart').value),$('alignEq')?.checked?eqs:[]);
     r.plotScale=selectedScale('alignScale');return {k,r};
    }
+   const profileFiles=new Map();
    let logoEditor=null,activeReview=null,previousLimits=null,previousKey='';
    openModal('Preliminary alignment sheets','<fieldset id="alignSettings"><p><b>'+esc(source.name||'Selected line')+'</b></p><p class="note" data-alignment-build="'+alignmentBuild+'">'+alignmentBuildNote+'</p><label class="tt-sheet-aerial"><input type="checkbox" id="alignAerial"> Use aerial imagery on all sheets</label>'+options+scaleManager('alignScale')+'<details id="alignCrossManager"><summary>Crossings manager · station band</summary><p class="note">Check a layer to include all its crossings in the station band.</p><div id="alignCrossStatus" role="status"></div><div id="alignCrossChoices"></div></details><label for="alignAFE">AFE number (optional)</label><input id="alignAFE" maxlength="30" placeholder="Enter project AFE number">'+alignmentLogoEditor()+pipeMaterialEditor()+'<label for="alignPermWidth">Permanent ROW total width (ft)</label><input type="number" min="0.01" step="any" id="alignPermWidth" value="50"><label for="alignTempWidth">Additional temporary ROW width (one side, ft)</label><input type="number" min="0" step="any" id="alignTempWidth" value="25"><p class="note">One ROW detail per sheet at the midpoint. Dimensions are user-defined only, not measured from the map. Permanent width is total (50 ft = 25 ft each side); temporary width is additional on one side only (50 ft permanent + 25 ft temporary = 75 ft total ROW). The detail is not to scale and does not add or alter map geometry. The workspace band uses the entered widths and follows TEMP station intervals on each rotated plan view, including side changes within a sheet. ATWS boxes stay in the plan view only; short isolated automatic reversals under 100 ft may be omitted to avoid mistaking ATWS fragments for TEMP. If no TEMP boundary is picked, visible parallel design lines near the entered outer ROW offset are checked automatically. Unmatched limits are left unhatched and flagged for review. The single bubble uses the side at the sheet midpoint when verified.</p><p class="note">'+types.map((t,i)=>t.name+': '+groups[i].length).join(' · ')+'</p><p class="note">24 × 36 in template · Larger labels for 11 × 17 reduced prints · Print buttons for both sizes · Sheet ranges default to 5,280 ft and can be edited before export. The plan view includes coordinate and line bearing/distance tables (grid feet and WGS84), plus fixed-size caution labels for visible overhead-power and existing-pipeline crossings. Nearby same-type crossings share a label with an arrow to each crossing. Review suggested breaks where the plan or tables need more space. Tracts are numbered in route order; displayed feet and rods are the crossed length on each sheet. Visible landowner KML/KMZ takes priority for all ownership and property crossings; otherwise use visible parcel polygons. Only if neither is visible, and Search Cloudflare FlatGeobuf GIS is enabled, perform a fresh Data Hub land_parcels search for this route. Never combine KML/KMZ with GIS ownership; hidden cached parcels are excluded. Other linework remains visible-map only. OWNERSHIP FALLBACK · v4. Property-line labels within 2 feet of one another are consolidated. Road crossings between tracts use the two facing tract edges for edge-of-road stations. Point features within 1 ft of the route also appear in the band. Pipeline crossing edges within 10 ft with matching operator and parallel geometry are combined at their midpoint (different pipeline IDs stay separate).</p></fieldset><fieldset id="alignSheetReview" hidden><button type="button" class="btn" id="alignBackSettings">Back to sheet options</button><div id="alignRangeEditor"></div></fieldset><div class="note" role="status" id="alignProgress"></div>',async()=>{
     const btn=$('modalOK'),progress=$('alignProgress');
@@ -13654,7 +13819,7 @@ Review the description, ties, ROW, extents and label placement against source re
      const pipeSchedule=readPipeMaterials();
      const perm=Number($('alignPermWidth').value),temp=Number($('alignTempWidth').value);
      if(!$('alignPermWidth').value.trim()||!$('alignTempWidth').value.trim()||!Number.isFinite(perm)||perm<=0||perm>2000||!Number.isFinite(temp)||temp<0||temp>2000)throw Error('Enter a permanent width greater than zero and a temporary width of zero or more (maximum 2,000 ft each).');
-     const {r,k}=routeSettings();
+     const {r,k}=routeSettings();r.profileFiles=profileFiles;
      btn.disabled=true;progress.textContent='Reading route and project layers…';await new Promise(resolve=>setTimeout(resolve,0));
      const prepared=await readGeometry(r,k,valid,m=>progress.textContent=m);
      if(!valid())return;

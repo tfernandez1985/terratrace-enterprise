@@ -9416,12 +9416,10 @@ function alignmentAutoROW(chosen,snapshot=alignmentMapSnapshot()){
    }
    // Both adjoining sheets show a property crossing at their shared matchline.
    // Reserve a readable ownership label for each true crossing, even within a single owner's cell.
-   let ownershipWidth=0,previous=a;
-   for(const event of propertyEventsOnSheet(r,a,b)){
-    ownershipWidth+=propertyBandLabel(r,event).width;
-    if(ownershipWidth>bandWidth&&previous>a+EPS){b=previous;f=makeFrame(r,a,b);break;}
-    previous=event.d;
-   }
+   const crossings=propertyEventsOnSheet(r,a,b);
+   const nameSpace=tractBandPieces(a,b,spans).reduce((n,p)=>n+tractMinWidth(p),0);
+   const stationSpace=Math.max(bandWidth*.2,bandWidth-nameSpace),maxColumns=Math.floor(stationSpace/ownershipStationPitch);
+   if(crossings.length>maxColumns){b=crossings[maxColumns-1].d;f=makeFrame(r,a,b);}
    // Shorten crowded station bands too, wherever the next event provides a
    // usable matchline. Truly coincident events retain continuation bands.
    for(let attempt=0;attempt<16;attempt++){
@@ -11181,16 +11179,46 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
  function propertyEventsOnSheet(r,a,b){
   return (r.propertyCrossings||[]).filter(e=>e.d>=a-EPS&&e.d<=b+EPS);
  }
- function propertyBandLabel(r,event){
-  const label='PL '+r.station(event.d,true);
-  return {label,width:Math.ceil(label.length*32*.65)+20};
+ // Ownership stations use the same bottom-to-top reading direction as the material band.
+ const ownershipStationPitch=52;
+ function layoutOwnershipStations(pieces,stations,left,right){
+  const slots=[],pitch=ownershipStationPitch;
+  const add=(at,order,width,dx=0)=>{
+   const slot={at,order,width,desired:at+dx};slots.push(slot);return slot;
+  };
+  const totalNameWidth=pieces.reduce((sum,p)=>sum+p.min,0);
+  const fit=Math.min(1,(right-left-stations.length*pitch)/(totalNameWidth||1));
+  for(const p of pieces){
+   p.leftEdge=add(p.l,1,0);
+   p.rightEdge=add(p.r,1,0);
+   p.nameSlot=add((p.l+p.r)/2,3,p.min*fit);
+  }
+  for(const station of stations){
+   const {d,x}=station;
+   const end=pieces.find(p=>Math.abs(p.hi-d)<=EPS),start=pieces.find(p=>Math.abs(p.lo-d)<=EPS);
+   const inside=pieces.find(p=>p.lo<d&&p.hi>d);
+   // Print on the inside of a tract at its outer edges. For shared edges,
+   // print on the left, as at material changes. The bottom tick stays at station.
+   station.onRight=!end&&(!!start||x-left<pitch);
+   const at=end?end.r:start?start.l:inside?inside.l+(inside.r-inside.l)*(d-inside.lo)/(inside.hi-inside.lo):x;
+   station.slot=add(at,station.onRight?2:0,pitch,(station.onRight?1:-1)*pitch/2);
+  }
+  slots.sort((a,b)=>a.at-b.at||a.order-b.order);
+  const centers=bandLabelCenters(slots.map(s=>s.desired),slots.map(s=>s.width),left,right);
+  slots.forEach((s,i)=>{s.x=centers[i];});
+  for(const p of pieces){
+   p.l=p.leftEdge.x;p.r=p.rightEdge.x;p.nameX=p.nameSlot.x;
+   const i=slots.indexOf(p.nameSlot),before=slots[i-1],after=slots[i+1];
+   const clearance=Math.min(p.nameX-(before.x+before.width/2),after.x-after.width/2-p.nameX);
+   p.nameWidth=Math.max(1,2*clearance-20);
+  }
  }
  function ownershipBand(r,sh,spans){
   const {a,b}=sh,left=450,right=5680,available=right-left,x=d=>left+(d-a)/(b-a)*available;
   const pieces=tractBandPieces(a,b,spans),result=[];
   const crossings=propertyEventsOnSheet(r,a,b),hasStations=crossings.length>0;
-  const cellBottom=hasStations?182:203,limitY=hasStations?195:221;
-  if(!pieces.length)result.push(txt(3000,132,'No ownership polygons intersect this sheet in the selected data.',42,mid+' fill="#58656b"'));
+  const cellBottom=203,limitY=221;
+  if(!pieces.length)result.push(txt(3000,hasStations?43:132,'No ownership polygons intersect this sheet in the selected data.',42,mid+' fill="#58656b"'));
   // Preserve proportional boxes wherever possible. Widen short-tract label
   // cells without moving their actual boundary ticks (in the bottom lane).
   const required=pieces.reduce((n,p)=>n+tractMinWidth(p),0),fit=Math.min(1,available/required);
@@ -11201,28 +11229,29 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
   for(const p of pieces){p.l=Math.max(edge,p.center-p.width/2);p.r=p.l+p.width;edge=p.r;}
   edge=right;
   for(let i=pieces.length-1;i>=0;i--){const p=pieces[i];p.r=Math.min(edge,p.r);p.l=p.r-p.width;edge=p.l;}
+  const stations=crossings.map(e=>({d:e.d,x:x(clamp(e.d,a,b))}));
+  if(hasStations)layoutOwnershipStations(pieces,stations,left,right);
   for(const p of pieces){
-   const {l,r:cellRight,start,end,center,lo,hi,owner,number}=p,w=cellRight-l-20,c=(l+cellRight)/2;
+   const {l,r:cellRight,start,end,center,lo,hi,owner,number}=p,w=p.nameWidth??(cellRight-l-20),c=p.nameX??((l+cellRight)/2);
    result.push('<rect x="'+l+'" y="9" width="'+(cellRight-l)+'" height="'+(cellBottom-9)+'" fill="white" stroke="#1e2529" stroke-width="2"/>');
    const badge='TRACT '+number,bw=Math.min(w,Math.max(150,badge.length*21));
    result.push('<rect x="'+(c-bw/2)+'" y="16" width="'+bw+'" height="40" rx="20" fill="white" stroke="#1e2529" stroke-width="2.5"/>');
    result.push(fitted(c,45,badge,34,bw-12,mid+' font-weight="bold"'));
    const names=tractLabelLines(owner.toUpperCase(),w),fs=Math.min(42,Math.max(30,w/(Math.max(...names.map(v=>v.length))*.55)));
-   names.forEach((name,i)=>result.push(fitted(c,(names.length===1?101:87+i*37)-(hasStations?6:0),name,fs,w,mid+' font-weight="bold"')));
-   result.push(fitted(c,hasStations?146:157,(hi-lo).toFixed(2)+' FEET',hasStations?35:39,w,mid+' font-weight="bold"'),fitted(c,hasStations?177:193,((hi-lo)/16.5).toFixed(2)+' RODS',hasStations?33:38,w,mid));
+   names.forEach((name,i)=>result.push(fitted(c,names.length===1?101:87+i*37,name,fs,w,mid+' font-weight="bold"')));
+   result.push(fitted(c,157,(hi-lo).toFixed(2)+' FEET',39,w,mid+' font-weight="bold"'),fitted(c,193,((hi-lo)/16.5).toFixed(2)+' RODS',38,w,mid));
    // If the label box is displaced, its leader points to the true tract midpoint.
    // Actual crossed limits remain marked at their exact station positions.
    if(Math.abs(l-start)>2||Math.abs(cellRight-end)>2)result.push(segment([c,cellBottom],[center,limitY-3],'stroke="#59636a" stroke-width="2"'));
-   result.push(segment([start,limitY],[end,limitY],'stroke="#1e2529" stroke-width="2"'),segment([start,limitY-7],[start,hasStations?200:237],'stroke="#1e2529" stroke-width="2.5"'),segment([end,limitY-7],[end,hasStations?200:237],'stroke="#1e2529" stroke-width="2.5"'));
+   result.push(segment([start,limitY],[end,limitY],'stroke="#1e2529" stroke-width="2"'),segment([start,limitY-7],[start,237],'stroke="#1e2529" stroke-width="2.5"'),segment([end,limitY-7],[end,237],'stroke="#1e2529" stroke-width="2.5"'));
   }
-  const labels=crossings.map(e=>propertyBandLabel(r,e)),xs=crossings.map(e=>x(clamp(e.d,a,b)));
-  const centers=bandLabelCenters(xs,labels.map(v=>v.width),left,right);
-  labels.forEach(({label,width},i)=>{
-   const anchor=xs[i],cx=centers[i];
-   result.push('<g data-property-band="ownership">'+segment([anchor,limitY-4],[anchor,limitY+4],'stroke="#24485e" stroke-width="3"')+
-    segment([anchor,limitY+4],[cx,208],'stroke="#24485e" stroke-width="2"')+
-    fitted(cx,234,label,32,width-16,mid+' fill="#24485e" font-weight="bold"')+'</g>');
-  });
+  for(const {d,x:anchor,onRight,slot} of stations){
+   const divider=slot.x+(onRight?-1:1)*ownershipStationPitch/2;
+   const tx=divider+(onRight?38:-8),ty=195,top=pieces.length?9:57;
+   result.push('<g data-property-band="ownership">'+
+    '<path d="M'+divider+' '+top+' V'+cellBottom+' L'+anchor+' '+limitY+' V237" fill="none" stroke="#24485e" stroke-width="3"/>'+
+    fitted(tx,ty,'PL '+r.station(d,true),32,ty-top-8,'fill="#24485e" font-weight="bold" transform="rotate(-90 '+tx+' '+ty+')"')+'</g>');
+  }
   return '<g clip-path="url(#tractWindow)">'+result.join('')+'</g>';
  }
  // Use the same cached World Imagery tiles as the map rather than a large

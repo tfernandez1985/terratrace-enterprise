@@ -8263,7 +8263,7 @@ const ttAlignmentCad = (() => {
    if(el.classList.contains('tt-pipe-change-line')||el.classList.contains('tt-pipe-change-edge')||el.classList.contains('tt-pipe-change-halo'))ctx={...(metadata.get('centerline')||ctx),stroke:null};
    if(model&&ctx.stroke&&el.classList.contains('tt-tract-boundary'))ctx={...ctx,preserveInk:true};
    const rowId=el.getAttribute('data-alignment-row-index');if(rowId!==null)ctx=metadata.get('row:'+rowId)||ctx;
-   if(!model){const label=el.getAttribute('aria-label')||'';if(el.hasAttribute('data-row-leader')||el.hasAttribute('data-row-station'))ctx={layer:'TT_ROW_DETAIL_LEADER'};else if(el.classList.contains('tt-ground-trace'))ctx={layer:'TT_CL_NG_PROFILE'};else if(el.classList.contains('tt-ground-profile'))ctx={layer:'TT_PROFILE_GRID'};else if(/Bill of materials/i.test(label))ctx={layer:'TT_BILL_OF_MATERIALS'};else if(/Notice to Contractor/i.test(label))ctx={layer:'TT_CONTRACTOR_NOTICE'};else if(el.classList.contains('tt-caution-callout'))ctx={layer:'TT_CAUTION_CALLOUTS'};else if(el.classList.contains('tt-alignment-logo'))ctx={layer:el.getAttribute('data-logo-role')==='client'?'TT_CLIENT_LOGO':'TT_COMPANY_LOGO'};}
+   if(!model){const label=el.getAttribute('aria-label')||'';if(el.hasAttribute('data-row-leader')||el.hasAttribute('data-row-station'))ctx={layer:'TT_ROW_DETAIL_LEADER'};else if(el.hasAttribute('data-property-band'))ctx={layer:'TT_PROPERTY_CROSSINGS'};else if(el.classList.contains('tt-ground-trace'))ctx={layer:'TT_CL_NG_PROFILE'};else if(el.classList.contains('tt-ground-profile'))ctx={layer:'TT_PROFILE_GRID'};else if(/Bill of materials/i.test(label))ctx={layer:'TT_BILL_OF_MATERIALS'};else if(/Notice to Contractor/i.test(label))ctx={layer:'TT_CONTRACTOR_NOTICE'};else if(el.classList.contains('tt-caution-callout'))ctx={layer:'TT_CAUTION_CALLOUTS'};else if(el.classList.contains('tt-alignment-logo'))ctx={layer:el.getAttribute('data-logo-role')==='client'?'TT_CLIENT_LOGO':'TT_COMPANY_LOGO'};}
    const clipRef=el.getAttribute('clip-path')?.match(/#([^)]*)/);if(clipRef&&!model){const rect=doc.getElementById(clipRef[1])?.querySelector('rect');if(rect){const x=+rect.getAttribute('x')||0,y=+rect.getAttribute('y')||0,w=+rect.getAttribute('width'),h=+rect.getAttribute('height');clip=[x,y,x+w,y+h];}}
    if(tag==='use'){const target=doc.getElementById((el.getAttribute('href')||el.getAttribute('xlink:href')||'').replace(/^#/,''));if(target)walk(target,m,style,ctx,clip,depth+1);return;}
    if(el.hasAttribute('data-cad-paragraph')){
@@ -9251,7 +9251,7 @@ function alignmentAutoROW(chosen,snapshot=alignmentMapSnapshot()){
   let name=explicit||(!broad(layer)&&layer)||feature||layer||clean(fallback);
   if(generic(name))name='UNNAMED';
   name=name.replace(/(?:\s+|^)(?:xings?|crossings?)$/i,'').trim()||'UNNAMED';
-  if(/^(?:property lines?|prop(?:erty)? boundaries|parcel boundaries|tract lines?|p[ .-]*l[ .]*)$/i.test(name))return 'PROPERTY LINE';
+  if(/^(?:(?:prop(?:erty)?|parcel|tract) (?:lines?|boundar(?:y|ies))|boundary|p[ ./-]*l[ .]*)$/i.test(name))return 'PROPERTY LINE';
   if(operator&&!name.toUpperCase().includes(operator.toUpperCase()))name+=' · '+operator;
   return name.toUpperCase()+' CROSSING';
  }
@@ -9316,10 +9316,11 @@ function alignmentAutoROW(chosen,snapshot=alignmentMapSnapshot()){
      if(a>EPS||b<r.total-EPS||hits.length)r.add((a+b)/2,item.crossingLabel||item.label,item);
      continue;
     }
-    if(item.owner)spans.push({a,b,item});
+    const parcel=item.parcel||item.owner;
+    if(parcel)spans.push({a,b,item});
     if(item.road)(item.roadRanges||=[]).push([a,b]);
-    if(a>EPS)r.add(a,item.owner?'PROPERTY LINE':(item.crossingLabel||item.label)+' · ENTER',item);
-    if(b<r.total-EPS)r.add(b,item.owner?'PROPERTY LINE':(item.crossingLabel||item.label)+' · EXIT',item);
+    if(a>EPS||parcel&&hits.some(d=>Math.abs(d-a)<=EPS))r.add(a,parcel?'PROPERTY LINE':(item.crossingLabel||item.label)+' · ENTER',item);
+    if(b<r.total-EPS||parcel&&hits.some(d=>Math.abs(d-b)<=EPS))r.add(b,parcel?'PROPERTY LINE':(item.crossingLabel||item.label)+' · EXIT',item);
    }
   }
   // A mapped road in a parcel gap takes its near/far stations from the facing tract boundaries.
@@ -9354,6 +9355,7 @@ function alignmentAutoROW(chosen,snapshot=alignmentMapSnapshot()){
   r.events=uniquePropertyCrossings(pipelineCrossings(r.events.filter(e=>!replace.has(e))),spans);
   r.events.sort((a,b)=>a.d-b.d||a.label.localeCompare(b.label));
   const last=new Map();r.events=r.events.filter(e=>{const prev=last.get(e.label);if(e.item?.crossingKind!=='pipeline'&&prev!==undefined&&Math.abs(e.d-prev)<0.01)return false;last.set(e.label,e.d);return true;});
+  r.propertyCrossings=r.events.filter(e=>e.label==='PROPERTY LINE');
   return spans.sort((a,b)=>a.a-b.a);
  }
  function frame(r,a,b){
@@ -9377,7 +9379,20 @@ function alignmentAutoROW(chosen,snapshot=alignmentMapSnapshot()){
    if(line&&line.length+1+word.length>limit){lines.push(line);line='';}
    line+=(line?' ':'')+word;
   }
-  if(line)lines.push(line);return lines;
+  if(line)lines.push(line);
+  if(e.propertyAtLimit)lines.push('PROPERTY LINE');
+  return lines;
+ }
+ function stationBandEvents(r,a,b){
+  const begin={d:a,label:a?'MATCHLINE':'BEGIN ALIGNMENT'},end={d:b,label:b===r.total?'END ALIGNMENT':'MATCHLINE'},entries=[];
+  for(const event of r.events){
+   if(event.label==='PROPERTY LINE'){
+    if(Math.abs(event.d-a)<=EPS){begin.propertyAtLimit=true;continue;}
+    if(Math.abs(event.d-b)<=EPS){end.propertyAtLimit=true;continue;}
+   }
+   if(event.d>=a&&(event.d<b||b===r.total&&event.d<=b))entries.push(event);
+  }
+  return {begin,end,entries};
  }
  const bandSlot=(r,e)=>bandLines(r,e).length*bandPitch+12;
  function sheets(r,spans=[],start=0,end=r.total,makeFrame=frame,maxSpan=MILE){
@@ -9399,22 +9414,31 @@ function alignmentAutoROW(chosen,snapshot=alignmentMapSnapshot()){
     if(cut===null||cut<=a+EPS||cut>=b-EPS)break;
     b=cut;f=makeFrame(r,a,b);
    }
+   // Both adjoining sheets show a property crossing at their shared matchline.
+   // Reserve a readable ownership label for each true crossing, even within a single owner's cell.
+   let ownershipWidth=0,previous=a;
+   for(const event of propertyEventsOnSheet(r,a,b)){
+    ownershipWidth+=propertyBandLabel(r,event).width;
+    if(ownershipWidth>bandWidth&&previous>a+EPS){b=previous;f=makeFrame(r,a,b);break;}
+    previous=event.d;
+   }
    // Shorten crowded station bands too, wherever the next event provides a
    // usable matchline. Truly coincident events retain continuation bands.
    for(let attempt=0;attempt<16;attempt++){
-    let used=bandSlot(r,{d:a,label:a?'MATCHLINE':'BEGIN ALIGNMENT'})+bandSlot(r,{d:b,label:b===r.total?'END ALIGNMENT':'MATCHLINE'}),cut=null;
-    for(const e of r.events){if(e.d<a||e.d>b||(e.d===b&&b!==r.total))continue;used+=bandSlot(r,e);if(used>bandWidth){cut=e.d;break;}}
+    const {begin,end,entries}=stationBandEvents(r,a,b);
+    let used=bandSlot(r,begin)+bandSlot(r,end),cut=null;
+    for(const e of entries){used+=bandSlot(r,e);if(used>bandWidth){cut=e.d;break;}}
     if(cut===null||cut<=a+EPS||cut>=b-EPS)break;
     b=cut;f=makeFrame(r,a,b);
    }
    // Reserve readable cells in the material and minimum-cover bands.
    const materialCells=pipeBandRuns(r,{a,b}),materialCapacity=Math.floor((pipeBandRight-pipeBandLeft)/pipeBandMinWidth);
    if(materialCells.length>materialCapacity){const cut=materialCells[materialCapacity].a;if(cut>a+EPS&&cut<b-EPS){b=cut;f=makeFrame(r,a,b);}}
-   const entries=r.events.filter(e=>e.d>=a&&(e.d<b||(b===r.total&&e.d<=b)));
-   const reserved=bandSlot(r,{d:a,label:a?'MATCHLINE':'BEGIN ALIGNMENT'})+bandSlot(r,{d:b,label:b===r.total?'END ALIGNMENT':'MATCHLINE'});
+   const {begin,end:finish,entries}=stationBandEvents(r,a,b);
+   const reserved=bandSlot(r,begin)+bandSlot(r,finish);
    const groups=[[]];let used=reserved;
    for(const e of entries){const slot=bandSlot(r,e);if(used+slot>bandWidth&&groups.at(-1).length){groups.push([]);used=reserved;}groups.at(-1).push(e);used+=slot;}
-   groups.forEach((entries,i)=>result.push({a,b,f,entries,batch:i+1,batches:groups.length}));
+   groups.forEach((entries,i)=>result.push({a,b,f,entries,stationLimits:[begin,finish],batch:i+1,batches:groups.length}));
    a=b;
   }
   return result;
@@ -10280,10 +10304,12 @@ function alignmentCrossingKind(item){
  const text=featureNames.join(' | '),label=clean(item.crossingLabel||item.label),type=String(item.lineStyle?.type||'');
  const plannedStatus=get('STATUS','CONSTRUCTIONSTATUS','ASSETSTATUS','LIFECYCLESTATUS','PROPOSEDEXISTING','EXISTINGPROPOSED').map(clean).some(v=>/^(?:PROPOSED|PLANNED|FUTURE|NOT BUILT|PROPOSED CONSTRUCTION|FUTURE CONSTRUCTION)$/.test(v))||get('PROPOSED','ISPROPOSED').some(v=>v===true||v===1||/^(true|yes)$/i.test(String(v)));
  // A proposed route or an easement boundary is not an existing utility.
- if(item.sourceCADKey==='cl'||/\b(?:BASELINE|DEED|RIGHT OF WAY|EASEMENTS?|ATWS|PERM|TEMP|ANNOTATIONS?|MATCHLINES?)\b/.test(layerNames.join(' '))||plannedStatus||type==='proposed_cl'||['permanent_easement','foreign_easement','property_line'].includes(type)||
+ if(item.sourceCADKey==='cl'||/\b(?:BASELINE|DEED|RIGHT OF WAY|EASEMENTS?|ATWS|PERM|TEMP|ANNOTATIONS?|MATCHLINES?)\b/.test(layerNames.join(' '))||plannedStatus||type==='proposed_cl'||['permanent_easement','foreign_easement'].includes(type)||
     /\b(?:PROPOSED|PROPOSE|PLANNED|FUTURE|NEW)\s+(?:(?:GAS|OIL|POWER|ELECTRIC)\s+)?(?:PIPE(?:LINE)?S?|LINES?|CENTERLINE|CENTRELINE|CL)\b/.test(text)||
     /\b(?:PROPOSED|PROPOSE|PLANNED|FUTURE)\s+(?:OVERHEAD\s+)?(?:POWER|ELECTRIC(?:AL)?|OHE|OHP)\b/.test(text)||
     /\b(?:PERMANENT|TEMPORARY|ADDITIONAL TEMPORARY|PERM|TEMP|ATWS)\s+(?:ROW|RIGHT OF WAY|EASEMENTS?|WORKSPACE)\b/.test(text))return null;
+ if(!item.area&&item.crossingLabel==='PROPERTY LINE')return 'property';
+ if(type==='property_line')return null;
  const generic=featureNames.every(n=>/^(?:\d+|LINE(?:STRING)?(?: \d+)?|KML(?: FEATURE)?(?: \d+)?|KMZ(?: FEATURE)?(?: \d+)?|UNNAMED|DEFAULT|0)$/.test(n));
  const names=[text,...(generic||!layerNames.length?[label,clean(item.sourceName)]:[])].filter(Boolean).join(' | ');
  if(/\b(?:PIPELINES?|PIPE LINES?|OHE|OVERHEAD POWER)\s+(?:PROPOSED|PLANNED|FUTURE)\b/.test(names))return null;
@@ -11093,17 +11119,23 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
   else if(temp>0&&placement.coverage<.999)parts.push(fitted(right-12,720,'UNMATCHED TEMP LIMITS · SEE PLAN',30,1000,'text-anchor="end" fill="#45545b"'));
   return '<g clip-path="url(#workspaceWindow)" aria-label="Proposed ROW workspace schematic">'+parts.join('')+'</g>';
  }
- function drawBand(r,sh){
-  const {a,b,entries}=sh,left=450,right=5680,w=right-left;
-  const events=[{d:a,label:a?'MATCHLINE':'BEGIN ALIGNMENT'},...entries,{d:b,label:b===r.total?'END ALIGNMENT':'MATCHLINE'}];
-  const xs=events.map(e=>left+w*(e.d-a)/(b-a)),slots=events.map(e=>bandSlot(r,e)),placed=xs.slice();
+ function bandLabelCenters(xs,slots,left,right){
+  if(!xs.length)return [];
+  const placed=xs.slice();
   placed[0]=Math.max(placed[0],left+slots[0]/2);
   for(let i=1;i<placed.length;i++)placed[i]=Math.max(placed[i],placed[i-1]+(slots[i-1]+slots[i])/2);
   placed[placed.length-1]=Math.min(placed.at(-1),right-slots.at(-1)/2);
   for(let i=placed.length-2;i>=0;i--)placed[i]=Math.min(placed[i],placed[i+1]-(slots[i]+slots[i+1])/2);
+  return placed;
+ }
+ function drawBand(r,sh){
+  const {a,b,entries,stationLimits:[begin,end]}=sh,left=450,right=5680;
+  const events=[begin,...entries,end],xs=events.map(e=>left+(right-left)*(e.d-a)/(b-a));
+  const placed=bandLabelCenters(xs,events.map(e=>bandSlot(r,e)),left,right);
   return events.map((e,i)=>{
    const x=placed[i],y=1288,lines=bandLines(r,e),attrs=e.label.startsWith('P.I.')?' text-decoration="underline" font-weight="bold"':'';
-   return '<path d="M'+xs[i].toFixed(2)+' 1372 L'+xs[i].toFixed(2)+' 1353 L'+x.toFixed(2)+' 1310 V1298" fill="none" stroke="'+(e.item?.pipeline?esc(e.item.pipelineColor):'#34434a')+'" stroke-width="'+(e.item?.pipeline?'5':'3')+'"/>'+lines.map((line,j)=>{const lx=x+(j-(lines.length-1)/2)*bandPitch;return fitted(lx,y,line,bandFont,bandTextWidth,'transform="rotate(-90 '+lx+' '+y+')"'+attrs);}).join('');
+   const art='<path d="M'+xs[i].toFixed(2)+' 1372 L'+xs[i].toFixed(2)+' 1353 L'+x.toFixed(2)+' 1310 V1298" fill="none" stroke="'+(e.item?.pipeline?esc(e.item.pipelineColor):'#34434a')+'" stroke-width="'+(e.item?.pipeline?'5':'3')+'"/>'+lines.map((line,j)=>{const lx=x+(j-(lines.length-1)/2)*bandPitch;return fitted(lx,y,line,bandFont,bandTextWidth,'transform="rotate(-90 '+lx+' '+y+')"'+attrs);}).join('');
+   return e.propertyAtLimit||e.label==='PROPERTY LINE'?'<g data-property-band="station">'+art+'</g>':art;
   }).join('');
  }
  // Group adjacent crossings of the same named owner for the drawing only.
@@ -11146,10 +11178,19 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
   }
   return [words.slice(0,best).join(' '),words.slice(best).join(' ')];
  }
- function ownershipBand(sh,spans){
+ function propertyEventsOnSheet(r,a,b){
+  return (r.propertyCrossings||[]).filter(e=>e.d>=a-EPS&&e.d<=b+EPS);
+ }
+ function propertyBandLabel(r,event){
+  const label='PL '+r.station(event.d,true);
+  return {label,width:Math.ceil(label.length*32*.65)+20};
+ }
+ function ownershipBand(r,sh,spans){
   const {a,b}=sh,left=450,right=5680,available=right-left,x=d=>left+(d-a)/(b-a)*available;
   const pieces=tractBandPieces(a,b,spans),result=[];
-  if(!pieces.length)return '<g clip-path="url(#tractWindow)">'+txt(3000,132,'No ownership polygons intersect this sheet in the selected data.',42,mid+' fill="#58656b"')+'</g>';
+  const crossings=propertyEventsOnSheet(r,a,b),hasStations=crossings.length>0;
+  const cellBottom=hasStations?182:203,limitY=hasStations?195:221;
+  if(!pieces.length)result.push(txt(3000,132,'No ownership polygons intersect this sheet in the selected data.',42,mid+' fill="#58656b"'));
   // Preserve proportional boxes wherever possible. Widen short-tract label
   // cells without moving their actual boundary ticks (in the bottom lane).
   const required=pieces.reduce((n,p)=>n+tractMinWidth(p),0),fit=Math.min(1,available/required);
@@ -11161,19 +11202,27 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
   edge=right;
   for(let i=pieces.length-1;i>=0;i--){const p=pieces[i];p.r=Math.min(edge,p.r);p.l=p.r-p.width;edge=p.l;}
   for(const p of pieces){
-   const {l,r,start,end,center,lo,hi,owner,number}=p,w=r-l-20,c=(l+r)/2;
-   result.push('<rect x="'+l+'" y="9" width="'+(r-l)+'" height="194" fill="white" stroke="#1e2529" stroke-width="2"/>');
+   const {l,r:cellRight,start,end,center,lo,hi,owner,number}=p,w=cellRight-l-20,c=(l+cellRight)/2;
+   result.push('<rect x="'+l+'" y="9" width="'+(cellRight-l)+'" height="'+(cellBottom-9)+'" fill="white" stroke="#1e2529" stroke-width="2"/>');
    const badge='TRACT '+number,bw=Math.min(w,Math.max(150,badge.length*21));
    result.push('<rect x="'+(c-bw/2)+'" y="16" width="'+bw+'" height="40" rx="20" fill="white" stroke="#1e2529" stroke-width="2.5"/>');
    result.push(fitted(c,45,badge,34,bw-12,mid+' font-weight="bold"'));
    const names=tractLabelLines(owner.toUpperCase(),w),fs=Math.min(42,Math.max(30,w/(Math.max(...names.map(v=>v.length))*.55)));
-   names.forEach((name,i)=>result.push(fitted(c,names.length===1?101:87+i*37,name,fs,w,mid+' font-weight="bold"')));
-   result.push(fitted(c,157,(hi-lo).toFixed(2)+' FEET',39,w,mid+' font-weight="bold"'),fitted(c,193,((hi-lo)/16.5).toFixed(2)+' RODS',38,w,mid));
+   names.forEach((name,i)=>result.push(fitted(c,(names.length===1?101:87+i*37)-(hasStations?6:0),name,fs,w,mid+' font-weight="bold"')));
+   result.push(fitted(c,hasStations?146:157,(hi-lo).toFixed(2)+' FEET',hasStations?35:39,w,mid+' font-weight="bold"'),fitted(c,hasStations?177:193,((hi-lo)/16.5).toFixed(2)+' RODS',hasStations?33:38,w,mid));
    // If the label box is displaced, its leader points to the true tract midpoint.
    // Actual crossed limits remain marked at their exact station positions.
-   if(Math.abs(l-start)>2||Math.abs(r-end)>2)result.push(segment([c,203],[center,218],'stroke="#59636a" stroke-width="2"'));
-   result.push(segment([start,221],[end,221],'stroke="#1e2529" stroke-width="2"'),segment([start,214],[start,237],'stroke="#1e2529" stroke-width="2.5"'),segment([end,214],[end,237],'stroke="#1e2529" stroke-width="2.5"'));
+   if(Math.abs(l-start)>2||Math.abs(cellRight-end)>2)result.push(segment([c,cellBottom],[center,limitY-3],'stroke="#59636a" stroke-width="2"'));
+   result.push(segment([start,limitY],[end,limitY],'stroke="#1e2529" stroke-width="2"'),segment([start,limitY-7],[start,hasStations?200:237],'stroke="#1e2529" stroke-width="2.5"'),segment([end,limitY-7],[end,hasStations?200:237],'stroke="#1e2529" stroke-width="2.5"'));
   }
+  const labels=crossings.map(e=>propertyBandLabel(r,e)),xs=crossings.map(e=>x(clamp(e.d,a,b)));
+  const centers=bandLabelCenters(xs,labels.map(v=>v.width),left,right);
+  labels.forEach(({label,width},i)=>{
+   const anchor=xs[i],cx=centers[i];
+   result.push('<g data-property-band="ownership">'+segment([anchor,limitY-4],[anchor,limitY+4],'stroke="#24485e" stroke-width="3"')+
+    segment([anchor,limitY+4],[cx,208],'stroke="#24485e" stroke-width="2"')+
+    fitted(cx,234,label,32,width-16,mid+' fill="#24485e" font-weight="bold"')+'</g>');
+  });
   return '<g clip-path="url(#tractWindow)">'+result.join('')+'</g>';
  }
  // Use the same cached World Imagery tiles as the map rather than a large
@@ -11670,7 +11719,7 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
    const titleBlock=drawAlignmentTitleBlock(r,sh,i,pages.length,afe)+drawAlignmentLogos(logos,template.company);
    const bill=drawPipeBOM(sh,r);
    const footer=fitted(238,4528,sourceNote+(sh.cautionPlacementReview?' · REVIEW CAUTION LABEL PLACEMENT':Number(sh.cautionScale)<.65?' · CHECK CAUTION LABELS AT PRINT SIZE':''),42,sh.batches>1?4100:5400,'fill="#45545b"')+txt(5680,4528,sh.batches>1?'STATIONING BAND '+sh.batch+' OF '+sh.batches:'',42,'text-anchor="end"');
-   const sheet='<section><svg xmlns="http://www.w3.org/2000/svg" viewBox="-190 -100 7200 4800" role="img" data-alignment-build="'+alignmentBuild+'" aria-label="Alignment sheet '+(i+1)+'"><use href="#picktonBorder"/>'+ownershipBand(sh,tractGroups)+drawWorkspaceBand(r,sh,widths)+drawBand(r,sh)+drawPlan(r,sh,items,spans,k,row,widths)+drawPipeMaterialBands(r,sh)+bill+titleBlock+footer+(profile?marks(3000,3800,80,.36)+drawGroundProfile(r,sh,profile):marks(3010,4170,182,.36))+'</svg></section>';
+   const sheet='<section><svg xmlns="http://www.w3.org/2000/svg" viewBox="-190 -100 7200 4800" role="img" data-alignment-build="'+alignmentBuild+'" aria-label="Alignment sheet '+(i+1)+'"><use href="#picktonBorder"/>'+ownershipBand(r,sh,tractGroups)+drawWorkspaceBand(r,sh,widths)+drawBand(r,sh)+drawPlan(r,sh,items,spans,k,row,widths)+drawPipeMaterialBands(r,sh)+bill+titleBlock+footer+(profile?marks(3000,3800,80,.36)+drawGroundProfile(r,sh,profile):marks(3010,4170,182,.36))+'</svg></section>';
    return sheetLayout.apply(ttClearSheetText(sheet,[],{fitTo:[14,14,6806,4586]}),sh.sheetKey);
   }
   const body=previewIndex===null?pages.map(renderSheet).join(''):renderSheet(pages[previewIndex],previewIndex);
@@ -13771,11 +13820,12 @@ Review the description, ties, ROW, extents and label placement against source re
      const items=collect(r,source,sets,k,row,mapSnapshot),spans=analyze(r,items);
      const roadStations=r.events.filter(e=>e.item?.road||/^EDGE OF ROAD/i.test(e.label)).map(e=>e.d);
      // Retain road-edge stations for both the station band and the pipe schedule.
-     r.events=r.events.filter(e=>!e.item||e.item.crossingKind);
+     r.events=r.events.filter(e=>e.label==='PROPERTY LINE'||!e.item||e.item.crossingKind);
     return {mapSnapshot,row,items,spans,roadStations,partial,sourceNote};
    }
    const layerChoices=new Map();
    function crossingLayer(event){
+    if(event.label==='PROPERTY LINE')return 'Property lines';
     const item=event.item;
     if(!item)return /^EDGE OF ROAD/i.test(event.label)?'Roads':null;
     switch(item.crossingKind){
@@ -13789,7 +13839,7 @@ Review the description, ties, ROW, extents and label placement against source re
    }
    const layerKey=name=>name.toUpperCase();
    const enabled=(name,defaultOn)=>layerChoices.get(layerKey(name))??defaultOn;
-   const defaultOn=event=>!['other','power'].includes(event.item?.crossingKind);
+   const defaultOn=event=>event.label==='PROPERTY LINE'||!['other','power'].includes(event.item?.crossingKind);
    function crossingLayers(events){
     const groups=new Map();
     for(const event of events){

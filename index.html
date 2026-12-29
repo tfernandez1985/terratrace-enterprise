@@ -245,6 +245,12 @@ header{border-bottom:1px solid #23282f!important;box-shadow:0 8px 24px rgba(0,0,
 #alignReviewGrid{display:grid;grid-template-columns:minmax(235px,310px) minmax(0,1fr);gap:16px;margin-top:10px;align-items:start}
 #alignReviewGrid aside{min-width:0}#alignReviewGrid .tt-preview-toolbar{display:flex;gap:6px;align-items:center;margin-bottom:7px;flex-wrap:wrap}
 .tt-preview-toolbar .btn,.tt-preview-toolbar select{margin:0;width:auto}.tt-preview-toolbar [data-page]{flex:1;min-width:100px}
+#alignReviewGrid [data-text-panel]:not([hidden]){display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:4px 0}
+#alignReviewGrid [data-text-panel] select{flex:1 1 160px;min-width:0;width:auto}
+#alignReviewGrid [data-text-panel] textarea{flex:2 1 210px;min-width:0;max-height:16vh;resize:vertical;margin:0}
+#alignReviewGrid [data-text-panel] button{width:auto;margin:0}
+#alignReviewGrid aside:has([data-edit-text][aria-pressed=true]) .tt-layout-tools{display:none}
+#alignReviewGrid [data-edit-text][aria-pressed=true]{background:#16576a;border-color:#63d2ea}
 .tt-layout-tools{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;padding:5px 0;font-size:12px}.tt-layout-tools .btn{width:auto;min-height:32px;margin:0;padding:4px 8px}.tt-layout-tools [aria-pressed=true]{background:#16576a;border-color:#63d2ea}.tt-layout-tools span{flex:1 1 160px}
 .tt-ground-tools{display:flex;align-items:center;gap:5px 10px;flex-wrap:wrap}.tt-ground-tools .btn,.tt-ground-tools label{width:auto;margin:0}.tt-ground-tools label{display:inline-flex;align-items:center;gap:5px}.tt-ground-tools input[type=number]{width:66px;margin:0}.tt-ground-tools [data-ground-status]{flex:1 1 160px;overflow-wrap:anywhere}
 .tt-preview-window{--fit-width:calc(93vh - 4px);overflow:auto;background:#26343e;border:1px solid #496171;max-height:62vh;min-height:110px}
@@ -8273,6 +8279,9 @@ const ttAlignmentCad = (() => {
     push({layer:ctx.layer,paperSpace:!model,gis:ctx.gis||null,type:'MTEXT',xyz:location,label:Array.from(el.children,n=>n.textContent).join('\n'),textHeight:size*unit,width:0,attachment:1,textStyle:'TT_ARIAL',spacing:Math.min(4,Math.max(.25,+el.dataset.cadParagraph/(size*5/3))),rotation:Math.atan2(dy,dx)*180/Math.PI});return;
    }
    if(['g','svg','a','symbol'].includes(tag)){
+
+    // An edited linetype inscription needs its sheet lettering exported as text.
+    if(model&&ctx.stroke&&el.hasAttribute('data-edited-line-text'))ctx={...ctx,stroke:null,drawnLinetype:true};
     const nativeStroke=model&&ctx.stroke&&el.classList.contains('tt-survey-line');
     for(const child of el.children)if(!nativeStroke||child.hasAttribute('data-tt-base-stroke'))walk(child,m,style,ctx,clip,depth+1);
     return;
@@ -8332,6 +8341,7 @@ const ttAlignmentCad = (() => {
    if(stroke&&Number(style['stroke-opacity']??1)>0){let dash=num(style['stroke-dasharray']).map(v=>v*scale*(model?(platScale||(sh.f.feetPerUnit||1)/k):S));if(dash.length%2)dash=dash.concat(dash);const lineWeight=Math.max(5,Math.min(211,Math.round(strokeWidth*(platScale ? .002 : S)*25.4*100))),signed=dash.map((v,i)=>i%2?-v:v),period=dash.reduce((a,b)=>a+b,0);let phase=period?((Number.parseFloat(style['stroke-dashoffset']||0)*scale*(model?(platScale||(sh.f.feetPerUnit||1)/k):S))%period+period)%period:0;
     if(phase>1e-8){let j=0;while(j<dash.length-1&&phase>=dash[j]){phase-=dash[j];j++;}const sign=j%2?-1:1;dash=[sign*(dash[j]-phase),...signed.slice(j+1),...signed.slice(0,j),sign*phase].filter(v=>Math.abs(v)>1e-8);}else dash=signed;
     const pen={...common,trueColor:stroke,opacity:style.__alpha*Number(style['stroke-opacity']??1)*strokeSpec.alpha,lineWeight:(model&&ctx.gis||el.classList.contains('tt-ground-trace'))?ttDxfCadWeight(lineWeight,originalWeights):lineWeight,lineTypePatternSigned:dash.length?dash:undefined};
+    if(ctx.drawnLinetype)pen.explicitLinetype=true;
     if(model&&ctx.stroke){
      delete pen.lineTypePatternSigned;
      Object.assign(pen,ctx.stroke);
@@ -8692,6 +8702,7 @@ const sheetLayout=(()=>{
   return 'feature/'+(item.sourceName||'')+'/'+role+'/'+id;
  }
  function looseTextKey(node,root){
+  if(node.dataset.layoutTextKey)return node.dataset.layoutTextKey;
   const coords=[];for(let n=node;n&&n!==root;n=n.parentElement)if(n.hasAttribute('transform'))coords.push(n.getAttribute('transform'));
   return 'text/'+JSON.stringify([node.textContent,node.getAttribute('x'),node.getAttribute('y'),coords]);
  }
@@ -8898,10 +8909,158 @@ const sheetLayout=(()=>{
   return {bind,onIdle,dispose:()=>{unbind();stage?.remove();},get dragging(){return !!drag;}};
  }
  const controls='<div class="tt-layout-tools"><button type="button" class="btn" data-layout-select aria-pressed="false">Select together</button><button type="button" class="btn" data-layout-delete disabled>Delete selected</button><button type="button" class="btn" data-layout-undo-delete disabled>Undo delete</button><button type="button" class="btn" data-layout-reset>Reset this sheet</button><span data-layout-note role="status"></span></div>';
+ // Store drawing text with the other per-sheet review edits.
+ const textEdits=key=>read(key).textEdits||{};
+ function setText(key,id,edit){
+  const next={...textEdits(key)};
+  if(edit)next[id]=edit;else delete next[id];
+  save(key,{textEdits:next});
+ }
+ function plainInk(a){
+  return a.kind==='MTEXT'?a.label.replace(/\\p[^;]*;/g,'').replace(/\\P/g,'\n').replace(/\^I/g,' ').trim():a.label;
+ }
+ function inkText(group,a,edit){
+  // Use the original outlined lettering's extent, in its own CAD coordinates.
+  const [left,top,width,height]=edit.box,pen=document.createElement('canvas').getContext('2d');
+  const put=(x,y,value,size,anchor,max)=>{
+   const t=document.createElementNS(ns,'text');t.setAttribute('x',x);t.setAttribute('y',y);
+   t.setAttribute('font-size',size);t.setAttribute('font-family','Arial, Helvetica, sans-serif');
+   t.setAttribute('text-anchor',anchor);t.setAttribute('fill','#111');t.textContent=value;
+   pen.font=size+'px Arial';
+   if(max>0&&pen.measureText(value).width>max){t.setAttribute('textLength',max);t.setAttribute('lengthAdjust','spacingAndGlyphs');}
+   group.append(t);return t;
+  };
+  group.replaceChildren();
+  if(!edit.value)return;
+  if(a.kind==='MTEXT'&&a.attach===1&&a.width>0){
+   const size=a.h/.72,room=Math.max(width,a.width),rows=[];
+   pen.font=size+'px Arial';
+   for(const paragraph of edit.value.split('\n')){
+    let line='';
+    for(const word of paragraph.split(/\s+/).filter(Boolean)){
+     const next=line?line+' '+word:word;
+     if(line&&pen.measureText(next).width>room){rows.push(line);line=word;}else line=next;
+    }
+    rows.push(line);
+   }
+   const font=Math.min(size,height/Math.max(1,rows.length*1.18));
+   rows.forEach((row,i)=>put(left,top+font*(.86+i*1.18),row,font,'start',room));
+  }else{
+   const angle=a.r*Math.PI/180,length=Math.abs(Math.cos(angle))*width+Math.abs(Math.sin(angle))*height;
+   const size=a.h/.72,centered=a.kind==='MTEXT',align=centered?'middle':['start','middle','end'][a.ha]||'start';
+   const baseline=centered||a.va===2?a.h/2:a.va===3?a.h:0;
+   const t=put(0,baseline,edit.value,size,align,length);
+   t.setAttribute('transform','translate('+a.x+' '+a.y+') rotate('+(-a.r)+')');
+  }
+ }
+ function prepareText(markup,key,border,review){
+  const edits=textEdits(key);if(!review&&!Object.keys(edits).length)return markup;
+  const host=document.createElement('template');host.innerHTML=markup;
+  const svg=host.content.querySelector('section>svg'),use=svg.querySelector('use[href="#picktonBorder"]');
+  if(use&&(review||Object.keys(edits).some(k=>k.startsWith('frame/')))){
+   const frame=document.createElementNS(ns,'g');frame.dataset.sheetFrame='';frame.innerHTML=border;use.replaceWith(frame);
+  }
+  const counts=new Map();
+  function identify(node,source,parts){
+   const base=(node.closest('[data-sheet-frame]')?'frame/':'field/')+JSON.stringify(parts);
+   const n=counts.get(base)||0;counts.set(base,n+1);
+   const id=base+'#'+n;
+   if(review){node.dataset.editId=id;node.dataset.originalText=source;}
+   return edits[id];
+  }
+  for(const node of svg.querySelectorAll('text')){
+   if(node.closest('defs,[data-owner-field]'))continue;
+   const source=node.textContent,parents=[];
+   for(let g=node.parentElement;g&&g!==svg;g=g.parentElement){
+    const scoped=keyForGroup(g);
+    if(scoped){parents.push(scoped);continue;}
+    const t=g.getAttribute('transform');if(t&&!t.startsWith('matrix('))parents.push(t);
+   }
+   const edit=identify(node,source,[parents,source,node.getAttribute('x'),node.getAttribute('y'),node.getAttribute('transform'),node.getAttribute('class')]);
+   if(review)node.dataset.layoutTextKey=looseTextKey(node,svg);
+   if(!edit)continue;
+   node.closest('.tt-survey-line')?.setAttribute('data-edited-line-text','');
+   node.textContent=edit.value;
+   if(edit.box?.[2]>0&&!node.hasAttribute('textLength')){
+    const size=Number(node.getAttribute('font-size'))||29,pen=document.createElement('canvas').getContext('2d');
+    pen.font=(node.getAttribute('font-weight')||'normal')+' '+size+'px Arial';
+    if(pen.measureText(edit.value).width>edit.box[2]){node.setAttribute('textLength',edit.box[2]);node.setAttribute('lengthAdjust','spacingAndGlyphs');}
+   }
+  }
+  for(const path of svg.querySelectorAll('[data-cad-ink]')){
+   const a=JSON.parse(path.dataset.cadInk),group=document.createElementNS(ns,'g');path.before(group);
+   let part=path;
+   do{const next=part.nextElementSibling;group.append(part);part=next;}while(part?.hasAttribute('data-cad-ink-part'));
+   const value=plainInk(a),edit=identify(group,value,[group.closest('[data-sheet-item]')?.dataset.sheetItem,a.x,a.y,a.r,a.label]);
+   if(review&&a.kind==='MTEXT'&&a.attach===1)group.dataset.multiline='';
+   if(edit?.box)inkText(group,a,edit);
+  }
+  if(review)for(const node of svg.querySelectorAll('[data-owner-field]')){
+   node.dataset.editId=node.dataset.ownerField;node.dataset.originalText=node.dataset.ownerSource;
+  }
+  return host.innerHTML;
+ }
+ function reviewTextEditor(host,available,refresh){
+  const button=host.querySelector('[data-edit-text]'),panel=host.querySelector('[data-text-panel]');
+  const picker=panel.querySelector('select'),field=panel.querySelector('textarea'),restore=panel.querySelector('button');
+  let active=false,root=null,key='',selected='',nodes=new Map(),timer=0,currentBox=null;
+  function mode(){
+   button.setAttribute('aria-pressed',String(active));panel.hidden=!active;
+   root?.toggleAttribute('data-editing-text',active);
+  }
+  function choose(id,focus=false){
+   nodes.get(selected)?.removeAttribute('data-edit-selected');selected=id;
+   const node=nodes.get(id);picker.value=id;field.disabled=!node;
+   const edit=textEdits(key)[id];restore.disabled=!edit;
+   if(!node){field.value='';return;}
+   node.setAttribute('data-edit-selected','');
+   const value=edit?.value??node.dataset.originalText;
+   if(field.value!==value)field.value=value;
+   field.rows=node.hasAttribute('data-multiline')?4:1;
+   const b=node.getBBox();currentBox=edit?.box||[b.x,b.y,b.width,b.height];
+   if(focus){field.focus({preventScroll:true});field.select();}
+  }
+  function click(event){
+   if(!active||!available())return;
+   event.stopImmediatePropagation();
+   const node=event.target.closest('[data-edit-id]');if(node)choose(node.dataset.editId,true);
+  }
+  function detach(){
+   root?.removeEventListener('click',click,true);root=null;
+  }
+  function bind(svg,sheetKey){
+   detach();root=svg;
+   if(sheetKey!==key){selected='';key=sheetKey;}
+   nodes=new Map([...svg.querySelectorAll('[data-edit-id]')].map(n=>[n.dataset.editId,n]));
+   const doc=svg.ownerDocument,style=doc.createElement('style');
+   style.textContent='svg[data-editing-text] [data-layout-handles]{display:none}svg[data-editing-text] [data-edit-id],svg[data-editing-text] [data-edit-id] *{cursor:text;pointer-events:bounding-box}svg[data-editing-text] [data-edit-id]:hover,svg[data-editing-text] [data-edit-selected]{filter:drop-shadow(0 0 4px #0099be)}';
+   doc.head.append(style);
+   const choices=[new Option('Choose text or click it on the sheet','')];
+   for(const [id,node] of nodes){
+    const area=node.hasAttribute('data-owner-field')?'Landowner':node.closest('[data-sheet-item]')?.dataset.sheetItem;
+    const value=textEdits(key)[id]?.value??node.dataset.originalText;
+    choices.push(new Option((area?area+' · ':'')+(value||'(Blank field)').slice(0,110),id));
+   }
+   picker.replaceChildren(...choices);choose(nodes.has(selected)?selected:'');mode();
+   svg.addEventListener('click',click,true);
+  }
+  function schedule(){clearTimeout(timer);timer=setTimeout(()=>{if(available())refresh();},250);}
+  button.onclick=()=>{if(!available())return;active=!active;mode();};
+  picker.onchange=()=>choose(picker.value,true);
+  field.oninput=()=>{
+   if(!available()||!selected||!root)return;
+   const node=nodes.get(selected),value=node.hasAttribute('data-multiline')?field.value:field.value.replace(/[\r\n]+/g,' ');
+   if(value!==field.value)field.value=value;
+   const edit=value===node.dataset.originalText?null:{value,box:currentBox};
+   setText(key,selected,edit);restore.disabled=!edit;schedule();
+  };
+  restore.onclick=()=>{if(!available()||!selected)return;setText(key,selected,null);choose(selected);schedule();};
+  return {bind,clear(){clearTimeout(timer);detach();selected='';nodes.clear();choose('');},dispose(){clearTimeout(timer);detach();}};
+ }
  function textId(item){
   return 'CAD text '+encodeURIComponent(JSON.stringify([item.sourceName,item.sourceFeature?.properties?.HANDLE||'',item.point])).replace(/'/g,'%27');
  }
- return {block,apply,read,delta,editor,controls,textId,positionCautions,featureKey,deleted};
+ return {block,apply,read,delta,editor,controls,textId,positionCautions,featureKey,deleted,textEdits,prepareText,reviewTextEditor};
 })();
 
 const ttAlignment = (() => {
@@ -11227,7 +11386,7 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
    p.nameWidth=Math.max(1,2*clearance-20);
   }
  }
- function ownershipBand(r,sh,spans){
+ function ownershipBand(r,sh,spans,review=false){
   const {a,b}=sh,left=450,right=5680,available=right-left,x=d=>left+(d-a)/(b-a)*available;
   const pieces=tractBandPieces(a,b,spans),result=[];
   const cellBottom=203,limitY=221;
@@ -11250,8 +11409,9 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
    const badge='TRACT '+number,bw=Math.min(w,Math.max(150,badge.length*21));
    result.push('<rect x="'+(c-bw/2)+'" y="16" width="'+bw+'" height="40" rx="20" fill="white" stroke="#1e2529" stroke-width="2.5"/>');
    result.push(fitted(c,45,badge,34,bw-12,mid+' font-weight="bold"'));
-   const names=tractLabelLines(owner.toUpperCase(),w),fs=Math.min(42,Math.max(30,w/(Math.max(...names.map(v=>v.length))*.55)));
-   names.forEach((name,i)=>result.push(fitted(c,names.length===1?101:87+i*37,name,fs,w,mid+' font-weight="bold"')));
+   const original=owner.toUpperCase(),field='owner/'+JSON.stringify([number,original]),display=sheetLayout.textEdits(sh.sheetKey)[field]?.value??original;
+   const names=tractLabelLines(display,w),fs=Math.min(42,Math.max(30,w/(Math.max(1,...names.map(v=>v.length))*.55)));
+   result.push((review?'<g data-owner-field="'+esc(field)+'" data-owner-source="'+esc(original)+'">':'<g>')+names.map((name,i)=>fitted(c,names.length===1?101:87+i*37,name,fs,w,mid+' font-weight="bold"')).join('')+'</g>');
    result.push(fitted(c,157,(hi-lo).toFixed(2)+' FEET',39,w,mid+' font-weight="bold"'),fitted(c,193,((hi-lo)/16.5).toFixed(2)+' RODS',38,w,mid));
    // If the label box is displaced, its leader points to the true tract midpoint.
    // Actual crossed limits remain marked at their exact station positions.
@@ -11761,8 +11921,9 @@ async function fitAlignmentCautionPages(r,pages,items,spans,k,row,widths,tractGr
    const titleBlock=drawAlignmentTitleBlock(r,sh,i,pages.length,afe)+drawAlignmentLogos(logos,template.company);
    const bill=drawPipeBOM(sh,r);
    const footer=fitted(238,4528,sourceNote+(sh.cautionPlacementReview?' · REVIEW CAUTION LABEL PLACEMENT':Number(sh.cautionScale)<.65?' · CHECK CAUTION LABELS AT PRINT SIZE':''),42,sh.batches>1?4100:5400,'fill="#45545b"')+txt(5680,4528,sh.batches>1?'STATIONING BAND '+sh.batch+' OF '+sh.batches:'',42,'text-anchor="end"');
-   const sheet='<section><svg xmlns="http://www.w3.org/2000/svg" viewBox="-190 -100 7200 4800" role="img" data-alignment-build="'+alignmentBuild+'" aria-label="Alignment sheet '+(i+1)+'"><use href="#picktonBorder"/>'+ownershipBand(r,sh,tractGroups)+drawWorkspaceBand(r,sh,widths)+drawBand(r,sh)+drawPlan(r,sh,items,spans,k,row,widths)+drawPipeMaterialBands(r,sh)+bill+titleBlock+footer+(profile?marks(3000,3800,80,.36)+drawGroundProfile(r,sh,profile):marks(3010,4170,182,.36))+'</svg></section>';
-   return sheetLayout.apply(ttClearSheetText(sheet,[],{fitTo:[14,14,6806,4586]}),sh.sheetKey);
+   const sheet='<section><svg xmlns="http://www.w3.org/2000/svg" viewBox="-190 -100 7200 4800" role="img" data-alignment-build="'+alignmentBuild+'" aria-label="Alignment sheet '+(i+1)+'"><use href="#picktonBorder"/>'+ownershipBand(r,sh,tractGroups,previewIndex!==null)+drawWorkspaceBand(r,sh,widths)+drawBand(r,sh)+drawPlan(r,sh,items,spans,k,row,widths)+drawPipeMaterialBands(r,sh)+bill+titleBlock+footer+(profile?marks(3000,3800,80,.36)+drawGroundProfile(r,sh,profile):marks(3010,4170,182,.36))+'</svg></section>';
+   const placed=sheetLayout.apply(ttClearSheetText(sheet,[],{fitTo:[14,14,6806,4586]}),sh.sheetKey);
+   return sheetLayout.prepareText(placed,sh.sheetKey,border,previewIndex!==null);
   }
   const body=previewIndex===null?pages.map(renderSheet).join(''):renderSheet(pages[previewIndex],previewIndex);
   return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="terratrace-alignment-build" content="'+alignmentBuild+'"><title>'+esc(state.projectName)+' · Preliminary Alignment Sheets</title><style>*{box-sizing:border-box}body{margin:0;background:#d7dce0;font-family:Arial,Helvetica,sans-serif;color:#16252c}header{background:#18252c;color:white;padding:12px 3vw;display:flex;align-items:center;gap:16px;flex-wrap:wrap}button{border:0;background:white;color:#18252c;padding:9px 16px;border-radius:4px;font:inherit;cursor:pointer}section{width:min(100%,1600px);margin:16px auto;background:white;box-shadow:0 2px 10px #0002}section svg{display:block;width:100%;height:auto}.halo{paint-order:stroke;stroke:white;stroke-width:9;stroke-linejoin:round}.ttReducedScale{display:none}.ttTabloid .ttFullScale{display:none}.ttTabloid .ttReducedScale{display:inline}.defs{position:absolute;width:0;height:0;overflow:hidden}@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{background:white}header{display:none}section{margin:0 auto;width:36in;height:24in;box-shadow:none;break-after:page}body.ttTabloid section{width:15.75in;height:10.5in}section:last-child{break-after:auto}}</style><style id="ttPrintPage">@page{size:36in 24in;margin:0}</style>'+(previewIndex===null?'':'<style>html,body{margin:0;background:white;overflow:hidden}header{display:none}section{margin:0;width:100%;max-width:none;box-shadow:none}</style>')+'</head><body><header><strong>'+esc(state.projectName)+'</strong><span data-alignment-build="'+alignmentBuild+'">'+alignmentBuildNote+'</span><span>'+pages.length+' alignment sheet'+(pages.length===1?'':'s')+' · '+(pages.some(sh=>sh.cautionPlacementReview)?'Caution label placement needs review':'Print-ready alignment sheets')+'</span><button onclick="document.body.classList.remove(&quot;ttTabloid&quot;);document.getElementById(&quot;ttPrintPage&quot;).textContent=&quot;@page{size:36in 24in;margin:0}&quot;;window.print()">Print 24 × 36</button><button onclick="document.body.classList.add(&quot;ttTabloid&quot;);document.getElementById(&quot;ttPrintPage&quot;).textContent=&quot;@page{size:17in 11in;margin:.25in}&quot;;window.print()">Print 11 × 17</button><span>Use Actual size / 100%. Numeric scale assumes the selected print size at 100%; use the graphic scale if resized.</span></header><svg class="defs" xmlns="http://www.w3.org/2000/svg"><defs><g id="picktonBorder">'+border+'</g><clipPath id="planWindow"><rect x="157" y="1377" width="5700" height="1620"/></clipPath><clipPath id="tractWindow"><rect x="445" y="5" width="5240" height="233"/></clipPath><clipPath id="workspaceWindow"><rect x="157" y="245" width="5700" height="490"/></clipPath><clipPath id="pipeBandsWindow"><rect x="435" y="3002" width="5290" height="610"/></clipPath></defs></svg>'+body+'</body></html>';
@@ -13627,6 +13788,7 @@ Review the description, ties, ROW, extents and label placement against source re
   let displayed=[],owners=[],index=0,activeRow=0,setKey='',renderKey='',timer=0,version=0,ready=false;
   const screen=bindReviewScreen(host.querySelector('aside'));
   const layoutEditor=sheetLayout.editor(host,()=>host.isConnected&&!host.closest('fieldset')?.disabled&&!host.closest('#alignSheetReview')?.hidden,()=>{renderKey='';showPage();});
+  const textEditor=sheetLayout.reviewTextEditor(host,()=>host.isConnected&&!host.closest('fieldset')?.disabled&&!host.closest('#alignSheetReview')?.hidden,()=>{renderKey='';showPage();});
   const survey=r.groundSurvey,input=host.querySelector('[data-ground-file]'),browse=host.querySelector('[data-ground-browse]'),remove=host.querySelector('[data-ground-remove]'),limit=host.querySelector('[data-ground-offset]'),info=host.querySelector('[data-ground-status]');
   let loadId=0,reading=false;
   limit.value=String(survey.profile?.limit??50);
@@ -13684,14 +13846,14 @@ Review the description, ties, ROW, extents and label placement against source re
    syncGround(page);renderKey=key;const seq=++version;clearTimeout(timer);ready=false;onReady();viewport.replaceChildren();
    const current=()=>seq===version&&host.isConnected&&host.closest('#modalbg')?.classList.contains('show')&&!host.closest('#alignSheetReview')?.hidden;
    const say=value=>{if(current())message.textContent=value;};
-   if(!page){say('Enter valid station limits to see the drawing.');return;}
+   if(!page){textEditor.clear();say('Enter valid station limits to see the drawing.');return;}
    say('Drawing sheet '+(index+1)+'…');
    const selected=index,scope=displayed;
    function show(html,sheetKey){
     if(!current())return;
     const frame=document.createElement('iframe');frame.title='Alignment sheet '+(selected+1)+' preview';
     frame.setAttribute('sandbox','allow-same-origin');frame.style.setProperty('--preview-zoom',String(Number(zoom.value)/100));
-    frame.onload=()=>{if(current()&&frame===viewport.firstElementChild){frame.contentDocument.addEventListener('keydown',screen.onKey,true);const svg=frame.contentDocument.querySelector('section>svg');if(svg&&sheetKey)layoutEditor.bind(svg,sheetKey);ready=true;onReady();}};
+    frame.onload=()=>{if(current()&&frame===viewport.firstElementChild){frame.contentDocument.addEventListener('keydown',screen.onKey,true);const svg=frame.contentDocument.querySelector('section>svg');if(svg&&sheetKey){layoutEditor.bind(svg,sheetKey);textEditor.bind(svg,sheetKey);}ready=true;onReady();}};
     if(layoutEditor.dragging){layoutEditor.onIdle(()=>{if(current())show(html,sheetKey);});return;}
     frame.srcdoc=html;viewport.replaceChildren(frame);
    }
@@ -13703,20 +13865,20 @@ Review the description, ties, ROW, extents and label placement against source re
   }
   function selectPage(next){
    if(next<0||next>=displayed.length)return;
-   index=next;activeRow=owners[index];showPage();
+   if(index!==next)textEditor.clear();index=next;activeRow=owners[index];showPage();
    const row=host.querySelectorAll('.tt-range-row')[activeRow],list=host.querySelector('#alignSheetRows');
    if(row&&list){const top=row.getBoundingClientRect().top-list.getBoundingClientRect().top;if(top<0||top+row.offsetHeight>list.clientHeight)list.scrollTop+=top;}
   }
   function selectRow(row){
    activeRow=row;
-   if(owners[index]!==row){const i=owners.indexOf(row);if(i>=0)index=i;}
+   if(owners[index]!==row){const i=owners.indexOf(row);if(i>=0){textEditor.clear();index=i;}}
    showPage();
   }
   function update(pages,rows){
    const key=pages.map(sh=>[sh.a,sh.b,sh.batch,sh.layoutRow,sh.layoutPart].join('/')).join('|');
    displayed=pages;owners=rows;
    if(key!==setKey){
-    setKey=key;select.replaceChildren();
+    textEditor.clear();setKey=key;select.replaceChildren();
     pages.forEach((sh,i)=>select.add(new Option('Sheet '+(i+1)+' · '+r.station(sh.a)+' – '+r.station(sh.b),String(i))));
     if(pages.length){activeRow=Math.min(activeRow,rows.at(-1));if(owners[index]!==activeRow)index=Math.max(0,owners.indexOf(activeRow));}
    }
@@ -13725,7 +13887,7 @@ Review the description, ties, ROW, extents and label placement against source re
   select.onchange=()=>selectPage(Number(select.value));
   host.querySelector('[data-prev]').onclick=()=>selectPage(index-1);host.querySelector('[data-next]').onclick=()=>selectPage(index+1);
   zoom.onchange=()=>{const frame=viewport.querySelector('iframe');if(frame)frame.style.setProperty('--preview-zoom',String(Number(zoom.value)/100));};
-  return {update,selectRow,refresh(){renderKey='';showPage();},get ready(){return ready&&!reading;},dispose(){loadId++;reading=false;layoutEditor.dispose();screen.exit();++version;clearTimeout(timer);viewport.replaceChildren();}};
+  return {update,selectRow,refresh(){renderKey='';showPage();},get ready(){return ready&&!reading;},dispose(){loadId++;reading=false;textEditor.dispose();layoutEditor.dispose();screen.exit();++version;clearTimeout(timer);viewport.replaceChildren();}};
  }
  function sheetRangeEditor(host,r,tracts,previous,button,renderPreview=null){
   const makeLimit=d=>({d,layoutStart:d,raw:r.station(d),matches:[]});
@@ -13743,7 +13905,7 @@ Review the description, ties, ROW, extents and label placement against source re
    const controls=document.createElement('div');while(host.firstChild)controls.append(host.firstChild);
    const grid=document.createElement('div');grid.id='alignReviewGrid';grid.append(controls);
    const aside=document.createElement('aside');aside.setAttribute('aria-label','Drawing preview');
-   aside.innerHTML='<div class="tt-preview-toolbar"><button type="button" class="btn" data-prev aria-label="Previous sheet">‹</button><select data-page aria-label="Preview sheet"></select><button type="button" class="btn" data-next aria-label="Next sheet">›</button><select data-zoom aria-label="Preview zoom"><option value="100">Fit sheet</option><option value="150">150%</option><option value="200">200%</option><option value="300">300%</option></select><label class="tt-sheet-aerial"><input type="checkbox" id="alignReviewAerial"> Use aerial imagery</label><button type="button" class="btn" data-review-fullscreen aria-pressed="false">Full screen</button></div><div class="tt-ground-tools"><button type="button" class="btn" data-ground-browse>Upload CL-NG points for all sheets…</button><input type="file" data-ground-file accept=".csv,.txt,.tsv,.pts,.pnt,.asc,.xlsx" hidden><label>Max offset (ft) <input type="number" data-ground-offset min="0" step="any" value="50"></label><button type="button" class="btn" data-ground-remove hidden>Remove from all sheets</button><span class="note" data-ground-status role="status"></span></div>'+sheetLayout.controls+'<div class="tt-preview-window"></div><div class="note" data-preview-status role="status"></div>';
+   aside.innerHTML='<div class="tt-preview-toolbar"><button type="button" class="btn" data-prev aria-label="Previous sheet">‹</button><select data-page aria-label="Preview sheet"></select><button type="button" class="btn" data-next aria-label="Next sheet">›</button><select data-zoom aria-label="Preview zoom"><option value="100">Fit sheet</option><option value="150">150%</option><option value="200">200%</option><option value="300">300%</option></select><label class="tt-sheet-aerial"><input type="checkbox" id="alignReviewAerial"> Use aerial imagery</label><button type="button" class="btn" data-edit-text aria-pressed="false">Edit text</button><button type="button" class="btn" data-review-fullscreen aria-pressed="false">Full screen</button></div><div data-text-panel hidden><select aria-label="Text on this sheet"></select><textarea aria-label="Replacement text" rows="1" placeholder="Click text on the sheet to edit it" disabled></textarea><button type="button" class="btn" disabled>Restore original</button></div><div class="tt-ground-tools"><button type="button" class="btn" data-ground-browse>Upload CL-NG points for all sheets…</button><input type="file" data-ground-file accept=".csv,.txt,.tsv,.pts,.pnt,.asc,.xlsx" hidden><label>Max offset (ft) <input type="number" data-ground-offset min="0" step="any" value="50"></label><button type="button" class="btn" data-ground-remove hidden>Remove from all sheets</button><span class="note" data-ground-status role="status"></span></div>'+sheetLayout.controls+'<div class="tt-preview-window"></div><div class="note" data-preview-status role="status"></div>';
    grid.append(aside);host.append(grid);host.closest('fieldset').dataset.visual='true';
    viewer=sheetDrawingPreview(host,r,renderPreview,updateButton);
    body.addEventListener('focusin',e=>{const row=e.target.closest('.tt-range-row');if(row)viewer.selectRow(Number(row.dataset.row));});
